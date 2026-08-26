@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   MessageCircleQuestion,
   Plus,
 } from "lucide-react";
@@ -9,7 +10,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { request } from "../../api";
 import { useAuth } from "../../auth";
-import { TagPills } from "../../components/content/Content";
+import { AuthorProfileLink, TagPills } from "../../components/content/Content";
 import { Page } from "../../components/layout/AppShell";
 import { ProtectedRoute } from "../../components/routing/ProtectedRoute";
 import { Alert, EmptyState, Loading } from "../../components/ui/Feedback";
@@ -154,7 +155,7 @@ export function QuestionsPage() {
 
 function QuestionCard({ question }: { question: Question }) {
   return (
-    <Link className="question-card" to={`/questions/${question._id}`}>
+    <article className="question-card">
       <div className="question-stats">
         <strong>{question.voteScore}</strong>
         <span>votes</span>
@@ -162,17 +163,21 @@ function QuestionCard({ question }: { question: Question }) {
         <span>answers</span>
       </div>
       <div>
-        <h2>{question.title}</h2>
+        <h2>
+          <Link className="question-title-link" to={`/questions/${question._id}`}>
+            {question.title}
+          </Link>
+        </h2>
         <p>
           {question.body.slice(0, 190)}
           {question.body.length > 190 ? "…" : ""}
         </p>
         <div className="card-footer">
           <TagPills tags={question.tagIds} />
-          <span>by {question.authorId?.displayName || "CodeNest member"}</span>
+          <AuthorProfileLink author={question.authorId} />
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
 
@@ -270,9 +275,12 @@ export function AskQuestionPage() {
                         )
                       }
                     />
-                    <span>
+                    <span className="tag-choice-copy">
                       <strong>{tag.name}</strong>
                       <small>{tag.description}</small>
+                    </span>
+                    <span className="tag-choice-indicator" aria-hidden="true">
+                      <Check size={15} strokeWidth={2.5} />
                     </span>
                   </label>
                 ))}

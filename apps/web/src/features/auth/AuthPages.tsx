@@ -8,20 +8,25 @@ import { Page } from "../../components/layout/AppShell";
 import { Alert } from "../../components/ui/Feedback";
 import { errorText } from "../../utils/format";
 
+type AuthCapabilities = { google: boolean; smtp: boolean };
+
+const useAuthCapabilities = () =>
+  useQuery({
+    queryKey: ["auth-capabilities"],
+    queryFn: () => request<AuthCapabilities>("/auth/capabilities"),
+  });
+
 export function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [email, setEmail] = useState("");
   const [resendMessage, setResendMessage] = useState<RegistrationResult | null>(
     null,
   );
-  const { data: capabilities } = useQuery({
-    queryKey: ["auth-capabilities"],
-    queryFn: () =>
-      request<{ google: boolean; smtp: boolean }>("/auth/capabilities"),
-  });
+  const { data: capabilities } = useAuthCapabilities();
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -88,8 +93,10 @@ export function LoginPage() {
           <button
             className="button ghost small"
             type="button"
-            disabled={!email}
+            disabled={!email || isResending}
             onClick={async () => {
+              setIsResending(true);
+              setError("");
               try {
                 setResendMessage(
                   await request<RegistrationResult>(
@@ -100,10 +107,12 @@ export function LoginPage() {
                 );
               } catch (caught) {
                 setError(errorText(caught));
+              } finally {
+                setIsResending(false);
               }
             }}
           >
-            Resend email verification
+            {isResending ? "Requesting verification…" : "Resend email verification"}
           </button>
           {resendMessage && <VerificationDelivery result={resendMessage} />}
           <p className="form-footnote">
@@ -120,16 +129,22 @@ export function RegisterPage() {
   const [message, setMessage] = useState<RegistrationResult | null>(null);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [requestedRole, setRequestedRole] = useState<"student" | "tutor">(
+    "student",
+  );
+  const { data: capabilities } = useAuthCapabilities();
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     setError("");
     setMessage(null);
     setIsSubmitting(true);
     try {
       setMessage(await register(Object.fromEntries(data)));
-      event.currentTarget.reset();
+      form.reset();
+      setRequestedRole("student");
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -180,7 +195,13 @@ export function RegisterPage() {
           </label>
           <label>
             I am joining as
-            <select name="requestedRole" defaultValue="student">
+            <select
+              name="requestedRole"
+              value={requestedRole}
+              onChange={(event) =>
+                setRequestedRole(event.target.value as "student" | "tutor")
+              }
+            >
               <option value="student">Student</option>
               <option value="tutor">Tutor (approval required)</option>
             </select>
@@ -197,6 +218,23 @@ export function RegisterPage() {
             {isSubmitting ? "Creating your account…" : "Create account"}{" "}
             {!isSubmitting && <ArrowRight size={18} />}
           </button>
+          <div className="form-divider">
+            <span>or</span>
+          </div>
+          {capabilities?.google ? (
+            <a
+              className="google-button"
+              href={apiUrl(
+                `/auth/google?requestedRole=${encodeURIComponent(requestedRole)}`,
+              )}
+            >
+              Continue with Google as {requestedRole === "tutor" ? "Tutor" : "Student"}
+            </a>
+          ) : (
+            <button className="google-button" type="button" disabled>
+              Google registration is not configured
+            </button>
+          )}
           <p className="form-footnote">
             Already have an account? <Link to="/login">Sign in</Link>.
           </p>
@@ -239,10 +277,12 @@ function AuthLayout({
 }
 
 export function VerifyEmailPage() {
-  const [params] = useSearchParams();
   const [state, setState] = useState("Verifying your email…");
-  const token = params.get("token");
+  const [token] = useState(() =>
+    new URLSearchParams(window.location.search).get("token"),
+  );
   useEffect(() => {
+    window.history.replaceState(null, "", "/verify-email");
     if (token)
       request<{ message: string }>("/auth/verify-email", null, {
         method: "POST",
@@ -270,28 +310,56 @@ export function GoogleCallbackPage() {
   const { setSession } = useAuth();
   const navigate = useNavigate();
   const [message, setMessage] = useState("Completing Google sign-in…");
-  useEffect(() => {
-    const token = new URLSearchParams(window.location.hash.slice(1)).get(
+  const [callback] = useState(() => ({
+    token: new URLSearchParams(window.location.hash.slice(1)).get(
       "access_token",
-    );
-    if (!token) {
+    ),
+    error: new URLSearchParams(window.location.search).get("error"),
+  }));
+  useEffect(() => {
+    window.history.replaceState(null, "", "/auth/callback");
+    if (callback.error) {
+      setMessage(googleErrorMessage(callback.error));
+      return;
+    }
+    if (!callback.token) {
       setMessage("Google did not return an access token.");
       return;
     }
-    request<User>("/me", token)
+    request<User>("/me", callback.token)
       .then((user) => {
-        setSession(token, user);
+        setSession(callback.token || "", user);
         navigate("/dashboard", { replace: true });
       })
       .catch((error) => setMessage(errorText(error)));
-  }, [navigate, setSession]);
+  }, [callback, navigate, setSession]);
   return (
     <Page>
-      <div className="empty-state" role="status">
-        {message}
+      <div className="empty-state">
+        <p role="status">{message}</p>
+        {callback.error && (
+          <Link className="button" to="/login">
+            Return to sign in
+          </Link>
+        )}
       </div>
     </Page>
   );
+}
+
+export function googleErrorMessage(code: string) {
+  const messages: Record<string, string> = {
+    oauth_cancelled: "Google sign-in was cancelled. You can try again.",
+    account_requires_password:
+      "This account must be accessed with its existing email and password.",
+    account_unavailable:
+      "This CodeNest account is unavailable. Contact an administrator if you need help.",
+    google_unavailable:
+      "Google sign-in is temporarily unavailable. Try again or use email and password.",
+    invalid_google_response:
+      "Google sign-in could not be verified. Start the sign-in process again.",
+  };
+  return messages[code] || messages.invalid_google_response;
 }
 
 export function CheckoutSuccessPage() {
@@ -357,6 +425,22 @@ export function CheckoutSuccessPage() {
 }
 
 function VerificationDelivery({ result }: { result: RegistrationResult }) {
+  if (result.verificationDelivery === "failed")
+    return (
+      <div className="auth-delivery-recovery">
+        <Alert>{result.message}</Alert>
+        <div className="action-row">
+          {result.verificationUrl && (
+            <a className="button small" href={result.verificationUrl}>
+              Verify development account
+            </a>
+          )}
+          <Link className="button secondary small" to="/login">
+            Go to sign in and resend
+          </Link>
+        </div>
+      </div>
+    );
   return (
     <div className="success-message" role="status">
       <p>{result.message}</p>

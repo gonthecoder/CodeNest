@@ -1,18 +1,29 @@
-import { NestFactory } from '@nestjs/core';
-import { getConnectionToken } from '@nestjs/mongoose';
-import type { Connection } from 'mongoose';
-import { AppModule } from '../app.module';
-import { baselineMigration } from './migrations/001-baseline';
-import { objectIdReferencesMigration } from './migrations/002-object-id-references';
-import { schemaReferenceTypesMigration } from './migrations/003-schema-reference-types';
-import { questionAnswerCountsMigration } from './migrations/004-question-answer-counts';
+import { NestFactory } from "@nestjs/core";
+import { getConnectionToken } from "@nestjs/mongoose";
+import type { Connection } from "mongoose";
+import { AppModule } from "../app.module";
+import { baselineMigration } from "./migrations/001-baseline";
+import { objectIdReferencesMigration } from "./migrations/002-object-id-references";
+import { schemaReferenceTypesMigration } from "./migrations/003-schema-reference-types";
+import { questionAnswerCountsMigration } from "./migrations/004-question-answer-counts";
+import { r2MediaUploadsMigration } from "./migrations/005-r2-media-uploads";
+import { googleAuthIdentityMigration } from "./migrations/006-google-auth-identity";
 
-const migrations = [baselineMigration, objectIdReferencesMigration, schemaReferenceTypesMigration, questionAnswerCountsMigration];
+const migrations = [
+  baselineMigration,
+  objectIdReferencesMigration,
+  schemaReferenceTypesMigration,
+  questionAnswerCountsMigration,
+  r2MediaUploadsMigration,
+  googleAuthIdentityMigration,
+];
 
 async function migrate() {
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const app = await NestFactory.createApplicationContext(AppModule, {
+    logger: ["error", "warn"],
+  });
   const connection = app.get<Connection>(getConnectionToken());
-  const history = connection.collection('schema_migrations');
+  const history = connection.collection("schema_migrations");
 
   await history.createIndex({ version: 1 }, { unique: true });
 
@@ -35,7 +46,7 @@ async function migrate() {
   await app.close();
 }
 
-migrate().catch(error => {
+migrate().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });

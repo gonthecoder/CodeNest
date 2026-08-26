@@ -7,9 +7,9 @@
 ---
 
 **Project:** CodeNest
-**Generated:** 2026-07-16 21:29:58
-**Category:** Online Course/E-learning
-**Design Dials:** Variance 5/10 (Balanced / Modern) | Motion 4/10 (Standard) | Density 5/10 (Standard)
+**Generated:** 2026-08-11 17:42:52
+**Category:** Modern University / Academic Learning Platform
+**Design Dials:** Variance 3/10 (Centered / Minimal) | Motion 2/10 (Subtle) | Density 6/10 (Standard)
 
 ---
 
@@ -19,35 +19,34 @@
 
 | Role | Hex | CSS Variable |
 |------|-----|--------------|
-| Primary | `#0D9488` | `--color-primary` |
+| Primary | `#173B63` | `--color-primary` |
 | On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#2DD4BF` | `--color-secondary` |
-| Accent/CTA | `#D97706` | `--color-accent` |
-| Background | `#F0FDFA` | `--color-background` |
-| Foreground | `#134E4A` | `--color-foreground` |
-| Muted | `#E8F1F4` | `--color-muted` |
-| Border | `#5EEAD4` | `--color-border` |
-| Destructive | `#DC2626` | `--color-destructive` |
-| Ring | `#0D9488` | `--color-ring` |
+| Secondary | `#3F4B5D` | `--color-secondary` |
+| Accent/CTA | `#9A6A18` | `--color-accent` |
+| Background | `#F5F6F8` | `--color-background` |
+| Foreground | `#172033` | `--color-foreground` |
+| Muted | `#E8EEF5` | `--color-muted` |
+| Border | `#D5DAE2` | `--color-border` |
+| Destructive | `#A33A46` | `--color-destructive` |
+| Ring | `#B47B1B` | `--color-ring` |
 
-**Color Notes:** Education teal + course amber + grade green
+**Color Notes:** Scholarly navy + citation gold + serif accent
 
 ### Typography
 
-- **Heading Font:** Plus Jakarta Sans
-- **Body Font:** Plus Jakarta Sans
-- **Mood:** friendly, modern, clean, approachable, professional
-- **Audience adjustment:** CodeNest serves adult computing students, so the initial child-oriented pairing was replaced with a professional friendly SaaS pairing from the typography search results.
-- **Google Fonts:** [Plus Jakarta Sans](https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap)
+- **Heading Font:** Crimson Pro
+- **Body Font:** Source Sans 3
+- **Mood:** modern university, scholarly, accessible, structured, trustworthy
+- **Google Fonts:** [Crimson Pro + Source Sans 3](https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap)
 
 **CSS Import:**
 ```css
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap');
 ```
 
 ### Spacing Variables
 
-*Density: 5/10 — Standard*
+*Density: 6/10 — Standard*
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -77,7 +76,7 @@
 ```css
 /* Primary Button */
 .btn-primary {
-  background: #D97706;
+  background: #B45309;
   color: white;
   padding: 12px 24px;
   border-radius: 8px;
@@ -94,8 +93,8 @@
 /* Secondary Button */
 .btn-secondary {
   background: transparent;
-  color: #0D9488;
-  border: 2px solid #0D9488;
+  color: #1E3A5F;
+  border: 2px solid #1E3A5F;
   padding: 12px 24px;
   border-radius: 8px;
   font-weight: 600;
@@ -108,7 +107,7 @@
 
 ```css
 .card {
-  background: #F0FDFA;
+  background: #F8FAFC;
   border-radius: 12px;
   padding: 24px;
   box-shadow: var(--shadow-md);
@@ -134,9 +133,9 @@
 }
 
 .input:focus {
-  border-color: #0D9488;
+  border-color: #1E3A5F;
   outline: none;
-  box-shadow: 0 0 0 3px #0D948820;
+  box-shadow: 0 0 0 3px #1E3A5F20;
 }
 ```
 
@@ -162,44 +161,44 @@
 
 ## Style Guidelines
 
-**Style:** Soft UI Evolution
+**Style:** Modern University Editorial
 
-**Keywords:** Evolved soft UI, better contrast, modern aesthetics, subtle depth, accessibility-focused, improved shadows, hybrid
+**Keywords:** scholarly navy, warm paper, editorial typography, structured information, restrained depth
 
-**Best For:** Modern enterprise apps, SaaS platforms, health/wellness, modern business tools, professional, hybrid
+**Best For:** Learning portals, course catalogues, academic communities, assessment workspaces
 
-**Key Effects:** Improved shadows (softer than flat, clearer than neumorphism), modern (200-300ms), focus visible, WCAG AA/AAA
+**Key Effects:** serif display type, thin rules, square corners, flat cards, subtle paper grid, citation-gold accents
 
 ### Page Pattern
 
-**Pattern Name:** Community/Forum Landing
+**Pattern Name:** Academic Portal Landing
 
-- **Conversion Strategy:** Show active community (member count, posts today). Highlight benefits. Preview content. Easy onboarding.
-- **CTA Placement:** Join button prominent + After member showcase
-- **Section Order:** 1. Hero (community value prop), 2. Popular topics/categories, 3. Active members showcase, 4. Join CTA
+- **Information Strategy:** Establish institutional trust, explain the learning framework, then expose fields and study pathways.
+- **CTA Placement:** One primary curriculum action and one subordinate knowledge-forum action.
+- **Section Order:** 1. Institutional hero, 2. Fields of study, 3. Academic method, 4. Catalogue/forum entry points.
 
 ---
 
 ## Motion
 
-**Stagger List** (Standard) — Trigger: load or scroll | Duration: 300-450ms | Easing: `back.out(1.4)`
+**Scroll Reveal** (Subtle) — Trigger: scroll (viewport enter) | Duration: 300-400ms | Easing: `power1.out`
 
 ```js
-gsap.from('.grid-item', { opacity: 0, scale: 0.92, y: 16, duration: 0.4, stagger: { each: 0.06, from: 'start', grid: 'auto' }, ease: 'back.out(1.4)' });
+gsap.from(el, { opacity: 0, y: 12, duration: 0.35, ease: 'power1.out', scrollTrigger: { trigger: el, start: 'top 90%', toggleActions: 'play none none reverse' } });
 ```
 
-**Framework notes:** grid: 'auto' lets GSAP infer rows/columns from a CSS grid layout for a natural wave stagger
+**Framework notes:** Requires the ScrollTrigger plugin registered once via gsap.registerPlugin(ScrollTrigger)
 
-- ✅ Combine with from: 'center' for a bento-grid layout to draw the eye inward first
-- ❌ Don't use back.out on dense data tables; the overshoot reads as sloppy on informational UI
-- ⚡ Group DOM writes; avoid interleaving layout reads (getBoundingClientRect) between staggered tweens
+- ✅ Keep the y offset small (8-16px) so it reads as a fade, not a slide
+- ❌ Don't reveal below-the-fold content needed for SEO/crawlers as invisible-by-default without a no-JS fallback
+- ⚡ toggleActions 'play none none reverse' avoids re-triggering on every scroll direction change
 
 ---
 
 ## Anti-Patterns (Do NOT Use)
 
-- ❌ Boring design
-- ❌ No gamification
+- ❌ Flat design without depth
+- ❌ Text-heavy pages
 
 ### Additional Forbidden Patterns
 

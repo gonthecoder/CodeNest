@@ -12,6 +12,8 @@
     "seed": "ts-node -r tsconfig-paths/register src/seed.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.873.0",
+    "@aws-sdk/s3-request-presigner": "^3.873.0",
     "@google/genai": "^1.31.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.2",
@@ -26,7 +28,8 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
     "cookie-parser": "^1.4.7",
-    "firebase-admin": "^13.4.0",
+    "google-auth-library": "^10.3.0",
+    "helmet": "^8.1.0",
     "mongoose": "^8.16.1",
     "nodemailer": "^7.0.5",
     "passport": "^0.7.0",

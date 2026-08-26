@@ -1,16 +1,43 @@
 # Test and acceptance evidence
 
-Run `pnpm lint`, `pnpm test`, `pnpm typecheck`, and `pnpm build` before a release. The current automated suites cover the fixed recommendation formula, five-attempt assessment window, neutral fallback, difficulty-fit rules, engagement cap, author-versus-admin ownership boundary, progress accessibility markup, and shared frontend formatting.
+## Automated commands
 
-The July 2026 completion pass also verified all three seeded roles against the live API, consistent denormalized answer counts after migration `004`, a 403 response when an admin attempts to edit another author's content, responsive layouts at 375/768/1440 widths, 44px minimum interaction targets, no horizontal overflow, and no browser console warnings or errors on the audited routes.
+- `pnpm lint`: ESLint for API and web.
+- `pnpm typecheck`: strict TypeScript checks for both apps.
+- `pnpm test`: Jest and Vitest unit/component suites.
+- `pnpm build`: NestJS and route-split Vite production builds.
+- `pnpm test:e2e`: Playwright desktop/mobile and axe checks against `E2E_BASE_URL`.
+- `pnpm smoke:staging`: `/health`, `/ready`, and capability checks against `STAGING_API_URL`.
 
-Manual/integration evidence should cover:
+Authenticated Playwright journeys require `E2E_STUDENT_*`, `E2E_TUTOR_*`, and `E2E_ADMIN_*`. Missing credentials intentionally skip authenticated journeys; a skipped release-gate run is not acceptance evidence.
 
-1. Student registration, verification, refresh/logout, private-route denial, and learning-data deletion.
-2. Tutor application approval, question/answer ownership, vote uniqueness, author-only accepted-answer permissions, and admin hide/report moderation.
-3. Free enrolment idempotency; Stripe signature, amount/currency/metadata mismatch, duplicate event, cancellation, and successful fulfilment.
-4. Firebase upload/playback ownership, MIME/200 MB limits, and no unenrolled playback.
-5. Gemini malformed/outage behaviour, tutor approval, quiz score/tag breakdown, and recommendation reproducibility.
-6. Keyboard navigation, visible focus, contrast, labelled errors, responsive layout and lesson transcript access.
+## Covered regression risks
 
-For academic evaluation, sample 50 generated MCQs with tutor rubric, perform UAT with eight external participants, and retain the requirement-to-test traceability matrix with the stated 90%/100%-critical thresholds.
+- Recommendation weights, five-attempt window, neutral fallback, difficulty fit, engagement cap, and deterministic tie order.
+- Author/admin moderation boundary and tutor-only course/question-bank route metadata.
+- Production Resend/Google secret-group validation, dedicated verification secret, SMTP delivery failure, indexed refresh-session lookup/rotation, signed Google transaction and nonce rejection.
+- Google Student/pending-Tutor creation, verified-email linking, Admin/deactivated denial, safe callback errors and role-aware frontend registration.
+- Verification-token URL cleanup, valid/expired/wrong-type handling, idempotent completion and resend anti-enumeration.
+- Stripe amount/metadata validation and shared Mongo transaction for payment/enrolment.
+- Multipart part completion, retry, abort, and accessible upload progress.
+- Profile privacy/data-deletion behaviour, formatting, and semantic progress markup.
+
+## Evidence still requiring external systems
+
+- Google redirect and verified ID token against the External/Testing OAuth client on localhost and staging.
+- Resend domain SPF/DKIM, delivery to two mailbox providers and verification-link completion.
+- Stripe CLI/test Checkout success, forged signature, cancellation, and replay.
+- R2 multipart upload, CORS/ETag exposure, HEAD confirmation, replacement, and enrolled playback.
+- Gemini valid/malformed/outage checks plus the 50-item tutor evaluation.
+- Eight-participant UAT, SUS, task completion, and recommendation relevance.
+
+Record live results in `docs/TRACEABILITY.md`; never mark a fallback demo as a passed integration.
+
+## Latest local evidence — 2026-08-26
+
+- `pnpm lint`, `pnpm typecheck`, and `pnpm build`: passed.
+- API Jest: 10 suites, 45 tests passed.
+- Web Vitest/RTL: 4 files, 11 tests passed.
+- Playwright/axe: 12 desktop/mobile public-page checks passed, including Login and Register; no serious/critical violations or horizontal overflow.
+- Mongo migration `006-google-auth-identity`: applied successfully to the local database.
+- Local `/ready` and `/auth/capabilities`: Mongo ready; SMTP and Google remain `false` because real credentials are not present. This is not live integration evidence.

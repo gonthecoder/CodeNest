@@ -13,7 +13,7 @@ CodeNest is an English-language learning platform for coding Q&A, tutor-led cour
 
 Migrations and demo data are separate: `migrate` safely updates existing data and indexes, while `seed` creates reusable local demonstration records. Applied versions are stored in MongoDB's `schema_migrations` collection.
 
-The app remains usable without Gemini, Stripe, Firebase, Google OAuth, or SMTP. It exposes clear configuration states and uses approved seeded questions as the AI fallback. Stripe payment and Firebase video flows require their respective environment variables.
+In development, the app remains usable without Gemini, Stripe, Cloudflare R2, Google OAuth, or SMTP. It exposes clear configuration states and uses approved seeded questions as the AI fallback. Staging/production requires complete Resend SMTP and Google OAuth configuration; Stripe payment and private R2 media flows require their respective environment variables.
 
 ## Frontend structure
 
@@ -22,11 +22,22 @@ The React app is feature-oriented: route composition stays in `src/App.tsx`, dom
 ## Security boundaries
 
 - Passwords use Argon2id; refresh sessions are stored only as hashes.
+- Google OIDC verifies a signed state transaction, ID-token signature/issuer/audience/expiry, and nonce. New Tutor applicants remain pending, and Admin accounts cannot link Google identities.
+- Email verification uses a dedicated 24-hour signing secret and Resend SMTP; delivery failures preserve the pending account for safe resend.
 - The browser never supplies a course price or payment success claim; Stripe webhooks are the fulfilment authority.
+- Stripe payment state and paid enrolment are committed in one MongoDB transaction.
 - Role checks are enforced by API guards and ownership checks, not only by the frontend.
+- Tutor content is tutor-owned; admin authority is limited to approval, tags, reports, and moderation.
+- R2 buckets stay private. Upload and playback access uses short-lived, operation-specific signed URLs.
 - Gemini receives only tutor-selected learning metadata and no direct student identifiers.
 - `DELETE /me/learning-data` clears recommendation inputs without deleting public community content.
 
 ## Deployment
 
-Deploy `apps/web` to Vercel and `apps/api` to Render. Configure the API's `WEB_ORIGIN` exactly to the Vercel origin, set HTTPS secrets in each host, configure the Google redirect URL, Stripe webhook URL (`/payments/stripe/webhook`), and Firebase service account variables.
+Use `vercel.json` for the web app and `render.yaml` for the API. Configure `WEB_ORIGIN` exactly to the Vercel origin, Google callback, Stripe webhook (`/payments/stripe/webhook`), SMTP, Gemini, Atlas, and private R2 credentials. See `docs/DEPLOYMENT.md`.
+
+Release checks:
+
+- `pnpm lint && pnpm typecheck && pnpm test && pnpm build`
+- `STAGING_API_URL=https://... pnpm smoke:staging`
+- `E2E_BASE_URL=https://...` plus seeded role credentials, then `pnpm test:e2e`

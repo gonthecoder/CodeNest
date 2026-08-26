@@ -34,11 +34,11 @@ export function CoursesPage() {
     <Page>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">Courses</p>
-          <h1>Build your next capability</h1>
+          <p className="eyebrow">Course catalogue</p>
+          <h1>Advance your study of computing</h1>
           <p>
-            Focused, tutor-created courses that connect to the topics you are
-            learning.
+            Structured, tutor-led courses organised around the subjects you
+            are studying.
           </p>
         </div>
       </div>
@@ -138,7 +138,7 @@ export function CourseCard({
 
 export function CourseDetailPage() {
   const { id = "" } = useParams();
-  const { token, user } = useAuth();
+  const { token, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [message, setMessage] = useState("");
@@ -158,7 +158,7 @@ export function CourseDetailPage() {
   });
   const enrolment = enrolments.find((item) => item.course._id === id);
   const ownsCourse = Boolean(
-    user && (user.role === "admin" || course?.tutorId?._id === user.id),
+    user && course?.tutorId?._id === user.id,
   );
 
   const enrol = async () => {
@@ -220,10 +220,25 @@ export function CourseDetailPage() {
           <p>{course.summary}</p>
           <TagPills tags={course.tagIds} />
           <p className="muted">
-            Created by {course.tutorId?.displayName || "Approved tutor"}
+            Created by{" "}
+            {course.tutorId?._id ? (
+              <Link className="inline-link tutor-profile-link" to={`/users/${course.tutorId._id}`}>
+                {course.tutorId.displayName}
+              </Link>
+            ) : (
+              "Approved tutor"
+            )}
           </p>
           {message && <Alert>{message}</Alert>}
-          {enrolment || ownsCourse ? (
+          {authLoading ? (
+            <button className="button" type="button" disabled>
+              Checking your enrolment…
+            </button>
+          ) : !user ? (
+            <Link className="button" to="/login">
+              Sign in to enrol <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+          ) : enrolment || ownsCourse ? (
             <Link className="button" to={`/courses/${course._id}/learn`}>
               <CheckCircle2 size={18} aria-hidden="true" />{" "}
               {ownsCourse

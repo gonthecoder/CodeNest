@@ -20,8 +20,18 @@ export type User = {
   tutorApproval: string;
   followedTags: string[];
   skillLevel: "beginner" | "intermediate" | "advanced";
+  shortBio: string;
+  institution: string;
+  fieldOfStudy: string;
+  areasOfExpertise: string[];
+  hasAvatar: boolean;
+  avatarUrl?: string;
 };
-export type RegistrationResult = { message: string; verificationUrl?: string };
+export type RegistrationResult = {
+  message: string;
+  verificationDelivery?: "sent" | "failed";
+  verificationUrl?: string;
+};
 type AuthState = {
   user: User | null;
   token: string | null;

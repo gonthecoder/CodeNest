@@ -1,19 +1,56 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard, Roles, RolesGuard } from '../common';
-import { AdminService, ModerationDto, TagDto, TutorDecisionDto, UpdateTagDto } from './admin.service';
-@ApiTags('admin')
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
+import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
+import { JwtAuthGuard, Roles, RolesGuard } from "../common";
+import {
+  AdminService,
+  ModerationDto,
+  TagDto,
+  TutorDecisionDto,
+  UpdateTagDto,
+} from "./admin.service";
+@ApiTags("admin")
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin')
-@Controller('admin')
+@Roles("admin")
+@Controller("admin")
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
-  @Get('tutor-requests') tutors() { return this.admin.tutors(); }
-  @Patch('tutor-requests/:id') tutorDecision(@Param('id') id: string, @Body() dto: TutorDecisionDto) { return this.admin.decideTutor(id, dto.decision); }
-  @Get('tags') tags() { return this.admin.tagsList(); }
-  @Post('tags') createTag(@Body() dto: TagDto) { return this.admin.createTag(dto); }
-  @Patch('tags/:id') updateTag(@Param('id') id: string, @Body() dto: UpdateTagDto) { return this.admin.updateTag(id, dto); }
-  @Get('reports') reports() { return this.admin.reportsList(); }
-  @Patch('reports/:id') resolve(@Param('id') id: string, @Body() dto: ModerationDto) { return this.admin.resolveReport(id, dto.action); }
+  @Get("tutor-requests") tutors() {
+    return this.admin.tutors();
+  }
+  @Patch("tutor-requests/:id") tutorDecision(
+    @Param("id") id: string,
+    @Body() dto: TutorDecisionDto,
+  ) {
+    return this.admin.decideTutor(id, dto.decision);
+  }
+  @Get("tags") tags() {
+    return this.admin.tagsList();
+  }
+  @Post("tags") createTag(@Body() dto: TagDto) {
+    return this.admin.createTag(dto);
+  }
+  @Patch("tags/:id") updateTag(
+    @Param("id") id: string,
+    @Body() dto: UpdateTagDto,
+  ) {
+    return this.admin.updateTag(id, dto);
+  }
+  @Get("reports") reports() {
+    return this.admin.reportsList();
+  }
+  @Patch("reports/:id") resolve(
+    @Param("id") id: string,
+    @Body() dto: ModerationDto,
+  ) {
+    return this.admin.resolveReport(id, dto.action);
+  }
 }

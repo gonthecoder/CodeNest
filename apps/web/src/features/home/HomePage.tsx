@@ -1,13 +1,12 @@
 ﻿import {
   ArrowRight,
   BookOpenCheck,
-  CheckCircle2,
   CircleHelp,
   Compass,
   GraduationCap,
+  LibraryBig,
   MessageSquare,
-  Sparkles,
-  Users,
+  ScrollText,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -22,47 +21,48 @@ export function HomePage() {
         <div className="container hero-grid">
           <div className="hero-copy-column">
             <p className="eyebrow">
-              <Sparkles size={16} /> A friendlier way to learn code
+              <LibraryBig size={16} /> School of Computing · Open Learning
             </p>
             <h1>
-              Turn coding questions into <span>clear next steps.</span>
+              A rigorous place to study <span>computer science.</span>
             </h1>
             <p className="hero-copy">
-              Ask a supportive community, learn with approved tutors, and use
-              transparent quiz insights to choose what to study next.
+              Study structured courses, examine ideas with a scholarly
+              community, and use transparent assessments to guide your next
+              area of inquiry.
             </p>
             <div className="hero-actions">
-              <Link className="button" to={user ? "/dashboard" : "/register"}>
-                {user ? "Continue learning" : "Start learning free"}{" "}
+              <Link className="button" to={user ? "/dashboard" : "/courses"}>
+                {user ? "Open student dashboard" : "Explore the curriculum"}{" "}
                 <ArrowRight size={18} />
               </Link>
-              <Link className="button secondary" to="/courses">
-                Browse courses
+              <Link className="button secondary" to="/questions">
+                Visit the knowledge forum
               </Link>
             </div>
             <div className="trust-row">
               <span>
-                <CheckCircle2 /> Tutor-reviewed
+                <strong>01</strong> Structured pathways
               </span>
               <span>
-                <CheckCircle2 /> Accessible by design
+                <strong>02</strong> Expert-led courses
               </span>
               <span>
-                <CheckCircle2 /> Recommendations you can understand
+                <strong>03</strong> Evidence-based progress
               </span>
             </div>
           </div>
           <aside
             className="hero-card"
-            aria-label="How CodeNest supports your learning"
+            aria-label="CodeNest academic framework"
           >
             <div className="hero-card-top">
               <div>
-                <span className="mini-label">Your CodeNest path</span>
-                <h2>Small steps. Real progress.</h2>
+                <span className="mini-label">Academic framework</span>
+                <h2>From inquiry to mastery</h2>
               </div>
               <span className="friendly-orbit">
-                <Sparkles size={20} />
+                <ScrollText size={20} />
               </span>
             </div>
             <ol className="learning-path">
@@ -71,48 +71,48 @@ export function HomePage() {
                   <MessageSquare />
                 </span>
                 <div>
-                  <strong>Ask</strong>
-                  <small>Get unstuck with context</small>
+                  <strong>Inquiry</strong>
+                  <small>Frame questions with context</small>
                 </div>
-                <CheckCircle2 />
+                <span className="step-number">I</span>
               </li>
               <li>
                 <span>
                   <CircleHelp />
                 </span>
                 <div>
-                  <strong>Check</strong>
-                  <small>See what to strengthen</small>
+                  <strong>Practice</strong>
+                  <small>Test concepts and methods</small>
                 </div>
-                <span className="step-number">2</span>
+                <span className="step-number">II</span>
               </li>
               <li>
                 <span>
                   <BookOpenCheck />
                 </span>
                 <div>
-                  <strong>Learn</strong>
-                  <small>Choose your next course</small>
+                  <strong>Reflection</strong>
+                  <small>Review evidence and advance</small>
                 </div>
-                <span className="step-number">3</span>
+                <span className="step-number">III</span>
               </li>
             </ol>
-            <Link to="/quizzes">
-              Try a foundations check <ArrowRight size={16} />
+            <Link to="/courses">
+              View the course catalogue <ArrowRight size={16} />
             </Link>
           </aside>
         </div>
       </section>
       <section
         className="container community-strip"
-        aria-label="CodeNest learning community"
+        aria-label="CodeNest fields of study"
       >
         <div>
-          <Users />
+          <Compass />
           <span>
-            <strong>Learn alongside others</strong>
+            <strong>Fields of study</strong>
             <small>
-              Questions and explanations stay connected to real coding topics.
+              A curriculum grounded in contemporary computing practice.
             </small>
           </span>
         </div>
@@ -126,11 +126,11 @@ export function HomePage() {
       <section className="container section">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">Everything in one learning loop</p>
-            <h2>Confidence grows when the next step feels clear</h2>
+            <p className="eyebrow">An integrated learning environment</p>
+            <h2>Three pillars of independent study</h2>
             <p>
-              Move between community help, focused courses, and low-pressure
-              knowledge checks without losing context.
+              Move deliberately between scholarly discussion, guided study,
+              and formative assessment without losing academic context.
             </p>
           </div>
         </div>
@@ -138,39 +138,39 @@ export function HomePage() {
           <Feature
             icon={<MessageSquare />}
             number="01"
-            title="Ask in context"
-            copy="Share code-friendly Markdown, use curated topics, and recognise the answer that helped you move forward."
+            title="Scholarly discussion"
+            copy="Examine technical questions through clear arguments, reproducible examples, and peer-reviewed explanations."
           />
           <Feature
             icon={<GraduationCap />}
             number="02"
-            title="Learn with people"
-            copy="Follow tutor-created courses with focused lessons, transcripts, and progress that remains under your control."
+            title="Guided study"
+            copy="Follow tutor-designed courses with focused lessons, transcripts, and coherent pathways through each subject."
           />
           <Feature
             icon={<Compass />}
             number="03"
-            title="Choose with evidence"
-            copy="See exactly why a course was suggested, review every score signal, and always make the final choice yourself."
+            title="Formative assessment"
+            copy="Use transparent evidence from knowledge checks to identify strengths and select the next area for study."
           />
         </div>
       </section>
       <section className="container home-cta">
         <div>
-          <p className="eyebrow">Ready when you are</p>
-          <h2>Bring one question. Leave with a direction.</h2>
+          <p className="eyebrow">Begin your studies</p>
+          <h2>Start with the catalogue. Advance with evidence.</h2>
           <p>
-            Join as a learner today, or apply to share your expertise as a
-            CodeNest tutor.
+            Review the available fields, choose a course, or contribute a
+            well-framed question to the academic community.
           </p>
         </div>
         <div>
-          <Link className="button" to={user ? "/questions" : "/register"}>
-            {user ? "Ask the community" : "Create your learning space"}{" "}
+          <Link className="button" to={user ? "/dashboard" : "/courses"}>
+            {user ? "Open dashboard" : "Browse the catalogue"}{" "}
             <ArrowRight size={18} />
           </Link>
           <Link className="button ghost" to="/questions">
-            Explore community
+            Read current discussions
           </Link>
         </div>
       </section>
@@ -197,7 +197,7 @@ function Feature({
       <h3>{title}</h3>
       <p>{copy}</p>
       <span className="feature-link">
-        Learn at your pace <ArrowRight size={16} />
+        Part of the CodeNest method <ArrowRight size={16} />
       </span>
     </article>
   );

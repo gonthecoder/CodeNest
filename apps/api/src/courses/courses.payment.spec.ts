@@ -1,0 +1,100 @@
+import { BadRequestException } from "@nestjs/common";
+import { Types } from "mongoose";
+import { LearningService } from "./courses.service";
+
+const checkoutEvent = (payment: {
+  userId: Types.ObjectId;
+  courseId: Types.ObjectId;
+  expectedAmount: number;
+  currency: string;
+}) => ({
+  id: "evt_1",
+  type: "checkout.session.completed",
+  data: {
+    object: {
+      id: "cs_1",
+      amount_total: payment.expectedAmount,
+      currency: payment.currency.toLowerCase(),
+      metadata: {
+        userId: payment.userId.toString(),
+        courseId: payment.courseId.toString(),
+      },
+    },
+  },
+});
+
+describe("Stripe webhook fulfilment", () => {
+  const payment = {
+    _id: new Types.ObjectId(),
+    userId: new Types.ObjectId(),
+    courseId: new Types.ObjectId(),
+    expectedAmount: 2500,
+    currency: "USD",
+    status: "pending",
+  };
+  const payments = {
+    findOne: jest.fn(),
+    updateOne: jest.fn(),
+  };
+  const enrolments = { updateOne: jest.fn() };
+  const session = { id: "mongo-session" };
+  const connection = {
+    transaction: jest.fn(async (work: (value: unknown) => Promise<void>) => work(session)),
+  };
+  const service = new LearningService(
+    {} as never,
+    {} as never,
+    enrolments as never,
+    {} as never,
+    payments as never,
+    connection as never,
+    {} as never,
+  );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    payments.findOne.mockReturnValue({
+      session: jest.fn().mockResolvedValue({ ...payment }),
+    });
+    payments.updateOne.mockResolvedValue({ modifiedCount: 1 });
+    enrolments.updateOne.mockResolvedValue({ upsertedCount: 1 });
+    jest.spyOn(service as never, "stripe" as never).mockReturnValue({
+      webhooks: { constructEvent: () => checkoutEvent(payment) },
+    } as never);
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it("updates payment and enrolment in the same Mongo transaction", async () => {
+    await expect(
+      service.fulfilStripeWebhook(Buffer.from("event"), "signature"),
+    ).resolves.toEqual({ received: true });
+
+    expect(payments.updateOne).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      { session },
+    );
+    expect(enrolments.updateOne).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      { upsert: true, session },
+    );
+  });
+
+  it("rejects checkout data that does not match the stored amount", async () => {
+    jest.spyOn(service as never, "stripe" as never).mockReturnValue({
+      webhooks: {
+        constructEvent: () => ({
+          ...checkoutEvent(payment),
+          data: { object: { ...checkoutEvent(payment).data.object, amount_total: 1 } },
+        }),
+      },
+    } as never);
+    await expect(
+      service.fulfilStripeWebhook(Buffer.from("event"), "signature"),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(enrolments.updateOne).not.toHaveBeenCalled();
+  });
+});

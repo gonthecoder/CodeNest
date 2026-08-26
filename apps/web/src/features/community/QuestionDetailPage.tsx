@@ -10,7 +10,12 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { request } from "../../api";
 import { useAuth, type User } from "../../auth";
-import { Markdown, TagPills, VoteBox } from "../../components/content/Content";
+import {
+  AuthorProfileLink,
+  Markdown,
+  TagPills,
+  VoteBox,
+} from "../../components/content/Content";
 import { Page } from "../../components/layout/AppShell";
 import { Alert, Loading } from "../../components/ui/Feedback";
 import { Modal } from "../../components/ui/Modal";
@@ -184,8 +189,10 @@ export function QuestionDetailPage() {
                 <TagPills tags={data.question.tagIds} />
                 <Markdown>{data.question.body}</Markdown>
                 <p className="muted">
-                  Asked by{" "}
-                  {data.question.authorId?.displayName || "CodeNest member"}
+                  <AuthorProfileLink
+                    author={data.question.authorId}
+                    prefix="Asked by "
+                  />
                 </p>
               </>
             )}
@@ -400,7 +407,7 @@ function AnswerCard({
             <Markdown>{answer.body}</Markdown>
           )}
           <p className="muted">
-            Answered by {answer.authorId?.displayName || "CodeNest member"}
+            <AuthorProfileLink author={answer.authorId} prefix="Answered by " />
           </p>
           {!editing && (
             <ContentActions>
@@ -622,7 +629,7 @@ function CommentItem({
         <>
           <p>{comment.body}</p>
           <div>
-            <span>by {comment.authorId?.displayName || "CodeNest member"}</span>
+            <AuthorProfileLink author={comment.authorId} />
             <ContentActions>
               {canManage && (
                 <ActionButton

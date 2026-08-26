@@ -1,142 +1,836 @@
-﻿import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowRight,
+  Award,
+  BookOpenCheck,
+  Building2,
+  Camera,
+  CheckCircle2,
+  CircleUserRound,
+  FileText,
+  GraduationCap,
+  LibraryBig,
+  Mail,
+  MessageSquareText,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Trash2,
+  UserRoundCheck,
+} from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { Link, useParams } from "react-router-dom";
 import { request } from "../../api";
 import { useAuth, type User } from "../../auth";
 import { Page } from "../../components/layout/AppShell";
 import { ProtectedRoute } from "../../components/routing/ProtectedRoute";
-import { Alert } from "../../components/ui/Feedback";
-import type { Tag } from "../../types/models";
+import { Alert, EmptyState, Loading } from "../../components/ui/Feedback";
+import { Modal } from "../../components/ui/Modal";
+import { ProgressBar } from "../../components/ui/ProgressBar";
+import type { Course, Tag } from "../../types/models";
 import { errorText } from "../../utils/format";
+
+type Study = {
+  id: string;
+  course: {
+    id: string;
+    title: string;
+    summary: string;
+    difficulty: string;
+    tutor?: { id: string; displayName: string };
+    tags: Tag[];
+  };
+  completedLessons: number;
+  lessonCount: number;
+  progressPercent: number;
+  lastActivityAt?: string;
+};
+
+type TopicScore = { tag: Tag; score: number };
+type Contribution = {
+  type: "question" | "answer";
+  id: string;
+  questionId: string;
+  title: string;
+  excerpt: string;
+  createdAt?: string;
+};
+type ContributionSummary = {
+  questionCount: number;
+  answerCount: number;
+  acceptedAnswers: number;
+  recent: Contribution[];
+};
+type ProfileOverview = {
+  summary: {
+    enrolledCourses: number;
+    completedLessons: number;
+    averageProgress: number;
+    followedSubjects: number;
+  };
+  currentStudies: Study[];
+  followedSubjects: Tag[];
+  suggestedSubjects: (Tag & { reason: string })[];
+  assessments: {
+    attempts: {
+      id: string;
+      quiz: { id: string; title: string };
+      score: number;
+      tagScores: TopicScore[];
+      createdAt?: string;
+    }[];
+    topicScores: TopicScore[];
+    strengths: TopicScore[];
+    developmentAreas: TopicScore[];
+  };
+  contributions: ContributionSummary;
+};
+
+type ClearScope = "progress" | "assessments" | "subjects" | "all";
+
+const clearCopy: Record<ClearScope, { title: string; body: string }> = {
+  progress: {
+    title: "Reset course progress?",
+    body: "Lesson progress and watch history will be removed. Your course enrolments will remain active.",
+  },
+  assessments: {
+    title: "Clear assessment history?",
+    body: "Your quiz attempts and topic-level assessment evidence will be removed.",
+  },
+  subjects: {
+    title: "Clear followed subjects?",
+    body: "All followed subjects will be removed from your learning preferences.",
+  },
+  all: {
+    title: "Clear all learning data?",
+    body: "Course progress, assessment history, and followed subjects will be removed. Enrolments and public contributions will remain.",
+  },
+};
 
 export function ProfilePage() {
   const { user, token, setSession } = useAuth();
   const queryClient = useQueryClient();
+  const avatarInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [followed, setFollowed] = useState<string[]>(user?.followedTags || []);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [clearScope, setClearScope] = useState<ClearScope | null>(null);
+  const [clearing, setClearing] = useState(false);
+
+  useEffect(() => setFollowed(user?.followedTags || []), [user?.followedTags]);
+
   const { data: tags = [] } = useQuery({
     queryKey: ["tags"],
     queryFn: () => request<Tag[]>("/tags"),
   });
-  const save = async (event: FormEvent<HTMLFormElement>) => {
+  const {
+    data: overview,
+    isLoading,
+    error: overviewError,
+  } = useQuery({
+    queryKey: ["profile-overview"],
+    queryFn: () => request<ProfileOverview>("/me/overview", token),
+    enabled: Boolean(token),
+  });
+
+  const showSuccess = (text: string) => {
+    setMessage(text);
+    setError("");
+  };
+
+  const saveAcademicProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!user) return;
     const data = new FormData(event.currentTarget);
+    setSaving(true);
     try {
       const updated = await request<User>("/me", token, {
         method: "PATCH",
         body: JSON.stringify({
           displayName: data.get("displayName"),
           skillLevel: data.get("skillLevel"),
-          followedTagIds: followed,
+          shortBio: data.get("shortBio"),
+          institution: data.get("institution"),
+          fieldOfStudy: data.get("fieldOfStudy"),
+          areasOfExpertise: String(data.get("areasOfExpertise") || "")
+            .split(",")
+            .map((item) => item.trim())
+            .filter(Boolean),
         }),
       });
       setSession(token || "", updated);
-      queryClient.invalidateQueries({ queryKey: ["recommendations"] });
-      setMessage("Profile updated.");
-      setError("");
+      showSuccess("Academic profile updated.");
     } catch (caught) {
       setError(errorText(caught));
+    } finally {
+      setSaving(false);
     }
   };
-  const clear = async () => {
-    if (
-      !window.confirm(
-        "Clear followed tags, lesson progress, and quiz attempts? This cannot be undone.",
-      )
-    )
+
+  const saveSubjects = async () => {
+    if (!user) return;
+    setSaving(true);
+    try {
+      const updated = await request<User>("/me", token, {
+        method: "PATCH",
+        body: JSON.stringify({ followedTagIds: followed }),
+      });
+      setSession(token || "", updated);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["profile-overview"] }),
+        queryClient.invalidateQueries({ queryKey: ["recommendations"] }),
+      ]);
+      showSuccess("Learning interests updated.");
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const uploadAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !user) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Choose a JPEG, PNG, or WebP image.");
       return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Avatar images must be 5 MB or smaller.");
+      return;
+    }
+    setUploading(true);
+    setError("");
+    try {
+      const upload = await request<{ uploadUrl: string; uploadId: string }>(
+        "/me/avatar/upload-url",
+        token,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            fileName: file.name,
+            contentType: file.type,
+            sizeBytes: file.size,
+          }),
+        },
+      );
+      const response = await fetch(upload.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!response.ok) throw new Error("The image could not be uploaded.");
+      const updated = await request<User>("/me/avatar/confirm", token, {
+        method: "POST",
+        body: JSON.stringify({ uploadId: upload.uploadId }),
+      });
+      setSession(token || "", updated);
+      showSuccess("Profile image updated.");
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const clearData = async () => {
+    if (!clearScope || !user) return;
+    setClearing(true);
     try {
       const result = await request<{ message: string }>(
-        "/me/learning-data",
+        `/me/learning-data/${clearScope}`,
         token,
         { method: "DELETE" },
       );
-      setFollowed([]);
-      if (user) setSession(token || "", { ...user, followedTags: [] });
-      queryClient.invalidateQueries({ queryKey: ["recommendations"] });
-      setMessage(result.message);
+      if (clearScope === "subjects" || clearScope === "all") {
+        setFollowed([]);
+        setSession(token || "", { ...user, followedTags: [] });
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["profile-overview"] }),
+        queryClient.invalidateQueries({ queryKey: ["enrolments"] }),
+        queryClient.invalidateQueries({ queryKey: ["recommendations"] }),
+      ]);
+      setClearScope(null);
+      showSuccess(result.message);
     } catch (caught) {
       setError(errorText(caught));
+    } finally {
+      setClearing(false);
     }
   };
+
   return (
     <ProtectedRoute>
       <Page>
-        <div className="narrow">
-          <p className="eyebrow">Profile</p>
-          <h1>Shape your learning signals</h1>
-          <p>
-            Followed topics and watch time are visible, controllable signals.
-            They are never treated as proof of mastery.
-          </p>
-          {message && (
-            <p className="success-message" role="status">
-              {message}
-            </p>
-          )}
-          {error && <Alert>{error}</Alert>}
-          <form className="form-card" onSubmit={save}>
-            <label>
-              Display name
-              <input
-                name="displayName"
-                defaultValue={user?.displayName}
-                required
-                autoComplete="name"
-              />
-            </label>
-            <label>
-              Current confidence
-              <select name="skillLevel" defaultValue={user?.skillLevel}>
-                <option value="beginner">Beginner</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
-              </select>
-            </label>
-            <fieldset>
-              <legend>Followed topics</legend>
-              <div className="tag-select">
-                {tags.map((tag) => (
-                  <label
-                    key={tag._id}
-                    className={
-                      followed.includes(tag._id)
-                        ? "tag-toggle selected"
-                        : "tag-toggle"
-                    }
-                  >
-                    <input
-                      type="checkbox"
-                      checked={followed.includes(tag._id)}
-                      onChange={() =>
-                        setFollowed((current) =>
-                          current.includes(tag._id)
-                            ? current.filter((id) => id !== tag._id)
-                            : [...current, tag._id],
-                        )
-                      }
-                    />
-                    {tag.name}
-                  </label>
-                ))}
+        <div className="profile-page">
+          <header className="profile-masthead">
+            <Avatar
+              name={user?.displayName || "CodeNest member"}
+              url={user?.avatarUrl}
+              size="large"
+            />
+            <div className="profile-identity">
+              <p className="eyebrow">Academic profile</p>
+              <h1>{user?.displayName}</h1>
+              <p>{user?.shortBio || "Add a short biography to introduce your academic interests."}</p>
+              <div className="profile-badges" aria-label="Account status">
+                <span><GraduationCap /> {user?.role}</span>
+                <span><Mail /> {user?.emailVerified ? "Email verified" : "Verification pending"}</span>
+                {user?.role === "tutor" && (
+                  <span><UserRoundCheck /> Tutor {user.tutorApproval}</span>
+                )}
               </div>
-            </fieldset>
-            <button className="button">Save profile</button>
-          </form>
-          <section className="danger-zone">
-            <h2>Clear learning analytics</h2>
-            <p>
-              This removes followed tags, lesson progress and quiz attempts,
-              which also removes their use in future recommendations. Your
-              public questions and answers remain available.
-            </p>
-            <button className="button danger" type="button" onClick={clear}>
-              Clear my learning data
-            </button>
-          </section>
+            </div>
+            <div className="profile-masthead-actions">
+              <input
+                ref={avatarInput}
+                className="visually-hidden"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-hidden="true"
+                tabIndex={-1}
+                onChange={uploadAvatar}
+              />
+              <button
+                className="button secondary"
+                type="button"
+                disabled={uploading}
+                onClick={() => avatarInput.current?.click()}
+              >
+                <Camera size={17} aria-hidden="true" />
+                {uploading ? "Uploading…" : "Change photo"}
+              </button>
+              {user &&
+                (user.role !== "tutor" || user.tutorApproval === "approved") && (
+                <Link className="button ghost" to={`/users/${user.id}`}>
+                  View public profile <ArrowRight size={16} />
+                </Link>
+              )}
+            </div>
+          </header>
+
+          {(message || error || overviewError) && (
+            <div className="profile-feedback">
+              {message && <p className="success-message" role="status"><CheckCircle2 /> {message}</p>}
+              {(error || overviewError) && <Alert>{error || errorText(overviewError)}</Alert>}
+            </div>
+          )}
+
+          {isLoading ? (
+            <Loading />
+          ) : (
+            <>
+              <ProfileStats overview={overview} />
+              <div className="profile-layout">
+                <aside className="profile-section-nav">
+                  <strong>Profile sections</strong>
+                  <nav aria-label="Profile sections">
+                    <a href="#overview"><LibraryBig /> Overview</a>
+                    <a href="#academic-profile"><GraduationCap /> Academic profile</a>
+                    <a href="#interests"><Target /> Learning interests</a>
+                    <a href="#assessments"><Award /> Assessments</a>
+                    <a href="#contributions"><MessageSquareText /> Contributions</a>
+                    <a href="#account"><ShieldCheck /> Account & privacy</a>
+                  </nav>
+                </aside>
+
+                <div className="profile-sections">
+                  <ProfileSection
+                    id="overview"
+                    eyebrow="Current studies"
+                    title="Continue your academic work"
+                    icon={<BookOpenCheck />}
+                  >
+                    {overview?.currentStudies.length ? (
+                      <div className="profile-study-list">
+                        {overview.currentStudies.slice(0, 4).map((study) => (
+                          <article key={study.id} className="profile-study-card">
+                            <div>
+                              <span className="level-pill">{study.course.difficulty}</span>
+                              <h3>{study.course.title}</h3>
+                              <p>{study.course.summary}</p>
+                              {study.course.tutor && (
+                                <small>Led by {study.course.tutor.displayName}</small>
+                              )}
+                            </div>
+                            <ProgressBar
+                              value={study.progressPercent}
+                              label={`${study.completedLessons} of ${study.lessonCount} lessons complete`}
+                            />
+                            <Link className="button small" to={`/courses/${study.course.id}/learn`}>
+                              Continue course <ArrowRight size={15} />
+                            </Link>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        icon={<BookOpenCheck />}
+                        title="No current studies"
+                        action={<Link className="button" to="/courses">Explore the catalogue</Link>}
+                      >
+                        Enrol in a course to begin building your learning record.
+                      </EmptyState>
+                    )}
+                  </ProfileSection>
+
+                  <ProfileSection
+                    id="academic-profile"
+                    eyebrow="Academic identity"
+                    title={user?.role === "tutor" ? "Tutor biography" : "Personal academic profile"}
+                    icon={<CircleUserRound />}
+                  >
+                    <form className="profile-form" onSubmit={saveAcademicProfile}>
+                      <div className="profile-form-grid">
+                        <label>
+                          Display name
+                          <input name="displayName" defaultValue={user?.displayName} required autoComplete="name" />
+                        </label>
+                        <label>
+                          Current confidence
+                          <select name="skillLevel" defaultValue={user?.skillLevel || "beginner"}>
+                            <option value="beginner">Beginner</option>
+                            <option value="intermediate">Intermediate</option>
+                            <option value="advanced">Advanced</option>
+                          </select>
+                        </label>
+                        <label>
+                          Institution or organisation
+                          <input name="institution" defaultValue={user?.institution || ""} maxLength={160} />
+                        </label>
+                        <label>
+                          Programme or field of study
+                          <input name="fieldOfStudy" defaultValue={user?.fieldOfStudy || ""} maxLength={160} />
+                        </label>
+                        <label className="profile-form-wide">
+                          Short biography
+                          <textarea
+                            name="shortBio"
+                            defaultValue={user?.shortBio || ""}
+                            maxLength={600}
+                            rows={5}
+                            placeholder="Describe your academic background and current interests."
+                          />
+                          <small>Up to 600 characters. Tutor biographies appear publicly.</small>
+                        </label>
+                        <label className="profile-form-wide">
+                          Areas of expertise or focus
+                          <input
+                            name="areasOfExpertise"
+                            defaultValue={(user?.areasOfExpertise || []).join(", ")}
+                            placeholder="e.g. Web accessibility, TypeScript, distributed systems"
+                          />
+                          <small>Separate up to 12 areas with commas.</small>
+                        </label>
+                      </div>
+                      <button className="button" disabled={saving}>
+                        {saving ? "Saving…" : "Save academic profile"}
+                      </button>
+                    </form>
+                  </ProfileSection>
+
+                  <ProfileSection
+                    id="interests"
+                    eyebrow="Learning preferences"
+                    title="Subjects you follow"
+                    icon={<Target />}
+                  >
+                    <p className="section-intro">
+                      Follow subjects to shape course recommendations. These signals remain guidance, not evidence of mastery.
+                    </p>
+                    <div className="profile-interest-list">
+                      {tags.map((tag) => (
+                        <label
+                          key={tag._id}
+                          className={followed.includes(tag._id) ? "profile-interest selected" : "profile-interest"}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={followed.includes(tag._id)}
+                            onChange={() =>
+                              setFollowed((current) =>
+                                current.includes(tag._id)
+                                  ? current.filter((id) => id !== tag._id)
+                                  : [...current, tag._id],
+                              )
+                            }
+                          />
+                          <span><strong>{tag.name}</strong><small>{tag.description}</small></span>
+                        </label>
+                      ))}
+                    </div>
+                    {overview?.suggestedSubjects.length ? (
+                      <div className="suggested-subjects">
+                        <h3><Sparkles /> Suggested subjects</h3>
+                        <div>
+                          {overview.suggestedSubjects.map((tag) => (
+                            <button
+                              key={tag._id}
+                              type="button"
+                              disabled={followed.includes(tag._id)}
+                              onClick={() => setFollowed((current) => [...current, tag._id])}
+                            >
+                              <strong>{tag.name}</strong>
+                              <small>{tag.reason}</small>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                    <button className="button" type="button" disabled={saving} onClick={saveSubjects}>
+                      {saving ? "Saving…" : "Save learning interests"}
+                    </button>
+                  </ProfileSection>
+
+                  <AssessmentSection overview={overview} />
+                  <ContributionSection contributions={overview?.contributions} />
+
+                  <ProfileSection
+                    id="account"
+                    eyebrow="Account & privacy"
+                    title="Control your account data"
+                    icon={<ShieldCheck />}
+                  >
+                    <div className="account-facts">
+                      <div><Mail /><span><small>Email</small><strong>{user?.email}</strong></span></div>
+                      <div><CheckCircle2 /><span><small>Verification</small><strong>{user?.emailVerified ? "Verified" : "Pending"}</strong></span></div>
+                      <div><GraduationCap /><span><small>Account role</small><strong>{user?.role}</strong></span></div>
+                      {user?.role === "tutor" && (
+                        <div><UserRoundCheck /><span><small>Tutor approval</small><strong>{user.tutorApproval}</strong></span></div>
+                      )}
+                    </div>
+                    <div className="privacy-note">
+                      <ShieldCheck />
+                      <div>
+                        <strong>Your private learning record remains private.</strong>
+                        <p>
+                          Email, enrolments, progress, and assessment history are never shown on the public tutor profile.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="learning-data-controls">
+                      <DataControl
+                        icon={<RotateCcw />}
+                        title="Course progress"
+                        copy="Reset lesson progress while keeping every enrolment."
+                        action="Reset progress"
+                        onClick={() => setClearScope("progress")}
+                      />
+                      <DataControl
+                        icon={<Award />}
+                        title="Assessment history"
+                        copy="Remove quiz attempts and topic-level assessment evidence."
+                        action="Clear assessments"
+                        onClick={() => setClearScope("assessments")}
+                      />
+                      <DataControl
+                        icon={<Target />}
+                        title="Followed subjects"
+                        copy="Remove all subjects from your learning preferences."
+                        action="Clear subjects"
+                        onClick={() => setClearScope("subjects")}
+                      />
+                      <DataControl
+                        danger
+                        icon={<Trash2 />}
+                        title="All learning data"
+                        copy="Clear progress, assessments, and followed subjects together."
+                        action="Clear all data"
+                        onClick={() => setClearScope("all")}
+                      />
+                    </div>
+                  </ProfileSection>
+                </div>
+              </div>
+            </>
+          )}
         </div>
+        <Modal
+          open={Boolean(clearScope)}
+          title={clearScope ? clearCopy[clearScope].title : "Clear learning data"}
+          onClose={() => !clearing && setClearScope(null)}
+        >
+          <div className="modal-form">
+            <p>{clearScope ? clearCopy[clearScope].body : ""}</p>
+            <div className="action-row">
+              <button className="button secondary" type="button" disabled={clearing} onClick={() => setClearScope(null)}>
+                Cancel
+              </button>
+              <button className="button danger" type="button" disabled={clearing} onClick={clearData}>
+                {clearing ? "Clearing…" : "Confirm"}
+              </button>
+            </div>
+          </div>
+        </Modal>
       </Page>
     </ProtectedRoute>
   );
 }
+
+function ProfileStats({ overview }: { overview?: ProfileOverview }) {
+  const stats = [
+    { label: "Enrolled courses", value: overview?.summary.enrolledCourses || 0, icon: <LibraryBig /> },
+    { label: "Lessons completed", value: overview?.summary.completedLessons || 0, icon: <BookOpenCheck /> },
+    { label: "Average progress", value: `${overview?.summary.averageProgress || 0}%`, icon: <Target /> },
+    { label: "Followed subjects", value: overview?.summary.followedSubjects || 0, icon: <GraduationCap /> },
+  ];
+  return (
+    <section className="profile-stat-grid" aria-label="Learning overview">
+      {stats.map((stat) => (
+        <div key={stat.label}>{stat.icon}<span><strong>{stat.value}</strong><small>{stat.label}</small></span></div>
+      ))}
+    </section>
+  );
+}
+
+function ProfileSection({
+  id,
+  eyebrow,
+  title,
+  icon,
+  children,
+}: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="profile-section" aria-labelledby={`${id}-title`}>
+      <header>
+        <span>{icon}</span>
+        <div><p className="eyebrow">{eyebrow}</p><h2 id={`${id}-title`}>{title}</h2></div>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function AssessmentSection({ overview }: { overview?: ProfileOverview }) {
+  const assessments = overview?.assessments;
+  return (
+    <ProfileSection id="assessments" eyebrow="Learning evidence" title="Assessment record" icon={<Award />}>
+      {assessments?.attempts.length ? (
+        <>
+          <div className="assessment-signal-grid">
+            <SignalList title="Demonstrated strengths" icon={<CheckCircle2 />} items={assessments.strengths} />
+            <SignalList title="Areas for development" icon={<Target />} items={assessments.developmentAreas} />
+          </div>
+          <div className="assessment-history">
+            <h3>Recent attempts</h3>
+            {assessments.attempts.map((attempt) => (
+              <article key={attempt.id}>
+                <div><strong>{attempt.quiz.title}</strong><small>{formatDate(attempt.createdAt)}</small></div>
+                <div className="attempt-topics">
+                  {attempt.tagScores.map((item) => <span key={item.tag._id}>{item.tag.name} · {item.score}%</span>)}
+                </div>
+                <strong className="attempt-score">{attempt.score}%</strong>
+              </article>
+            ))}
+          </div>
+        </>
+      ) : (
+        <EmptyState
+          icon={<Award />}
+          title="No assessment evidence yet"
+          action={<Link className="button" to="/quizzes">Take an assessment</Link>}
+        >
+          Complete a formative assessment to see topic-level strengths and areas for development.
+        </EmptyState>
+      )}
+    </ProfileSection>
+  );
+}
+
+function SignalList({ title, icon, items }: { title: string; icon: ReactNode; items: TopicScore[] }) {
+  return (
+    <div className="assessment-signal">
+      <h3>{icon} {title}</h3>
+      {items.length ? items.map((item) => (
+        <div key={item.tag._id}><span>{item.tag.name}</span><strong>{item.score}%</strong></div>
+      )) : <p>More evidence is needed.</p>}
+    </div>
+  );
+}
+
+function ContributionSection({ contributions }: { contributions?: ContributionSummary }) {
+  return (
+    <ProfileSection id="contributions" eyebrow="Knowledge community" title="Community contributions" icon={<MessageSquareText />}>
+      <div className="contribution-stats">
+        <span><strong>{contributions?.questionCount || 0}</strong> Questions</span>
+        <span><strong>{contributions?.answerCount || 0}</strong> Answers</span>
+        <span><strong>{contributions?.acceptedAnswers || 0}</strong> Accepted answers</span>
+      </div>
+      {contributions?.recent.length ? (
+        <div className="contribution-list">
+          {contributions.recent.map((item) => (
+            <Link key={`${item.type}-${item.id}`} to={`/questions/${item.questionId}`}>
+              <span>{item.type === "question" ? <FileText /> : <MessageSquareText />}</span>
+              <div><small>{item.type} · {formatDate(item.createdAt)}</small><strong>{item.title}</strong><p>{item.excerpt}</p></div>
+              <ArrowRight />
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={<MessageSquareText />}
+          title="No community contributions yet"
+          action={<Link className="button secondary" to="/questions">Visit the knowledge forum</Link>}
+        >
+          Ask a focused question or contribute an explanation to the community.
+        </EmptyState>
+      )}
+    </ProfileSection>
+  );
+}
+
+function DataControl({
+  icon,
+  title,
+  copy,
+  action,
+  onClick,
+  danger = false,
+}: {
+  icon: ReactNode;
+  title: string;
+  copy: string;
+  action: string;
+  onClick: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <article className={danger ? "data-control danger" : "data-control"}>
+      <span>{icon}</span>
+      <div><h3>{title}</h3><p>{copy}</p></div>
+      <button className={danger ? "button danger small" : "button secondary small"} type="button" onClick={onClick}>{action}</button>
+    </article>
+  );
+}
+
+function Avatar({ name, url, size = "normal" }: { name: string; url?: string; size?: "normal" | "large" }) {
+  return (
+    <span className={`profile-avatar ${size}`} aria-hidden={url ? undefined : "true"}>
+      {url ? <img src={url} alt={`${name} profile`} /> : name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+type PublicUserProfile = {
+  id: string;
+  displayName: string;
+  role: "student" | "tutor" | "admin";
+  tutorApproval?: string;
+  shortBio: string;
+  institution: string;
+  fieldOfStudy: string;
+  areasOfExpertise: string[];
+  avatarUrl?: string;
+  courses: Course[];
+  contributions: ContributionSummary;
+};
+
+const publicRoleCopy = {
+  student: {
+    eyebrow: "CodeNest learner profile",
+    badge: "Learner",
+    fallbackBio: "This learner has not added a biography yet.",
+  },
+  tutor: {
+    eyebrow: "CodeNest faculty profile",
+    badge: "Approved tutor",
+    fallbackBio: "This tutor has not added a biography yet.",
+  },
+  admin: {
+    eyebrow: "CodeNest administration profile",
+    badge: "Platform administrator",
+    fallbackBio: "This administrator has not added a biography yet.",
+  },
+} satisfies Record<PublicUserProfile["role"], Record<string, string>>;
+
+export function PublicProfilePage() {
+  const { id = "" } = useParams();
+  const { data: profile, isLoading, error } = useQuery({
+    queryKey: ["public-profile", id],
+    queryFn: () => request<PublicUserProfile>(`/users/${id}`),
+    enabled: Boolean(id),
+  });
+  if (isLoading) return <Page><Loading /></Page>;
+  if (error || !profile) return <Page><Alert>{errorText(error)}</Alert></Page>;
+  const roleCopy = publicRoleCopy[profile.role];
+  const RoleIcon = profile.role === "tutor" ? UserRoundCheck : profile.role === "admin" ? ShieldCheck : CircleUserRound;
+  return (
+    <Page>
+      <div className="public-tutor-page">
+        <header className="tutor-public-masthead">
+          <Avatar name={profile.displayName} url={profile.avatarUrl} size="large" />
+          <div>
+            <p className="eyebrow">{roleCopy.eyebrow}</p>
+            <h1>{profile.displayName}</h1>
+            <p>{profile.shortBio || roleCopy.fallbackBio}</p>
+            <div className="profile-badges">
+              <span><RoleIcon /> {roleCopy.badge}</span>
+              {profile.institution && <span><Building2 /> {profile.institution}</span>}
+              {profile.fieldOfStudy && <span><GraduationCap /> {profile.fieldOfStudy}</span>}
+            </div>
+          </div>
+        </header>
+
+        <div className="tutor-public-grid">
+          <div className="tutor-public-content">
+            {profile.role === "tutor" && (
+              <section className="profile-section">
+                <header><span><LibraryBig /></span><div><p className="eyebrow">Teaching</p><h2>Published courses</h2></div></header>
+                {profile.courses.length ? (
+                  <div className="tutor-course-list">
+                    {profile.courses.map((course) => (
+                      <Link key={course._id} className="tutor-course-card" to={`/courses/${course._id}`}>
+                        <div><span className="level-pill">{course.difficulty}</span><h3>{course.title}</h3><p>{course.summary}</p></div>
+                        <ArrowRight />
+                      </Link>
+                    ))}
+                  </div>
+                ) : <p className="muted">No published courses yet.</p>}
+              </section>
+            )}
+            <ContributionSection contributions={profile.contributions} />
+          </div>
+          <aside className="tutor-academic-record">
+            <p className="eyebrow">Public academic profile</p>
+            <h2>Areas of expertise</h2>
+            {profile.areasOfExpertise.length ? (
+              <div className="expertise-list">{profile.areasOfExpertise.map((area) => <span key={area}>{area}</span>)}</div>
+            ) : <p className="muted">No areas of expertise listed.</p>}
+            <dl>
+              {profile.institution && <><dt>Institution</dt><dd>{profile.institution}</dd></>}
+              {profile.fieldOfStudy && <><dt>Field of study</dt><dd>{profile.fieldOfStudy}</dd></>}
+              <dt>Community questions</dt><dd>{profile.contributions.questionCount}</dd>
+              <dt>Community answers</dt><dd>{profile.contributions.answerCount}</dd>
+              <dt>Accepted answers</dt><dd>{profile.contributions.acceptedAnswers}</dd>
+            </dl>
+          </aside>
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+export const TutorPublicPage = PublicProfilePage;
+
+const formatDate = (value?: string) =>
+  value
+    ? new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value))
+    : "Date unavailable";

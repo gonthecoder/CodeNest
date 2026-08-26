@@ -1,0 +1,15 @@
+# Security notes
+
+- Passwords and refresh secrets use Argon2id. Refresh cookies are HttpOnly, Secure in production, SameSite=None for cross-origin staging, scoped to `/auth`, and rotated atomically.
+- Access tokens expire after 15 minutes and remain in browser memory.
+- Google OIDC validates a signed, ten-minute state transaction and a signed ID token, including audience, issuer/expiry through Google's verifier, and the request nonce. Only Student/Tutor identities can link; Admin always requires password authentication.
+- Email-verification JWTs use a dedicated production secret and expire after 24 hours. Resend failures never expose tokens or recipient addresses in logs, and resend responses do not disclose whether an account exists.
+- Global throttling is enabled; account and AI endpoints have tighter limits.
+- API DTO validation uses whitelist, transform, and `forbidNonWhitelisted`.
+- Tutor-owned learning content cannot be edited by Admin. Admin retains only approval, catalogue and moderation authority.
+- Stripe price, currency and metadata are compared with server-owned payment state. Only a signed webhook can create paid access, and fulfilment is transactional/idempotent.
+- R2 is private. Signed URLs are short-lived bearer credentials. Upload records bind owner, target, MIME and expected size; HEAD verification precedes database attachment.
+- Markdown raw HTML is ignored by the client renderer.
+- Production logs are JSON and must not include passwords, tokens, signed URLs or object credentials.
+
+Known release dependencies: live penetration/security testing, provider credential rotation policy and production monitoring require the staging accounts.

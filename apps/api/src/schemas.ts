@@ -16,6 +16,11 @@ export class User {
   @Prop({ enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' }) tutorApproval!: string;
   @Prop({ type: [{ type: SchemaTypes.ObjectId, ref: 'Tag' }], default: [] }) followedTags!: Types.ObjectId[];
   @Prop({ enum: DIFFICULTIES, default: 'beginner' }) skillLevel!: Level;
+  @Prop({ default: '', trim: true, maxlength: 600 }) shortBio!: string;
+  @Prop({ default: '', trim: true, maxlength: 160 }) institution!: string;
+  @Prop({ default: '', trim: true, maxlength: 160 }) fieldOfStudy!: string;
+  @Prop({ type: [String], default: [] }) areasOfExpertise!: string[];
+  @Prop({ default: '', maxlength: 500 }) avatarPath!: string;
   @Prop() googleId?: string;
   @Prop({ default: false }) deactivated!: boolean;
 }
@@ -149,6 +154,22 @@ export class Payment {
   @Prop({ unique: true, sparse: true }) eventId?: string;
 }
 export const PaymentSchema = SchemaFactory.createForClass(Payment);
+
+@Schema({ timestamps: true })
+export class MediaUpload {
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true, index: true }) ownerId!: Types.ObjectId;
+  @Prop({ enum: ['avatar', 'video'], required: true }) kind!: 'avatar' | 'video';
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Course' }) courseId?: Types.ObjectId;
+  @Prop({ type: SchemaTypes.ObjectId }) lessonId?: Types.ObjectId;
+  @Prop({ required: true, maxlength: 700 }) objectPath!: string;
+  @Prop({ unique: true, sparse: true }) providerUploadId?: string;
+  @Prop({ required: true }) contentType!: string;
+  @Prop({ required: true, min: 1 }) expectedSize!: number;
+  @Prop({ enum: ['initiated', 'completed', 'aborted', 'expired'], default: 'initiated' }) status!: string;
+  @Prop({ required: true }) expiresAt!: Date;
+}
+export const MediaUploadSchema = SchemaFactory.createForClass(MediaUpload);
+MediaUploadSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 @Schema({ timestamps: true })
 export class LessonProgress {

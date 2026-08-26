@@ -74,6 +74,11 @@ const ProfilePage = lazy(() =>
     default: module.ProfilePage,
   })),
 );
+const PublicProfilePage = lazy(() =>
+  import("./features/profile/ProfilePage").then((module) => ({
+    default: module.PublicProfilePage,
+  })),
+);
 const LoginPage = lazy(() =>
   import("./features/auth/AuthPages").then((module) => ({
     default: module.LoginPage,
@@ -152,6 +157,8 @@ export default function App() {
         <Route path="/studio" element={<TutorStudioPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/users/:id" element={<PublicProfilePage />} />
+        <Route path="/tutors/:id" element={<PublicProfilePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />

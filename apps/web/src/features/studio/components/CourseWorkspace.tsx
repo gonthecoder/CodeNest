@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
   BookOpen,
+  Check,
   FileVideo,
   Plus,
   Save,
@@ -15,6 +16,7 @@ import { request } from "../../../api";
 import { Alert, EmptyState } from "../../../components/ui/Feedback";
 import type { Course, Tag } from "../../../types/models";
 import { errorText, formatPrice } from "../../../utils/format";
+import { uploadVideoMultipart } from "../../../utils/multipartUpload";
 
 type DraftLesson = {
   key: string;
@@ -431,6 +433,7 @@ function CourseEditor({
   setError: (value: string) => void;
 }) {
   const [busy, setBusy] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(0);
   const payload = () => ({
     ...draft,
     modules: draft.modules.map((module) => ({
@@ -442,7 +445,6 @@ function CourseEditor({
         description: lesson.description,
         transcript: lesson.transcript,
         durationSeconds: Number(lesson.durationSeconds),
-        storagePath: lesson.storagePath || "",
       })),
     })),
   });
@@ -496,31 +498,18 @@ function CourseEditor({
       return;
     }
     setBusy(`upload-${lesson._id}`);
+    setUploadProgress(0);
     setError("");
     setMessage("");
     try {
       await persist();
-      const signed = await request<{ uploadUrl: string }>(
-        `/courses/${course._id}/lessons/${lesson._id}/upload-url`,
+      await uploadVideoMultipart({
+        courseId: course._id,
+        lessonId: lesson._id,
+        file,
         token,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            fileName: file.name,
-            contentType: file.type,
-            sizeBytes: file.size,
-          }),
-        },
-      );
-      const response = await fetch(signed.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
+        onProgress: setUploadProgress,
       });
-      if (!response.ok)
-        throw new Error(
-          "Firebase rejected the video upload. Check Storage CORS and credentials.",
-        );
       await onReload();
       setMessage(`Uploaded ${file.name}.`);
     } catch (caught) {
@@ -641,14 +630,17 @@ function CourseEditor({
         </div>
         <fieldset>
           <legend>Topics</legend>
-          <div className="tag-select">
+          <p className="field-hint">
+            Choose the subjects that best describe this course.
+          </p>
+          <div className="studio-topic-grid">
             {tags.map((tag) => (
               <label
                 key={tag._id}
                 className={
                   draft.tagIds.includes(tag._id)
-                    ? "tag-toggle selected"
-                    : "tag-toggle"
+                    ? "studio-topic-option selected"
+                    : "studio-topic-option"
                 }
               >
                 <input
@@ -663,7 +655,10 @@ function CourseEditor({
                     })
                   }
                 />
-                {tag.name}
+                <span>{tag.name}</span>
+                <span className="studio-topic-indicator" aria-hidden="true">
+                  <Check size={14} strokeWidth={2.5} />
+                </span>
               </label>
             ))}
           </div>
@@ -822,6 +817,16 @@ function CourseEditor({
                         event.target.value = "";
                       }}
                     />
+                    {busy === `upload-${lesson._id}` && (
+                      <span className="upload-progress" role="status" aria-live="polite">
+                        <progress
+                          value={uploadProgress}
+                          max="100"
+                          aria-label={`Uploading ${fileLabel(uploadProgress)}`}
+                        />
+                        <small>{uploadProgress}% uploaded</small>
+                      </span>
+                    )}
                   </label>
                 </article>
               ))}
@@ -846,3 +851,5 @@ function CourseEditor({
     </div>
   );
 }
+
+const fileLabel = (progress: number) => `${progress} percent`;

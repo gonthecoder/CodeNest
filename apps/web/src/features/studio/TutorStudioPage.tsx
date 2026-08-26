@@ -50,7 +50,7 @@ export function TutorStudioPage() {
   const quizzes = quizzesQuery.data ?? [];
 
   return (
-    <ProtectedRoute roles={["tutor", "admin"]}>
+    <ProtectedRoute roles={["tutor"]}>
       <Page>
         <div className="page-heading">
           <div>
