@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+
+onlyBuiltDependencies:
+  - argon2
+  - esbuild
+allowBuilds:
+  '@firebase/util': set this to true or false
+  '@google/genai': set this to true or false
+  '@scarf/scarf': set this to true or false
+  argon2: true
+  esbuild: true
+  protobufjs: set this to true or false
+  unrs-resolver: set this to true or false

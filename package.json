@@ -1,0 +1,14 @@
+{
+  "name": "codenest",
+  "private": true,
+  "packageManager": "pnpm@10.34.5",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @codenest/api --filter @codenest/web dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "migrate": "pnpm --filter @codenest/api migrate",
+    "seed": "pnpm --filter @codenest/api seed"
+  }
+}

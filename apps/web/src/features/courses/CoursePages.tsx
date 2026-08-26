@@ -1,0 +1,267 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, BookOpen, CheckCircle2 } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { request } from "../../api";
+import { useAuth } from "../../auth";
+import { Markdown, TagPills } from "../../components/content/Content";
+import { Page } from "../../components/layout/AppShell";
+import { Alert, EmptyState, Loading } from "../../components/ui/Feedback";
+import type { Course, Enrolment, Tag } from "../../types/models";
+import { errorText, formatPrice } from "../../utils/format";
+
+export function CoursesPage() {
+  const [search, setSearch] = useState("");
+  const [tag, setTag] = useState("");
+  const { data: tags = [] } = useQuery({
+    queryKey: ["tags"],
+    queryFn: () => request<Tag[]>("/tags"),
+  });
+  const params = new URLSearchParams({
+    ...(search ? { q: search } : {}),
+    ...(tag ? { tag } : {}),
+  });
+  const {
+    data: courses = [],
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["courses", search, tag],
+    queryFn: () =>
+      request<Course[]>(`/courses${params.size ? `?${params}` : ""}`),
+  });
+  return (
+    <Page>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Courses</p>
+          <h1>Build your next capability</h1>
+          <p>
+            Focused, tutor-created courses that connect to the topics you are
+            learning.
+          </p>
+        </div>
+      </div>
+      <div className="filter-bar">
+        <input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search by skill or course title"
+          aria-label="Search courses"
+        />
+        <select
+          value={tag}
+          onChange={(event) => setTag(event.target.value)}
+          aria-label="Filter courses by topic"
+        >
+          <option value="">All topics</option>
+          {tags.map((item) => (
+            <option key={item._id} value={item._id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {error && <Alert>{errorText(error)}</Alert>}
+      {isLoading ? (
+        <Loading />
+      ) : (
+        <>
+          {courses.length > 0 && (
+            <p className="results-meta" aria-live="polite">
+              {courses.length} course{courses.length === 1 ? "" : "s"} ready to
+              explore
+            </p>
+          )}
+          <div className="course-grid">
+            {courses.map((course) => (
+              <CourseCard key={course._id} course={course} />
+            ))}
+            {courses.length === 0 && (
+              <EmptyState
+                icon={<BookOpen />}
+                title="No matching courses"
+                action={
+                  search || tag ? (
+                    <button
+                      className="button secondary"
+                      type="button"
+                      onClick={() => {
+                        setSearch("");
+                        setTag("");
+                      }}
+                    >
+                      Clear filters
+                    </button>
+                  ) : undefined
+                }
+              >
+                Try another search term or browse the full catalogue.
+              </EmptyState>
+            )}
+          </div>
+        </>
+      )}
+    </Page>
+  );
+}
+
+export function CourseCard({
+  course,
+  progress,
+}: {
+  course: Course;
+  progress?: number;
+}) {
+  return (
+    <Link className="course-card" to={`/courses/${course._id}`}>
+      <div className="course-top">
+        <span className="level-pill">{course.difficulty}</span>
+        <strong>{formatPrice(course.priceCents, course.currency)}</strong>
+      </div>
+      <h2>{course.title}</h2>
+      <p>{course.summary}</p>
+      <TagPills tags={course.tagIds} />
+      {typeof progress === "number" && (
+        <div className="card-progress">
+          <span style={{ width: `${progress}%` }} />
+          <small>{progress}% complete</small>
+        </div>
+      )}
+      <div className="course-by">
+        By {course.tutorId?.displayName || "Approved tutor"}{" "}
+        <ArrowRight size={17} aria-hidden="true" />
+      </div>
+    </Link>
+  );
+}
+
+export function CourseDetailPage() {
+  const { id = "" } = useParams();
+  const { token, user } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const {
+    data: course,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["course", id],
+    queryFn: () => request<Course>(`/courses/${id}`),
+  });
+  const { data: enrolments = [] } = useQuery({
+    queryKey: ["enrolments"],
+    queryFn: () => request<Enrolment[]>("/enrolments", token),
+    enabled: Boolean(token),
+  });
+  const enrolment = enrolments.find((item) => item.course._id === id);
+  const ownsCourse = Boolean(
+    user && (user.role === "admin" || course?.tutorId?._id === user.id),
+  );
+
+  const enrol = async () => {
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+    if (!course) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (course.priceCents === 0) {
+        const result = await request<{ message: string }>(
+          `/courses/${id}/enrol`,
+          token,
+          { method: "POST" },
+        );
+        await queryClient.invalidateQueries({ queryKey: ["enrolments"] });
+        setMessage(result.message);
+      } else {
+        const result = await request<{
+          checkoutUrl?: string;
+          message?: string;
+        }>(`/courses/${id}/checkout`, token, { method: "POST" });
+        if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
+        else setMessage(result.message || "You are already enrolled.");
+      }
+    } catch (caught) {
+      setMessage(errorText(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (isLoading)
+    return (
+      <Page>
+        <Loading />
+      </Page>
+    );
+  if (error || !course)
+    return (
+      <Page>
+        <Alert>{errorText(error)}</Alert>
+      </Page>
+    );
+  return (
+    <Page>
+      <Link className="back-link" to="/courses">
+        ← All courses
+      </Link>
+      <section className="course-hero">
+        <div>
+          <div className="course-top">
+            <span className="level-pill">{course.difficulty}</span>
+            <strong>{formatPrice(course.priceCents, course.currency)}</strong>
+          </div>
+          <h1>{course.title}</h1>
+          <p>{course.summary}</p>
+          <TagPills tags={course.tagIds} />
+          <p className="muted">
+            Created by {course.tutorId?.displayName || "Approved tutor"}
+          </p>
+          {message && <Alert>{message}</Alert>}
+          {enrolment || ownsCourse ? (
+            <Link className="button" to={`/courses/${course._id}/learn`}>
+              <CheckCircle2 size={18} aria-hidden="true" />{" "}
+              {ownsCourse
+                ? "Preview learning space"
+                : `Continue learning · ${enrolment?.progressPercent || 0}%`}
+            </Link>
+          ) : (
+            <button className="button" disabled={busy} onClick={enrol}>
+              {busy
+                ? "Preparing…"
+                : course.priceCents === 0
+                  ? "Enrol free"
+                  : `Checkout · ${formatPrice(course.priceCents, course.currency)}`}{" "}
+              {!busy && <ArrowRight size={18} aria-hidden="true" />}
+            </button>
+          )}
+        </div>
+        <aside className="course-outcomes">
+          <h2>What you will study</h2>
+          {course.modules?.length ? (
+            course.modules.map((module) => (
+              <div key={module._id}>
+                <strong>{module.title}</strong>
+                <span>
+                  {module.lessons.length} lesson
+                  {module.lessons.length === 1 ? "" : "s"}
+                </span>
+              </div>
+            ))
+          ) : (
+            <p className="muted">The tutor is preparing the course outline.</p>
+          )}
+        </aside>
+      </section>
+      <section className="content-section">
+        <h2>About this course</h2>
+        <Markdown>{course.description}</Markdown>
+      </section>
+    </Page>
+  );
+}

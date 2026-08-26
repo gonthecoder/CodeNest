@@ -1,0 +1,164 @@
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Page } from "./components/layout/AppShell";
+import { ProtectedRoute } from "./components/routing/ProtectedRoute";
+import { Loading } from "./components/ui/Feedback";
+
+const HomePage = lazy(() =>
+  import("./features/home/HomePage").then((module) => ({
+    default: module.HomePage,
+  })),
+);
+const QuestionsPage = lazy(() =>
+  import("./features/community/CommunityPages").then((module) => ({
+    default: module.QuestionsPage,
+  })),
+);
+const AskQuestionPage = lazy(() =>
+  import("./features/community/CommunityPages").then((module) => ({
+    default: module.AskQuestionPage,
+  })),
+);
+const QuestionDetailPage = lazy(() =>
+  import("./features/community/QuestionDetailPage").then((module) => ({
+    default: module.QuestionDetailPage,
+  })),
+);
+const CoursesPage = lazy(() =>
+  import("./features/courses/CoursePages").then((module) => ({
+    default: module.CoursesPage,
+  })),
+);
+const CourseDetailPage = lazy(() =>
+  import("./features/courses/CoursePages").then((module) => ({
+    default: module.CourseDetailPage,
+  })),
+);
+const LearnCoursePage = lazy(() =>
+  import("./features/courses/LearnCoursePage").then((module) => ({
+    default: module.LearnCoursePage,
+  })),
+);
+const MyLearningPage = lazy(() =>
+  import("./features/courses/MyLearningPage").then((module) => ({
+    default: module.MyLearningPage,
+  })),
+);
+const QuizzesPage = lazy(() =>
+  import("./features/assessment/AssessmentPages").then((module) => ({
+    default: module.QuizzesPage,
+  })),
+);
+const QuizAttemptPage = lazy(() =>
+  import("./features/assessment/AssessmentPages").then((module) => ({
+    default: module.QuizAttemptPage,
+  })),
+);
+const DashboardPage = lazy(() =>
+  import("./features/assessment/AssessmentPages").then((module) => ({
+    default: module.DashboardPage,
+  })),
+);
+const TutorStudioPage = lazy(() =>
+  import("./features/studio/TutorStudioPage").then((module) => ({
+    default: module.TutorStudioPage,
+  })),
+);
+const AdminPage = lazy(() =>
+  import("./features/admin/AdminPage").then((module) => ({
+    default: module.AdminPage,
+  })),
+);
+const ProfilePage = lazy(() =>
+  import("./features/profile/ProfilePage").then((module) => ({
+    default: module.ProfilePage,
+  })),
+);
+const LoginPage = lazy(() =>
+  import("./features/auth/AuthPages").then((module) => ({
+    default: module.LoginPage,
+  })),
+);
+const RegisterPage = lazy(() =>
+  import("./features/auth/AuthPages").then((module) => ({
+    default: module.RegisterPage,
+  })),
+);
+const VerifyEmailPage = lazy(() =>
+  import("./features/auth/AuthPages").then((module) => ({
+    default: module.VerifyEmailPage,
+  })),
+);
+const GoogleCallbackPage = lazy(() =>
+  import("./features/auth/AuthPages").then((module) => ({
+    default: module.GoogleCallbackPage,
+  })),
+);
+const CheckoutSuccessPage = lazy(() =>
+  import("./features/auth/AuthPages").then((module) => ({
+    default: module.CheckoutSuccessPage,
+  })),
+);
+
+export default function App() {
+  return (
+    <Suspense
+      fallback={
+        <Page>
+          <Loading />
+        </Page>
+      }
+    >
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/questions" element={<QuestionsPage />} />
+        <Route path="/questions/ask" element={<AskQuestionPage />} />
+        <Route path="/questions/:id" element={<QuestionDetailPage />} />
+        <Route path="/courses" element={<CoursesPage />} />
+        <Route path="/courses/:id" element={<CourseDetailPage />} />
+        <Route
+          path="/courses/:id/learn"
+          element={
+            <ProtectedRoute>
+              <LearnCoursePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/learning"
+          element={
+            <ProtectedRoute>
+              <MyLearningPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/quizzes" element={<QuizzesPage />} />
+        <Route
+          path="/quizzes/:id"
+          element={
+            <ProtectedRoute>
+              <QuizAttemptPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/studio" element={<TutorStudioPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/auth/callback" element={<GoogleCallbackPage />} />
+        <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
+  );
+}
