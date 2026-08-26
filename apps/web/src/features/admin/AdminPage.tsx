@@ -9,6 +9,7 @@ import { ProtectedRoute } from "../../components/routing/ProtectedRoute";
 import { Alert, EmptyState, Loading } from "../../components/ui/Feedback";
 import type { Author, Tag } from "../../types/models";
 import { errorText } from "../../utils/format";
+import { UserManagement } from "./components/UserManagement";
 
 type TutorRequest = { _id: string; displayName: string; email: string };
 type OpenReport = {
@@ -69,8 +70,8 @@ export function AdminPage() {
     }
   };
 
-  const decide = (id: string, decision: "approved" | "rejected") =>
-    run(
+  const decide = async (id: string, decision: "approved" | "rejected") => {
+    await run(
       id,
       () =>
         request(`/admin/tutor-requests/${id}`, token, {
@@ -80,6 +81,25 @@ export function AdminPage() {
       ["tutor-requests"],
       `Tutor request ${decision}.`,
     );
+    await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+  };
+
+  const changeUserStatus = async (
+    id: string,
+    action: "deactivate" | "reactivate",
+  ) => {
+    await run(
+      id,
+      () =>
+        request(`/admin/users/${id}/status`, token, {
+          method: "PATCH",
+          body: JSON.stringify({ action }),
+        }),
+      ["admin-users"],
+      `Account ${action === "deactivate" ? "deactivated" : "reactivated"}.`,
+    );
+    await queryClient.invalidateQueries({ queryKey: ["tutor-requests"] });
+  };
 
   const moderate = (id: string, action: "dismissed" | "hidden") =>
     run(
@@ -152,55 +172,14 @@ export function AdminPage() {
               </div>
             </section>
 
-            <div className="admin-grid">
-              <section className="content-section admin-panel">
-                <div className="panel-heading">
-                  <span>
-                    <Users aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h2>Tutor applications</h2>
-                    <p>
-                      Approve applicants who are ready to own and review
-                      learning material.
-                    </p>
-                  </div>
-                </div>
+            <UserManagement
+              token={token}
+              busy={pendingAction}
+              onTutorDecision={decide}
+              onStatusChange={changeUserStatus}
+            />
 
-                {tutors.length ? (
-                  tutors.map((tutor) => (
-                    <div className="admin-row" key={tutor._id}>
-                      <div>
-                        <strong>{tutor.displayName}</strong>
-                        <span>{tutor.email}</span>
-                      </div>
-
-                      <div>
-                        <button
-                          className="button small"
-                          disabled={Boolean(pendingAction)}
-                          onClick={() => decide(tutor._id, "approved")}
-                        >
-                          {pendingAction === tutor._id ? "Working…" : "Approve"}
-                        </button>
-                        <button
-                          className="button small secondary"
-                          disabled={Boolean(pendingAction)}
-                          onClick={() => decide(tutor._id, "rejected")}
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <EmptyState icon={<Users />} title="No pending applications">
-                    All tutor applications have been reviewed.
-                  </EmptyState>
-                )}
-              </section>
-
-              <section className="content-section admin-panel">
+            <section className="content-section admin-panel">
                 <div className="panel-heading amber">
                   <span>
                     <ShieldCheck aria-hidden="true" />
@@ -258,8 +237,7 @@ export function AdminPage() {
                     The moderation queue is clear.
                   </EmptyState>
                 )}
-              </section>
-            </div>
+            </section>
 
             <TagCatalogue
               tags={tags}

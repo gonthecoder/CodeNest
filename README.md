@@ -27,7 +27,7 @@ The React app is feature-oriented: route composition stays in `src/App.tsx`, dom
 - The browser never supplies a course price or payment success claim; Stripe webhooks are the fulfilment authority.
 - Stripe payment state and paid enrolment are committed in one MongoDB transaction.
 - Role checks are enforced by API guards and ownership checks, not only by the frontend.
-- Tutor content is tutor-owned; admin authority is limited to approval, tags, reports, and moderation.
+- Tutor content is tutor-owned; admin authority is limited to approval, tags, reports, moderation, and safe Student/Tutor activation controls.
 - R2 buckets stay private. Upload and playback access uses short-lived, operation-specific signed URLs.
 - Gemini receives only tutor-selected learning metadata and no direct student identifiers.
 - `DELETE /me/learning-data` clears recommendation inputs without deleting public community content.

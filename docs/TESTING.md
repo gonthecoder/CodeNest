@@ -21,6 +21,7 @@ Authenticated Playwright journeys require `E2E_STUDENT_*`, `E2E_TUTOR_*`, and `E
 - Stripe amount/metadata validation and shared Mongo transaction for payment/enrolment.
 - Multipart part completion, retry, abort, and accessible upload progress.
 - Profile privacy/data-deletion behaviour, formatting, and semantic progress markup.
+- Admin Student/Tutor grouping, escaped search/filter queries, account-status confirmation, Tutor approval and refresh-session revocation.
 
 ## Evidence still requiring external systems
 
@@ -36,8 +37,8 @@ Record live results in `docs/TRACEABILITY.md`; never mark a fallback demo as a p
 ## Latest local evidence — 2026-08-26
 
 - `pnpm lint`, `pnpm typecheck`, and `pnpm build`: passed.
-- API Jest: 10 suites, 45 tests passed.
-- Web Vitest/RTL: 4 files, 11 tests passed.
+- API Jest: 11 suites, 50 tests passed.
+- Web Vitest/RTL: 5 files, 14 tests passed.
 - Playwright/axe: 12 desktop/mobile public-page checks passed, including Login and Register; no serious/critical violations or horizontal overflow.
 - Mongo migration `006-google-auth-identity`: applied successfully to the local database.
 - Local `/ready` and `/auth/capabilities`: Mongo ready; SMTP and Google remain `false` because real credentials are not present. This is not live integration evidence.

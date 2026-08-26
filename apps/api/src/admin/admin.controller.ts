@@ -5,15 +5,18 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard, Roles, RolesGuard } from "../common";
 import {
   AdminService,
+  ListUsersQueryDto,
   ModerationDto,
   TagDto,
   TutorDecisionDto,
+  UpdateUserStatusDto,
   UpdateTagDto,
 } from "./admin.service";
 @ApiTags("admin")
@@ -31,6 +34,15 @@ export class AdminController {
     @Body() dto: TutorDecisionDto,
   ) {
     return this.admin.decideTutor(id, dto.decision);
+  }
+  @Get("users") users(@Query() query: ListUsersQueryDto) {
+    return this.admin.usersList(query);
+  }
+  @Patch("users/:id/status") userStatus(
+    @Param("id") id: string,
+    @Body() dto: UpdateUserStatusDto,
+  ) {
+    return this.admin.updateUserStatus(id, dto.action);
   }
   @Get("tags") tags() {
     return this.admin.tagsList();

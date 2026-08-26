@@ -1,14 +1,26 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
+import { Type } from "class-transformer";
 import {
   IsBoolean,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   Length,
+  Max,
+  Min,
 } from "class-validator";
-import { Model } from "mongoose";
-import { Answer, Comment, Question, Report, Tag, User } from "../schemas";
+import { FilterQuery, Model, Types } from "mongoose";
+import {
+  Answer,
+  Comment,
+  Question,
+  RefreshSession,
+  Report,
+  Tag,
+  User,
+} from "../schemas";
 
 export class TutorDecisionDto {
   @IsEnum(["approved", "rejected"]) decision!: "approved" | "rejected";
@@ -27,11 +39,34 @@ export class UpdateTagDto {
 export class ModerationDto {
   @IsEnum(["dismissed", "hidden"]) action!: "dismissed" | "hidden";
 }
+export class ListUsersQueryDto {
+  @IsEnum(["student", "tutor"]) group!: "student" | "tutor";
+  @IsOptional() @IsEnum(["active", "deactivated"]) status?:
+    | "active"
+    | "deactivated";
+  @IsOptional() @IsEnum(["pending", "approved", "rejected"]) approval?:
+    | "pending"
+    | "approved"
+    | "rejected";
+  @IsOptional() @IsString() @Length(1, 80) q?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit?: number;
+}
+export class UpdateUserStatusDto {
+  @IsEnum(["deactivate", "reactivate"]) action!:
+    | "deactivate"
+    | "reactivate";
+}
+
+const managedUserFields =
+  "displayName email emailVerified role requestedRole tutorApproval skillLevel deactivated createdAt updatedAt";
 
 @Injectable()
 export class AdminService {
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
+    @InjectModel(RefreshSession.name)
+    private readonly refreshSessions: Model<RefreshSession>,
     @InjectModel(Tag.name) private readonly tags: Model<Tag>,
     @InjectModel(Report.name) private readonly reports: Model<Report>,
     @InjectModel(Question.name) private readonly questions: Model<Question>,
@@ -41,15 +76,87 @@ export class AdminService {
 
   tutors() {
     return this.users
-      .find({ requestedRole: "tutor", tutorApproval: "pending" })
+      .find({
+        requestedRole: "tutor",
+        tutorApproval: "pending",
+        deactivated: { $ne: true },
+      })
       .select("displayName email requestedRole tutorApproval createdAt");
   }
   async decideTutor(id: string, decision: "approved" | "rejected") {
     const user = await this.users.findOne({ _id: id, requestedRole: "tutor" });
     if (!user) throw new NotFoundException("Tutor request not found.");
+    if (user.deactivated)
+      throw new BadRequestException(
+        "Reactivate this account before reviewing its tutor request.",
+      );
     user.tutorApproval = decision;
     user.role = decision === "approved" ? "tutor" : "student";
-    return user.save();
+    await user.save();
+    return this.users.findById(user._id).select(managedUserFields);
+  }
+  async usersList(dto: ListUsersQueryDto) {
+    const page = dto.page ?? 1;
+    const limit = dto.limit ?? 10;
+    const clauses: FilterQuery<User>[] = [
+      { role: { $ne: "admin" } },
+      dto.group === "tutor"
+        ? { $or: [{ role: "tutor" }, { requestedRole: "tutor" }] }
+        : { role: "student", requestedRole: "student" },
+    ];
+
+    if (dto.q?.trim()) {
+      const search = new RegExp(this.escapeRegex(dto.q.trim()), "i");
+      clauses.push({ $or: [{ displayName: search }, { email: search }] });
+    }
+
+    const filter: FilterQuery<User> = { $and: clauses };
+    if (dto.status)
+      filter.deactivated = dto.status === "deactivated";
+    if (dto.group === "tutor" && dto.approval)
+      filter.tutorApproval = dto.approval;
+
+    const [items, total] = await Promise.all([
+      this.users
+        .find(filter)
+        .select(managedUserFields)
+        .sort({ createdAt: -1, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      this.users.countDocuments(filter),
+    ]);
+
+    return {
+      items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
+  }
+  async updateUserStatus(
+    id: string,
+    action: "deactivate" | "reactivate",
+  ) {
+    if (!Types.ObjectId.isValid(id))
+      throw new NotFoundException("Managed user not found.");
+    const user = await this.users.findOne({ _id: id, role: { $ne: "admin" } });
+    if (!user) throw new NotFoundException("Managed user not found.");
+
+    user.deactivated = action === "deactivate";
+    await user.save();
+
+    if (user.deactivated) {
+      await this.refreshSessions.updateMany(
+        { userId: user._id, revokedAt: { $exists: false } },
+        { $set: { revokedAt: new Date() } },
+      );
+    }
+
+    return this.users.findById(user._id).select(managedUserFields);
   }
   tagsList() {
     return this.tags.find().sort({ name: 1 });
@@ -133,5 +240,9 @@ export class AdminService {
     }
     report.status = action;
     return report.save();
+  }
+
+  private escapeRegex(value: string) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 }

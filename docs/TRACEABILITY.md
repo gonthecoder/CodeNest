@@ -8,6 +8,7 @@ Status meanings: **Automated** has local regression coverage; **Prepared** needs
 | Resend email verification | EmailModule, dedicated 24-hour secret, generic resend and recovery UI | Email/Auth Jest and auth-page RTL; live SPF/DKIM/inbox checklist | Prepared |
 | Google OIDC state/nonce | Signed transaction, Google ID-token verifier, Student/Tutor linking and Admin denial | Google security Jest and auth-page RTL; live OAuth checklist | Prepared |
 | Tutor approval and RBAC | Admin approval; Tutor-only learning-content routes | RBAC metadata and ownership tests | Automated |
+| Admin user lifecycle | Filtered Student/Tutor directory; safe account projection; deactivate/reactivate with refresh-session revocation | Admin service Jest and user-directory RTL suites | Automated |
 | Q&A/moderation | Community controller/service and unique vote index | Existing ownership tests; Playwright journey still needed | Prepared |
 | Free enrolment/progress | Learning service and progress index | Existing logic; authenticated E2E | Prepared |
 | Paid enrolment | Stripe signed webhook and Mongo transaction | Transaction/mismatch Jest tests; live Stripe checklist | Prepared |
