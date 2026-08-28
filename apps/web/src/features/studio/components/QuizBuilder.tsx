@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CircleHelp, ListChecks } from "lucide-react";
+import { Check, CircleHelp, ListChecks } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { request } from "../../../api";
 import { Alert, EmptyState } from "../../../components/ui/Feedback";
@@ -115,14 +115,18 @@ export function QuizBuilder({
         </label>
         <fieldset>
           <legend>Quiz topics</legend>
-          <div className="tag-select">
+          <p className="field-hint">
+            Choose the topics this quiz will assess. Selecting a question also
+            includes its topic automatically.
+          </p>
+          <div className="studio-topic-grid">
             {tags.map((tag) => (
               <label
                 key={tag._id}
                 className={
                   tagIds.includes(tag._id)
-                    ? "tag-toggle selected"
-                    : "tag-toggle"
+                    ? "studio-topic-option selected"
+                    : "studio-topic-option"
                 }
               >
                 <input
@@ -136,7 +140,10 @@ export function QuizBuilder({
                     )
                   }
                 />
-                {tag.name}
+                <span>{tag.name}</span>
+                <span className="studio-topic-indicator" aria-hidden="true">
+                  <Check size={14} strokeWidth={2.5} />
+                </span>
               </label>
             ))}
           </div>
@@ -162,13 +169,16 @@ export function QuizBuilder({
                   checked={questionIds.includes(item._id)}
                   onChange={() => toggleQuestion(item)}
                 />
-                <span>
+                <span className="question-pick-copy">
                   <strong>{item.stem}</strong>
-                  <small>
-                    {item.tagId?.name} · {item.difficulty}
-                  </small>
+                  <span className="question-pick-meta">
+                    <small>{item.tagId?.name}</small>
+                    <small>{item.difficulty}</small>
+                  </span>
                 </span>
-                <CheckCircle2 aria-hidden="true" />
+                <span className="question-pick-indicator" aria-hidden="true">
+                  <Check size={15} strokeWidth={2.5} />
+                </span>
               </label>
             ))}
           </div>
