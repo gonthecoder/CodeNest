@@ -6,7 +6,7 @@ import {
   MessageCircleQuestion,
   Plus,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { request } from "../../api";
 import { useAuth } from "../../auth";
@@ -153,9 +153,25 @@ export function QuestionsPage() {
   );
 }
 
-function QuestionCard({ question }: { question: Question }) {
+export function QuestionCard({ question }: { question: Question }) {
+  const navigate = useNavigate();
+  const questionPath = `/questions/${question._id}`;
+
+  const openQuestionFromCard = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target;
+    if (
+      event.defaultPrevented ||
+      (target instanceof Element &&
+        target.closest("a, button, input, select, textarea"))
+    ) {
+      return;
+    }
+
+    navigate(questionPath);
+  };
+
   return (
-    <article className="question-card">
+    <article className="question-card" onClick={openQuestionFromCard}>
       <div className="question-stats">
         <strong>{question.voteScore}</strong>
         <span>votes</span>
@@ -164,7 +180,7 @@ function QuestionCard({ question }: { question: Question }) {
       </div>
       <div>
         <h2>
-          <Link className="question-title-link" to={`/questions/${question._id}`}>
+          <Link className="question-title-link" to={questionPath}>
             {question.title}
           </Link>
         </h2>
