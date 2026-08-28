@@ -22,6 +22,7 @@ export function LoginPage() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [email, setEmail] = useState("");
   const [resendMessage, setResendMessage] = useState<RegistrationResult | null>(
     null,
@@ -32,6 +33,7 @@ export function LoginPage() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setError("");
+    setNeedsVerification(false);
     setIsSubmitting(true);
     try {
       const nextEmail = String(data.get("email"));
@@ -39,7 +41,9 @@ export function LoginPage() {
       await signIn(nextEmail, String(data.get("password")));
       navigate("/dashboard");
     } catch (caught) {
-      setError(errorText(caught));
+      const message = errorText(caught);
+      setError(message);
+      setNeedsVerification(message === "Verify your email before signing in.");
     } finally {
       setIsSubmitting(false);
     }
@@ -61,7 +65,11 @@ export function LoginPage() {
               required
               autoComplete="email"
               placeholder="you@example.com"
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setNeedsVerification(false);
+                setResendMessage(null);
+              }}
             />
           </label>
           <label>
@@ -90,30 +98,34 @@ export function LoginPage() {
               Google sign-in is not configured
             </button>
           )}
-          <button
-            className="button ghost small"
-            type="button"
-            disabled={!email || isResending}
-            onClick={async () => {
-              setIsResending(true);
-              setError("");
-              try {
-                setResendMessage(
-                  await request<RegistrationResult>(
-                    "/auth/resend-verification",
-                    null,
-                    { method: "POST", body: JSON.stringify({ email }) },
-                  ),
-                );
-              } catch (caught) {
-                setError(errorText(caught));
-              } finally {
-                setIsResending(false);
-              }
-            }}
-          >
-            {isResending ? "Requesting verification…" : "Resend email verification"}
-          </button>
+          {needsVerification && capabilities?.smtp && (
+            <button
+              className="button ghost small"
+              type="button"
+              disabled={isResending}
+              onClick={async () => {
+                setIsResending(true);
+                setError("");
+                try {
+                  setResendMessage(
+                    await request<RegistrationResult>(
+                      "/auth/resend-verification",
+                      null,
+                      { method: "POST", body: JSON.stringify({ email }) },
+                    ),
+                  );
+                } catch (caught) {
+                  setError(errorText(caught));
+                } finally {
+                  setIsResending(false);
+                }
+              }}
+            >
+              {isResending
+                ? "Requesting verification…"
+                : "Resend verification email"}
+            </button>
+          )}
           {resendMessage && <VerificationDelivery result={resendMessage} />}
           <p className="form-footnote">
             New here? <Link to="/register">Create an account</Link>.
@@ -337,11 +349,15 @@ export function GoogleCallbackPage() {
     <Page>
       <div className="empty-state">
         <p role="status">{message}</p>
-        {callback.error && (
+        {callback.error === "email_verification_delivery_failed" ? (
+          <a className="button" href={apiUrl("/auth/google")}>
+            Try Google again
+          </a>
+        ) : callback.error ? (
           <Link className="button" to="/login">
             Return to sign in
           </Link>
-        )}
+        ) : null}
       </div>
     </Page>
   );
@@ -354,6 +370,10 @@ export function googleErrorMessage(code: string) {
       "This account must be accessed with its existing email and password.",
     account_unavailable:
       "This CodeNest account is unavailable. Contact an administrator if you need help.",
+    email_verification_required:
+      "Check your email for a CodeNest verification link. After verifying, return and continue with Google.",
+    email_verification_delivery_failed:
+      "Your Google account was linked, but CodeNest could not send the verification email. Continue with Google again to retry delivery.",
     google_unavailable:
       "Google sign-in is temporarily unavailable. Try again or use email and password.",
     invalid_google_response:
@@ -436,7 +456,7 @@ function VerificationDelivery({ result }: { result: RegistrationResult }) {
             </a>
           )}
           <Link className="button secondary small" to="/login">
-            Go to sign in and resend
+            Return to sign in
           </Link>
         </div>
       </div>

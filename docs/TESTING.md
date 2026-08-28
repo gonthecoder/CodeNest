@@ -16,7 +16,7 @@ Authenticated Playwright journeys require `E2E_STUDENT_*`, `E2E_TUTOR_*`, and `E
 - Recommendation weights, five-attempt window, neutral fallback, difficulty fit, engagement cap, and deterministic tie order.
 - Author/admin moderation boundary and tutor-only course/question-bank route metadata.
 - Production Resend/Google secret-group validation, dedicated verification secret, SMTP delivery failure, indexed refresh-session lookup/rotation, signed Google transaction and nonce rejection.
-- Google Student/pending-Tutor creation, verified-email linking, Admin/deactivated denial, safe callback errors and role-aware frontend registration.
+- Google Student/pending-Tutor creation, verified-account linking, separate CodeNest verification before session creation, delivery-failure recovery, Admin/deactivated denial, safe callback errors and role-aware frontend registration.
 - Verification-token URL cleanup, valid/expired/wrong-type handling, idempotent completion and resend anti-enumeration.
 - Stripe amount/metadata validation and shared Mongo transaction for payment/enrolment.
 - Multipart part completion, retry, abort, and accessible upload progress.
@@ -34,11 +34,11 @@ Authenticated Playwright journeys require `E2E_STUDENT_*`, `E2E_TUTOR_*`, and `E
 
 Record live results in `docs/TRACEABILITY.md`; never mark a fallback demo as a passed integration.
 
-## Latest local evidence — 2026-08-26
+## Latest local evidence — 2026-08-28
 
 - `pnpm lint`, `pnpm typecheck`, and `pnpm build`: passed.
-- API Jest: 11 suites, 50 tests passed.
-- Web Vitest/RTL: 5 files, 14 tests passed.
+- API Jest: 12 suites, 53 tests passed.
+- Web Vitest/RTL: 5 files, 17 tests passed, including progressive resend disclosure after an unverified sign-in attempt.
 - Playwright/axe: 12 desktop/mobile public-page checks passed, including Login and Register; no serious/critical violations or horizontal overflow.
-- Mongo migration `006-google-auth-identity`: applied successfully to the local database.
+- Mongo migrations through `007-codenest-google-email-verification`: applied successfully to the local database. Migration `007` is unit-tested and must also be applied to each deployed environment before live acceptance.
 - Local `/ready` and `/auth/capabilities`: Mongo ready; SMTP and Google remain `false` because real credentials are not present. This is not live integration evidence.

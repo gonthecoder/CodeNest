@@ -223,7 +223,7 @@ describe("AuthService security", () => {
       _id: new Types.ObjectId(),
       displayName: "Tutor Applicant",
       email: "tutor@example.test",
-      emailVerified: true,
+      emailVerified: false,
       role: "student",
       requestedRole: "tutor",
       tutorApproval: "pending",
@@ -235,10 +235,14 @@ describe("AuthService security", () => {
       findOne: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(null),
       create: jest.fn().mockResolvedValue(tutor),
     };
+    const email = {
+      configured: true,
+      sendVerification: jest.fn().mockResolvedValue({ status: "sent" }),
+    };
     const { service } = serviceWith({
       users,
       jwt: {
-        sign: jest.fn(),
+        sign: jest.fn().mockReturnValue("verification-token"),
         verify: jest.fn().mockReturnValue({
           type: "google-oauth",
           state: "state",
@@ -246,8 +250,9 @@ describe("AuthService security", () => {
           requestedRole: "tutor",
         }),
       },
+      email,
     });
-    jest
+    const createSession = jest
       .spyOn(service, "createSession")
       .mockResolvedValue({ accessToken: "access", user: {} as never });
     global.fetch = jest.fn().mockResolvedValue({
@@ -278,10 +283,18 @@ describe("AuthService security", () => {
         role: "student",
         requestedRole: "tutor",
         tutorApproval: "pending",
+        emailVerified: false,
       }),
     );
+    expect(email.sendVerification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: "tutor@example.test",
+        verificationUrl: expect.stringContaining("verification-token"),
+      }),
+    );
+    expect(createSession).not.toHaveBeenCalled();
     expect(response.redirect).toHaveBeenCalledWith(
-      "http://localhost:5173/auth/callback#access_token=access",
+      "http://localhost:5173/auth/callback?error=email_verification_required",
     );
   });
 
@@ -290,6 +303,7 @@ describe("AuthService security", () => {
       _id: new Types.ObjectId(),
       googleId: undefined,
       email: "tutor@example.test",
+      emailVerified: true,
       role: "tutor",
       deactivated: false,
     };
@@ -335,8 +349,136 @@ describe("AuthService security", () => {
 
     expect(users.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: tutor._id, googleId: { $exists: false } },
-      { $set: { googleId: "google-tutor", emailVerified: true } },
+      { $set: { googleId: "google-tutor" } },
       { new: true },
+    );
+  });
+
+  it("does not let Google bypass CodeNest verification for an existing account", async () => {
+    const user = {
+      _id: new Types.ObjectId(),
+      googleId: undefined,
+      email: "student@example.test",
+      emailVerified: false,
+      role: "student",
+      deactivated: false,
+    };
+    const linkedUser = { ...user, googleId: "google-student" };
+    const users = {
+      findOne: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(user),
+      findOneAndUpdate: jest.fn().mockResolvedValue(linkedUser),
+    };
+    const email = {
+      configured: true,
+      sendVerification: jest.fn().mockResolvedValue({ status: "sent" }),
+    };
+    const { service } = serviceWith({
+      users,
+      email,
+      jwt: {
+        sign: jest.fn().mockReturnValue("verification-token"),
+        verify: jest.fn().mockReturnValue({
+          type: "google-oauth",
+          state: "state",
+          nonce: "nonce",
+          requestedRole: "student",
+        }),
+      },
+    });
+    const createSession = jest.spyOn(service, "createSession");
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id_token: "signed-token" }),
+    }) as never;
+    jest.spyOn(OAuth2Client.prototype, "verifyIdToken").mockResolvedValue({
+      getPayload: () => ({
+        sub: "google-student",
+        email: "student@example.test",
+        email_verified: true,
+        nonce: "nonce",
+      }),
+    } as never);
+    const response = { clearCookie: jest.fn(), redirect: jest.fn() };
+
+    await service.googleCallback(
+      "code",
+      "state",
+      undefined,
+      { cookies: { codenest_google_transaction: "transaction" } } as never,
+      response as never,
+    );
+
+    expect(users.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: user._id, googleId: { $exists: false } },
+      { $set: { googleId: "google-student" } },
+      { new: true },
+    );
+    expect(email.sendVerification).toHaveBeenCalledTimes(1);
+    expect(createSession).not.toHaveBeenCalled();
+    expect(response.redirect).toHaveBeenCalledWith(
+      "http://localhost:5173/auth/callback?error=email_verification_required",
+    );
+  });
+
+  it("shows a safe recovery state when Google verification email delivery fails", async () => {
+    const user = {
+      _id: new Types.ObjectId(),
+      displayName: "Student",
+      email: "student@example.test",
+      emailVerified: false,
+      role: "student",
+      requestedRole: "student",
+      tutorApproval: "none",
+      followedTags: [],
+      skillLevel: "beginner",
+      deactivated: false,
+    };
+    const users = {
+      findOne: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(null),
+      create: jest.fn().mockResolvedValue(user),
+    };
+    const { service } = serviceWith({
+      users,
+      email: {
+        configured: true,
+        sendVerification: jest.fn().mockResolvedValue({ status: "failed" }),
+      },
+      jwt: {
+        sign: jest.fn().mockReturnValue("verification-token"),
+        verify: jest.fn().mockReturnValue({
+          type: "google-oauth",
+          state: "state",
+          nonce: "nonce",
+          requestedRole: "student",
+        }),
+      },
+    });
+    const createSession = jest.spyOn(service, "createSession");
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id_token: "signed-token" }),
+    }) as never;
+    jest.spyOn(OAuth2Client.prototype, "verifyIdToken").mockResolvedValue({
+      getPayload: () => ({
+        sub: "google-student",
+        email: "student@example.test",
+        email_verified: true,
+        nonce: "nonce",
+      }),
+    } as never);
+    const response = { clearCookie: jest.fn(), redirect: jest.fn() };
+
+    await service.googleCallback(
+      "code",
+      "state",
+      undefined,
+      { cookies: { codenest_google_transaction: "transaction" } } as never,
+      response as never,
+    );
+
+    expect(createSession).not.toHaveBeenCalled();
+    expect(response.redirect).toHaveBeenCalledWith(
+      "http://localhost:5173/auth/callback?error=email_verification_delivery_failed",
     );
   });
 

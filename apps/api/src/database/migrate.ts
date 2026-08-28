@@ -8,6 +8,7 @@ import { schemaReferenceTypesMigration } from "./migrations/003-schema-reference
 import { questionAnswerCountsMigration } from "./migrations/004-question-answer-counts";
 import { r2MediaUploadsMigration } from "./migrations/005-r2-media-uploads";
 import { googleAuthIdentityMigration } from "./migrations/006-google-auth-identity";
+import { codeNestGoogleEmailVerificationMigration } from "./migrations/007-codenest-google-email-verification";
 
 const migrations = [
   baselineMigration,
@@ -16,6 +17,7 @@ const migrations = [
   questionAnswerCountsMigration,
   r2MediaUploadsMigration,
   googleAuthIdentityMigration,
+  codeNestGoogleEmailVerificationMigration,
 ];
 
 async function migrate() {

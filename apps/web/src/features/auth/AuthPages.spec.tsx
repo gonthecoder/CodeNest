@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GoogleCallbackPage,
+  LoginPage,
   RegisterPage,
   VerifyEmailPage,
   googleErrorMessage,
@@ -67,7 +68,44 @@ describe("authentication pages", () => {
     );
   });
 
-  it("offers a resend recovery path when verification delivery fails", async () => {
+  it("reveals resend only after an unverified account tries to sign in", async () => {
+    mocks.request.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === "/auth/capabilities"
+          ? { google: false, smtp: true }
+          : { message: "If this account needs verification, a new email will be sent." },
+      ),
+    );
+    mocks.signIn.mockRejectedValue(
+      new Error("Verify your email before signing in."),
+    );
+    renderPage(<LoginPage />);
+    const user = userEvent.setup();
+
+    expect(
+      screen.queryByRole("button", { name: "Resend verification email" }),
+    ).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Email"), "student@example.test");
+    await user.type(screen.getByLabelText("Password"), "strong-password");
+    await user.click(screen.getByRole("button", { name: /Sign in/ }));
+
+    const resend = await screen.findByRole("button", {
+      name: "Resend verification email",
+    });
+    await user.click(resend);
+
+    expect(mocks.request).toHaveBeenCalledWith(
+      "/auth/resend-verification",
+      null,
+      {
+        method: "POST",
+        body: JSON.stringify({ email: "student@example.test" }),
+      },
+    );
+  });
+
+  it("keeps a clear sign-in recovery path when verification delivery fails", async () => {
     mocks.request.mockResolvedValue({ google: true, smtp: true });
     mocks.register.mockResolvedValue({
       message:
@@ -86,7 +124,7 @@ describe("authentication pages", () => {
       await screen.findByText(/verification email could not be sent/),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Go to sign in and resend" }),
+      screen.getByRole("link", { name: "Return to sign in" }),
     ).toHaveAttribute("href", "/login");
     expect(screen.getByLabelText("Display name")).toHaveValue("");
     expect(screen.queryByText(/Cannot read properties of null/)).not.toBeInTheDocument();
@@ -129,6 +167,30 @@ describe("authentication pages", () => {
     expect(window.location.pathname).toBe("/auth/callback");
     expect(window.location.search).toBe("");
     expect(screen.getByRole("link", { name: "Return to sign in" })).toBeVisible();
+  });
+
+  it("shows the Google email-delivery recovery action without leaking provider details", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/auth/callback?error=email_verification_delivery_failed",
+    );
+
+    renderPage(<GoogleCallbackPage />);
+
+    expect(
+      await screen.findByText(/could not send the verification email/i),
+    ).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+    expect(
+      screen.getByRole("link", { name: "Try Google again" }),
+    ).toHaveAttribute("href", "http://api.test/auth/google");
+  });
+
+  it("explains that Google accounts still require CodeNest email verification", () => {
+    expect(googleErrorMessage("email_verification_required")).toContain(
+      "CodeNest verification link",
+    );
   });
 
   it("uses a generic message for unknown Google error codes", () => {

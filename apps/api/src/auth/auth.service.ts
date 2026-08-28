@@ -71,6 +71,8 @@ type GoogleErrorCode =
   | "invalid_google_response"
   | "account_requires_password"
   | "account_unavailable"
+  | "email_verification_required"
+  | "email_verification_delivery_failed"
   | "google_unavailable";
 
 class GoogleFlowError extends Error {
@@ -786,6 +788,15 @@ export class AuthService {
         displayName: profile.name,
         requestedRole: transaction.requestedRole,
       });
+      if (!user.emailVerified) {
+        const delivery = await this.sendVerificationEmail(user);
+        return this.redirectGoogleError(
+          response,
+          delivery.status === "sent"
+            ? "email_verification_required"
+            : "email_verification_delivery_failed",
+        );
+      }
       const session = await this.createSession(user, response);
       return response.redirect(
         `${this.webOrigin()}/auth/callback#access_token=${encodeURIComponent(session.accessToken)}`,
@@ -816,7 +827,7 @@ export class AuthService {
         throw new GoogleFlowError("account_requires_password");
       const linkedUser = await this.users.findOneAndUpdate(
         { _id: existing._id, googleId: { $exists: false } },
-        { $set: { googleId: input.googleId, emailVerified: true } },
+        { $set: { googleId: input.googleId } },
         { new: true },
       );
       if (linkedUser) return linkedUser;
@@ -836,7 +847,7 @@ export class AuthService {
         ),
         email: input.email,
         googleId: input.googleId,
-        emailVerified: true,
+        emailVerified: false,
         role: "student",
         requestedRole: input.requestedRole,
         tutorApproval: input.requestedRole === "tutor" ? "pending" : "none",

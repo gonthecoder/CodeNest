@@ -5,8 +5,8 @@ Status meanings: **Automated** has local regression coverage; **Prepared** needs
 | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|
 | Email/password and refresh | Auth module, Argon2id, indexed rotating session cookie | Auth/security Jest suites | Automated |
-| Resend email verification | EmailModule, dedicated 24-hour secret, generic resend and recovery UI | Email/Auth Jest and auth-page RTL; live SPF/DKIM/inbox checklist | Prepared |
-| Google OIDC state/nonce | Signed transaction, Google ID-token verifier, Student/Tutor linking and Admin denial | Google security Jest and auth-page RTL; live OAuth checklist | Prepared |
+| Resend email verification | EmailModule, dedicated 24-hour secret, generic resend and recovery UI for manual and Google onboarding | Email/Auth Jest and auth-page RTL; live SPF/DKIM/inbox checklist | Prepared |
+| Google OIDC state/nonce | Signed transaction, Google ID-token verifier, Student/Tutor linking, Admin denial, separate CodeNest verification gate and legacy-account migration | Google security/migration Jest and auth-page RTL; live OAuth checklist | Prepared |
 | Tutor approval and RBAC | Admin approval; Tutor-only learning-content routes | RBAC metadata and ownership tests | Automated |
 | Admin user lifecycle | Filtered Student/Tutor directory; safe account projection; deactivate/reactivate with refresh-session revocation | Admin service Jest and user-directory RTL suites | Automated |
 | Q&A/moderation | Community controller/service and unique vote index | Existing ownership tests; Playwright journey still needed | Prepared |
