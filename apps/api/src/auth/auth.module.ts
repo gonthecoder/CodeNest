@@ -7,6 +7,8 @@ import {
   UserProfileController,
 } from './auth.controller';
 import { AuthService } from './auth.service';
+import { AvatarController } from './avatar.controller';
+import { AvatarService } from './avatar.service';
 import { StorageModule } from '../storage/storage.module';
 import { EmailModule } from '../email/email.module';
 
@@ -15,10 +17,11 @@ import { EmailModule } from '../email/email.module';
   controllers: [
     AuthController,
     ProfileController,
+    AvatarController,
     TutorProfileController,
     UserProfileController,
   ],
-  providers: [AuthService],
+  providers: [AuthService, AvatarService],
   exports: [AuthService],
 })
 export class AuthModule {}
