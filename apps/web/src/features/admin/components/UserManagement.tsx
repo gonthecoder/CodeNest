@@ -1,24 +1,24 @@
-import { useQuery } from "@tanstack/react-query";
-import { Search, UserCheck, Users, UserX } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { request } from "../../../api";
-import { Alert, EmptyState, Loading } from "../../../components/ui/Feedback";
-import { Modal } from "../../../components/ui/Modal";
-import { errorText } from "../../../utils/format";
+import { useQuery } from '@tanstack/react-query';
+import { Search, UserCheck, Users, UserX } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { request } from '../../../api';
+import { Alert, EmptyState, Loading } from '../../../components/ui/Feedback';
+import { Modal } from '../../../components/ui/Modal';
+import { errorText } from '../../../utils/format';
 
-type UserGroup = "student" | "tutor";
-type AccountStatus = "" | "active" | "deactivated";
-type TutorApproval = "" | "pending" | "approved" | "rejected";
+type UserGroup = 'student' | 'tutor';
+type AccountStatus = '' | 'active' | 'deactivated';
+type TutorApproval = '' | 'pending' | 'approved' | 'rejected';
 
 type ManagedUser = {
   _id: string;
   displayName: string;
   email: string;
   emailVerified: boolean;
-  role: "student" | "tutor";
-  requestedRole: "student" | "tutor";
-  tutorApproval: "none" | "pending" | "approved" | "rejected";
-  skillLevel: "beginner" | "intermediate" | "advanced";
+  role: 'student' | 'tutor';
+  requestedRole: 'student' | 'tutor';
+  tutorApproval: 'none' | 'pending' | 'approved' | 'rejected';
+  skillLevel: 'beginner' | 'intermediate' | 'advanced';
   deactivated: boolean;
   createdAt: string;
 };
@@ -35,13 +35,13 @@ type ManagedUsersResponse = {
 
 type StatusConfirmation = {
   account: ManagedUser;
-  action: "deactivate" | "reactivate";
+  action: 'deactivate' | 'reactivate';
 };
 
-const memberDate = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
+const memberDate = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
 });
 
 export function UserManagement({
@@ -54,33 +54,34 @@ export function UserManagement({
   busy: string;
   onTutorDecision: (
     id: string,
-    decision: "approved" | "rejected",
+    decision: 'approved' | 'rejected',
   ) => Promise<void>;
   onStatusChange: (
     id: string,
-    action: "deactivate" | "reactivate",
+    action: 'deactivate' | 'reactivate',
   ) => Promise<void>;
 }) {
-  const [group, setGroup] = useState<UserGroup>("student");
-  const [status, setStatus] = useState<AccountStatus>("");
-  const [approval, setApproval] = useState<TutorApproval>("");
-  const [searchDraft, setSearchDraft] = useState("");
-  const [search, setSearch] = useState("");
+  const [group, setGroup] = useState<UserGroup>('student');
+  const [status, setStatus] = useState<AccountStatus>('');
+  const [approval, setApproval] = useState<TutorApproval>('');
+  const [searchDraft, setSearchDraft] = useState('');
+  const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [confirmation, setConfirmation] =
-    useState<StatusConfirmation | null>(null);
+  const [confirmation, setConfirmation] = useState<StatusConfirmation | null>(
+    null,
+  );
 
   const usersQuery = useQuery({
-    queryKey: ["admin-users", group, status, approval, search, page],
+    queryKey: ['admin-users', group, status, approval, search, page],
     queryFn: () => {
       const params = new URLSearchParams({
         group,
         page: String(page),
-        limit: "8",
+        limit: '8',
       });
-      if (status) params.set("status", status);
-      if (group === "tutor" && approval) params.set("approval", approval);
-      if (search) params.set("q", search);
+      if (status) params.set('status', status);
+      if (group === 'tutor' && approval) params.set('approval', approval);
+      if (search) params.set('q', search);
       return request<ManagedUsersResponse>(`/admin/users?${params}`, token);
     },
     enabled: Boolean(token),
@@ -92,7 +93,7 @@ export function UserManagement({
 
   const selectGroup = (nextGroup: UserGroup) => {
     setGroup(nextGroup);
-    setApproval("");
+    setApproval('');
     setPage(1);
   };
 
@@ -103,8 +104,8 @@ export function UserManagement({
   };
 
   const clearSearch = () => {
-    setSearchDraft("");
-    setSearch("");
+    setSearchDraft('');
+    setSearch('');
     setPage(1);
   };
 
@@ -128,12 +129,12 @@ export function UserManagement({
         </div>
         {pagination && (
           <span className="directory-count" aria-live="polite">
-            {pagination.total}{" "}
+            {pagination.total}{' '}
             {pagination.total === 1
               ? group
-              : group === "student"
-                ? "students"
-                : "tutors"}
+              : group === 'student'
+                ? 'students'
+                : 'tutors'}
           </span>
         )}
       </div>
@@ -141,24 +142,28 @@ export function UserManagement({
       <div className="user-directory-tabs" aria-label="User groups">
         <button
           type="button"
-          aria-pressed={group === "student"}
-          className={group === "student" ? "active" : ""}
-          onClick={() => selectGroup("student")}
+          aria-pressed={group === 'student'}
+          className={group === 'student' ? 'active' : ''}
+          onClick={() => selectGroup('student')}
         >
           Students
         </button>
         <button
           type="button"
-          aria-pressed={group === "tutor"}
-          className={group === "tutor" ? "active" : ""}
-          onClick={() => selectGroup("tutor")}
+          aria-pressed={group === 'tutor'}
+          className={group === 'tutor' ? 'active' : ''}
+          onClick={() => selectGroup('tutor')}
         >
           Tutors
         </button>
       </div>
 
       <div className="admin-user-filters">
-        <form onSubmit={submitSearch} className="user-search-form" role="search">
+        <form
+          onSubmit={submitSearch}
+          className="user-search-form"
+          role="search"
+        >
           <label htmlFor="admin-user-search">Search users</label>
           <div>
             <Search size={18} aria-hidden="true" />
@@ -174,7 +179,11 @@ export function UserManagement({
             Search
           </button>
           {search && (
-            <button className="button small ghost" type="button" onClick={clearSearch}>
+            <button
+              className="button small ghost"
+              type="button"
+              onClick={clearSearch}
+            >
               Clear
             </button>
           )}
@@ -195,7 +204,7 @@ export function UserManagement({
           </select>
         </label>
 
-        {group === "tutor" && (
+        {group === 'tutor' && (
           <label>
             Tutor status
             <select
@@ -244,10 +253,10 @@ export function UserManagement({
 
                 <div className="user-access-state">
                   <span className="mobile-field-label">Access</span>
-                  {group === "tutor" ? (
+                  {group === 'tutor' ? (
                     <span className={`status-pill ${account.tutorApproval}`}>
-                      {account.tutorApproval === "pending"
-                        ? "pending review"
+                      {account.tutorApproval === 'pending'
+                        ? 'pending review'
                         : account.tutorApproval}
                     </span>
                   ) : (
@@ -259,18 +268,20 @@ export function UserManagement({
                 <div className="user-account-state">
                   <span className="mobile-field-label">Account</span>
                   <span
-                    className={`status-pill ${account.deactivated ? "deactivated" : "approved"}`}
+                    className={`status-pill ${account.deactivated ? 'deactivated' : 'approved'}`}
                   >
-                    {account.deactivated ? "deactivated" : "active"}
+                    {account.deactivated ? 'deactivated' : 'active'}
                   </span>
                   <small>
-                    {account.emailVerified ? "Email verified" : "Email unverified"}
+                    {account.emailVerified
+                      ? 'Email verified'
+                      : 'Email unverified'}
                   </small>
                 </div>
 
                 <div className="user-management-actions">
-                  {group === "tutor" &&
-                    account.tutorApproval === "pending" &&
+                  {group === 'tutor' &&
+                    account.tutorApproval === 'pending' &&
                     !account.deactivated && (
                       <>
                         <button
@@ -278,17 +289,17 @@ export function UserManagement({
                           type="button"
                           disabled={Boolean(busy)}
                           onClick={() =>
-                            onTutorDecision(account._id, "approved")
+                            onTutorDecision(account._id, 'approved')
                           }
                         >
-                          {busy === account._id ? "Working…" : "Approve"}
+                          {busy === account._id ? 'Working…' : 'Approve'}
                         </button>
                         <button
                           className="button small secondary"
                           type="button"
                           disabled={Boolean(busy)}
                           onClick={() =>
-                            onTutorDecision(account._id, "rejected")
+                            onTutorDecision(account._id, 'rejected')
                           }
                         >
                           Reject
@@ -296,15 +307,15 @@ export function UserManagement({
                       </>
                     )}
                   <button
-                    className={`button small ${account.deactivated ? "secondary" : "ghost"}`}
+                    className={`button small ${account.deactivated ? 'secondary' : 'ghost'}`}
                     type="button"
                     disabled={Boolean(busy)}
                     onClick={() =>
                       setConfirmation({
                         account,
                         action: account.deactivated
-                          ? "reactivate"
-                          : "deactivate",
+                          ? 'reactivate'
+                          : 'deactivate',
                       })
                     }
                   >
@@ -313,7 +324,7 @@ export function UserManagement({
                     ) : (
                       <UserX size={16} aria-hidden="true" />
                     )}
-                    {account.deactivated ? "Reactivate" : "Deactivate"}
+                    {account.deactivated ? 'Reactivate' : 'Deactivate'}
                   </button>
                 </div>
               </article>
@@ -336,7 +347,9 @@ export function UserManagement({
               <button
                 className="button small secondary"
                 type="button"
-                disabled={page >= pagination.totalPages || usersQuery.isFetching}
+                disabled={
+                  page >= pagination.totalPages || usersQuery.isFetching
+                }
                 onClick={() => setPage((value) => value + 1)}
               >
                 Next
@@ -353,16 +366,16 @@ export function UserManagement({
       <Modal
         open={Boolean(confirmation)}
         title={
-          confirmation?.action === "deactivate"
-            ? "Deactivate account?"
-            : "Reactivate account?"
+          confirmation?.action === 'deactivate'
+            ? 'Deactivate account?'
+            : 'Reactivate account?'
         }
         onClose={() => setConfirmation(null)}
       >
         {confirmation && (
           <>
             <p>
-              {confirmation.action === "deactivate"
+              {confirmation.action === 'deactivate'
                 ? `${confirmation.account.displayName} will be blocked from signing in, and active refresh sessions will be revoked. Their current access token may remain valid for up to 15 minutes.`
                 : `${confirmation.account.displayName} will be able to sign in again. Previously revoked sessions will stay signed out.`}
             </p>
@@ -376,16 +389,16 @@ export function UserManagement({
                 Cancel
               </button>
               <button
-                className={`button small ${confirmation.action === "deactivate" ? "danger" : ""}`}
+                className={`button small ${confirmation.action === 'deactivate' ? 'danger' : ''}`}
                 type="button"
                 disabled={Boolean(busy)}
                 onClick={confirmStatus}
               >
                 {busy === confirmation.account._id
-                  ? "Working…"
-                  : confirmation.action === "deactivate"
-                    ? "Deactivate account"
-                    : "Reactivate account"}
+                  ? 'Working…'
+                  : confirmation.action === 'deactivate'
+                    ? 'Deactivate account'
+                    : 'Reactivate account'}
               </button>
             </div>
           </>

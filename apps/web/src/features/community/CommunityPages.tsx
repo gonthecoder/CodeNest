@@ -1,21 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   MessageCircleQuestion,
   Plus,
-} from "lucide-react";
-import { useState, type FormEvent, type MouseEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { request } from "../../api";
-import { useAuth } from "../../auth";
-import { AuthorProfileLink, TagPills } from "../../components/content/Content";
-import { Page } from "../../components/layout/AppShell";
-import { ProtectedRoute } from "../../components/routing/ProtectedRoute";
-import { Alert, EmptyState, Loading } from "../../components/ui/Feedback";
-import type { Question, Tag } from "../../types/models";
-import { errorText } from "../../utils/format";
+} from 'lucide-react';
+import { useState, type FormEvent, type MouseEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { request } from '../../api';
+import { useAuth } from '../../auth';
+import { AuthorProfileLink, TagPills } from '../../components/content/Content';
+import { Page } from '../../components/layout/AppShell';
+import { ProtectedRoute } from '../../components/routing/ProtectedRoute';
+import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import type { Question, Tag } from '../../types/models';
+import { errorText } from '../../utils/format';
 
 type QuestionPage = {
   items: Question[];
@@ -25,13 +25,13 @@ type QuestionPage = {
 };
 
 export function QuestionsPage() {
-  const [search, setSearch] = useState("");
-  const [tag, setTag] = useState("");
-  const [sort, setSort] = useState<"newest" | "votes" | "unanswered">("newest");
+  const [search, setSearch] = useState('');
+  const [tag, setTag] = useState('');
+  const [sort, setSort] = useState<'newest' | 'votes' | 'unanswered'>('newest');
   const [page, setPage] = useState(1);
   const { data: tags = [] } = useQuery({
-    queryKey: ["tags"],
-    queryFn: () => request<Tag[]>("/tags"),
+    queryKey: ['tags'],
+    queryFn: () => request<Tag[]>('/tags'),
   });
   const params = new URLSearchParams({
     ...(search ? { q: search } : {}),
@@ -40,7 +40,7 @@ export function QuestionsPage() {
     page: String(page),
   });
   const { data, isLoading, error } = useQuery({
-    queryKey: ["questions", search, tag, sort, page],
+    queryKey: ['questions', search, tag, sort, page],
     queryFn: () => request<QuestionPage>(`/questions?${params}`),
   });
 
@@ -162,7 +162,7 @@ export function QuestionCard({ question }: { question: Question }) {
     if (
       event.defaultPrevented ||
       (target instanceof Element &&
-        target.closest("a, button, input, select, textarea"))
+        target.closest('a, button, input, select, textarea'))
     ) {
       return;
     }
@@ -186,7 +186,7 @@ export function QuestionCard({ question }: { question: Question }) {
         </h2>
         <p>
           {question.body.slice(0, 190)}
-          {question.body.length > 190 ? "…" : ""}
+          {question.body.length > 190 ? '…' : ''}
         </p>
         <div className="card-footer">
           <TagPills tags={question.tagIds} />
@@ -200,25 +200,25 @@ export function QuestionCard({ question }: { question: Question }) {
 export function AskQuestionPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const { data: tags = [] } = useQuery({
-    queryKey: ["tags"],
-    queryFn: () => request<Tag[]>("/tags"),
+    queryKey: ['tags'],
+    queryFn: () => request<Tag[]>('/tags'),
   });
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setError("");
+    setError('');
     setSubmitting(true);
     try {
-      const result = await request<{ _id: string }>("/questions", token, {
-        method: "POST",
+      const result = await request<{ _id: string }>('/questions', token, {
+        method: 'POST',
         body: JSON.stringify({
-          title: form.get("title"),
-          body: form.get("body"),
+          title: form.get('title'),
+          body: form.get('body'),
           tagIds: selected,
         }),
       });
@@ -260,7 +260,7 @@ export function AskQuestionPage() {
                 minLength={12}
                 rows={11}
                 placeholder={
-                  "Explain the problem\n\n```ts\n// relevant code\n```"
+                  'Explain the problem\n\n```ts\n// relevant code\n```'
                 }
               />
             </label>
@@ -275,8 +275,8 @@ export function AskQuestionPage() {
                     key={tag._id}
                     className={
                       selected.includes(tag._id)
-                        ? "tag-choice selected"
-                        : "tag-choice"
+                        ? 'tag-choice selected'
+                        : 'tag-choice'
                     }
                     title={tag.description}
                   >
@@ -306,7 +306,7 @@ export function AskQuestionPage() {
               className="button"
               disabled={!selected.length || submitting}
             >
-              {submitting ? "Publishing…" : "Publish question"}{" "}
+              {submitting ? 'Publishing…' : 'Publish question'}{' '}
               {!submitting && <ArrowRight size={18} aria-hidden="true" />}
             </button>
           </form>

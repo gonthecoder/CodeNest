@@ -1,6 +1,6 @@
-import { UnauthorizedException } from "@nestjs/common";
-import { Types } from "mongoose";
-import { AuthService } from "./auth.service";
+import { UnauthorizedException } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { AuthService } from './auth.service';
 
 const serviceWith = (overrides: Record<string, unknown> = {}) => {
   const dependencies = {
@@ -19,7 +19,10 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
     enrolments: {},
     questions: {},
     answers: {},
-    jwt: { sign: jest.fn().mockReturnValue("verification-token"), verify: jest.fn() },
+    jwt: {
+      sign: jest.fn().mockReturnValue('verification-token'),
+      verify: jest.fn(),
+    },
     storage: { configured: false },
     email: { configured: true, sendVerification: jest.fn() },
     ...overrides,
@@ -44,14 +47,14 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
   };
 };
 
-describe("AuthService email verification", () => {
+describe('AuthService email verification', () => {
   const originalEnvironment = process.env;
 
   beforeEach(() => {
     process.env = {
       ...originalEnvironment,
-      EMAIL_VERIFICATION_SECRET: "v".repeat(32),
-      WEB_ORIGIN: "https://web.example.test",
+      EMAIL_VERIFICATION_SECRET: 'v'.repeat(32),
+      WEB_ORIGIN: 'https://web.example.test',
     };
   });
 
@@ -59,17 +62,17 @@ describe("AuthService email verification", () => {
     process.env = originalEnvironment;
   });
 
-  it("keeps a newly created account when verification delivery fails", async () => {
+  it('keeps a newly created account when verification delivery fails', async () => {
     const user = {
       _id: new Types.ObjectId(),
-      displayName: "Student",
-      email: "student@example.test",
+      displayName: 'Student',
+      email: 'student@example.test',
       emailVerified: false,
-      role: "student",
-      requestedRole: "student",
-      tutorApproval: "none",
+      role: 'student',
+      requestedRole: 'student',
+      tutorApproval: 'none',
       followedTags: [],
-      skillLevel: "beginner",
+      skillLevel: 'beginner',
     };
     const users = {
       exists: jest.fn().mockResolvedValue(false),
@@ -77,47 +80,74 @@ describe("AuthService email verification", () => {
     };
     const email = {
       configured: true,
-      sendVerification: jest.fn().mockResolvedValue({ status: "failed" }),
+      sendVerification: jest.fn().mockResolvedValue({ status: 'failed' }),
     };
     const { service } = serviceWith({ users, email });
 
     await expect(
       service.register({
-        displayName: "Student",
-        email: "student@example.test",
-        password: "strong-password",
-        requestedRole: "student",
-        skillLevel: "beginner",
+        displayName: 'Student',
+        email: 'student@example.test',
+        password: 'strong-password',
+        requestedRole: 'student',
+        skillLevel: 'beginner',
       }),
     ).resolves.toMatchObject({
-      verificationDelivery: "failed",
-      message: expect.stringContaining("account was created"),
+      verificationDelivery: 'failed',
+      message: expect.stringContaining('account was created'),
     });
     expect(users.create).toHaveBeenCalledTimes(1);
   });
 
-  it("returns the same resend message for missing and unverified accounts", async () => {
+  it('maps a concurrent duplicate registration to the normal account error', async () => {
+    const users = {
+      exists: jest.fn().mockResolvedValue(false),
+      create: jest.fn().mockRejectedValue({ code: 11000 }),
+    };
+    const { service } = serviceWith({ users });
+
+    await expect(
+      service.register({
+        displayName: 'Student',
+        email: 'student@example.test',
+        password: 'strong-password',
+        requestedRole: 'student',
+        skillLevel: 'beginner',
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('returns the same resend message for missing and unverified accounts', async () => {
     const user = {
       _id: new Types.ObjectId(),
-      email: "student@example.test",
+      email: 'student@example.test',
       emailVerified: false,
     };
-    const users = { findOne: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(user) };
+    const users = {
+      findOne: jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(user),
+    };
     const email = {
       configured: true,
-      sendVerification: jest.fn().mockResolvedValue({ status: "sent" }),
+      sendVerification: jest.fn().mockResolvedValue({ status: 'sent' }),
     };
     const { service } = serviceWith({ users, email });
 
-    const missing = await service.resendVerification({ email: "missing@example.test" });
-    const existing = await service.resendVerification({ email: "student@example.test" });
+    const missing = await service.resendVerification({
+      email: 'missing@example.test',
+    });
+    const existing = await service.resendVerification({
+      email: 'student@example.test',
+    });
 
     expect(existing).toEqual(missing);
-    expect(existing).not.toHaveProperty("verificationDelivery");
+    expect(existing).not.toHaveProperty('verificationDelivery');
     expect(email.sendVerification).toHaveBeenCalledTimes(1);
   });
 
-  it("verifies a valid token and treats repeated use as success", async () => {
+  it('verifies a valid token and treats repeated use as success', async () => {
     const user = {
       emailVerified: false,
       deactivated: false,
@@ -126,35 +156,37 @@ describe("AuthService email verification", () => {
     const users = { findById: jest.fn().mockResolvedValue(user) };
     const jwt = {
       sign: jest.fn(),
-      verify: jest.fn().mockReturnValue({ sub: "user-1", type: "verify-email" }),
+      verify: jest
+        .fn()
+        .mockReturnValue({ sub: 'user-1', type: 'verify-email' }),
     };
     const { service } = serviceWith({ users, jwt });
 
-    await service.verifyEmail("valid-token");
-    await service.verifyEmail("valid-token");
+    await service.verifyEmail('valid-token');
+    await service.verifyEmail('valid-token');
 
     expect(user.save).toHaveBeenCalledTimes(1);
-    expect(jwt.verify).toHaveBeenCalledWith("valid-token", {
-      secret: "v".repeat(32),
+    expect(jwt.verify).toHaveBeenCalledWith('valid-token', {
+      secret: 'v'.repeat(32),
     });
   });
 
-  it("rejects malformed, expired, and wrong-type verification tokens", async () => {
+  it('rejects malformed, expired, and wrong-type verification tokens', async () => {
     const jwt = {
       sign: jest.fn(),
       verify: jest
         .fn()
         .mockImplementationOnce(() => {
-          throw new Error("expired");
+          throw new Error('expired');
         })
-        .mockReturnValueOnce({ sub: "user-1", type: "access" }),
+        .mockReturnValueOnce({ sub: 'user-1', type: 'access' }),
     };
     const { service } = serviceWith({ jwt });
 
-    await expect(service.verifyEmail("expired")).rejects.toBeInstanceOf(
+    await expect(service.verifyEmail('expired')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
-    await expect(service.verifyEmail("wrong-type")).rejects.toBeInstanceOf(
+    await expect(service.verifyEmail('wrong-type')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
   });

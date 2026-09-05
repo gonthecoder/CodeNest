@@ -1,14 +1,14 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CheckCircle2, PlayCircle } from "lucide-react";
-import { useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { request } from "../../api";
-import { useAuth } from "../../auth";
-import { Page } from "../../components/layout/AppShell";
-import { Alert, Loading } from "../../components/ui/Feedback";
-import { ProgressBar } from "../../components/ui/ProgressBar";
-import type { Course } from "../../types/models";
-import { errorText } from "../../utils/format";
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookOpen, CheckCircle2, PlayCircle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { request } from '../../api';
+import { useAuth } from '../../auth';
+import { Page } from '../../components/layout/AppShell';
+import { Alert, Loading } from '../../components/ui/Feedback';
+import { ProgressBar } from '../../components/ui/ProgressBar';
+import type { Course } from '../../types/models';
+import { errorText } from '../../utils/format';
 
 type LearningData = {
   course: Course;
@@ -16,14 +16,14 @@ type LearningData = {
 };
 
 export function LearnCoursePage() {
-  const { id = "" } = useParams();
+  const { id = '' } = useParams();
   const { token } = useAuth();
   const queryClient = useQueryClient();
-  const [selectedLessonId, setSelectedLessonId] = useState("");
-  const [message, setMessage] = useState("");
+  const [selectedLessonId, setSelectedLessonId] = useState('');
+  const [message, setMessage] = useState('');
   const lastSent = useRef<Record<string, number>>({});
   const { data, isLoading, error } = useQuery({
-    queryKey: ["learn", id],
+    queryKey: ['learn', id],
     queryFn: () => request<LearningData>(`/courses/${id}/learn`, token),
     enabled: Boolean(token),
   });
@@ -36,7 +36,7 @@ export function LearnCoursePage() {
     isLoading: videoLoading,
     error: videoError,
   } = useQuery({
-    queryKey: ["video-url", id, selected?._id],
+    queryKey: ['video-url', id, selected?._id],
     queryFn: () =>
       request<{ videoUrl: string }>(
         `/courses/${id}/lessons/${selected?._id}/video-url`,
@@ -61,11 +61,11 @@ export function LearnCoursePage() {
     lastSent.current[lessonId] = watchedSeconds;
     try {
       await request(`/courses/${id}/lessons/${lessonId}/progress`, token, {
-        method: "POST",
+        method: 'POST',
         body: JSON.stringify({ watchedSeconds }),
       });
-      await queryClient.invalidateQueries({ queryKey: ["learn", id] });
-      await queryClient.invalidateQueries({ queryKey: ["enrolments"] });
+      await queryClient.invalidateQueries({ queryKey: ['learn', id] });
+      await queryClient.invalidateQueries({ queryKey: ['enrolments'] });
     } catch (caught) {
       setMessage(errorText(caught));
     }
@@ -114,12 +114,12 @@ export function LearnCoursePage() {
                 const active = selected?._id === lesson._id;
                 return (
                   <button
-                    className={active ? "active" : ""}
+                    className={active ? 'active' : ''}
                     key={lesson._id}
-                    aria-current={active ? "true" : undefined}
+                    aria-current={active ? 'true' : undefined}
                     onClick={() => {
                       setSelectedLessonId(lesson._id);
-                      setMessage("");
+                      setMessage('');
                     }}
                   >
                     {progress?.completed ? (
@@ -193,7 +193,7 @@ export function LearnCoursePage() {
                   <summary>Lesson transcript</summary>
                   <p>
                     {selected.transcript ||
-                      "A transcript will be supplied by the tutor."}
+                      'A transcript will be supplied by the tutor.'}
                   </p>
                 </details>
               </article>

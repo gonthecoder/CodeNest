@@ -1,11 +1,11 @@
-import { AuthService } from "./auth.service";
+import { AuthService } from './auth.service';
 
 const query = <T>(value: T) => ({
   populate: jest.fn().mockReturnThis(),
   sort: jest.fn().mockResolvedValue(value),
 });
 
-describe("AuthService profile data", () => {
+describe('AuthService profile data', () => {
   const users = {
     findById: jest.fn(),
     findByIdAndUpdate: jest.fn(),
@@ -42,119 +42,131 @@ describe("AuthService profile data", () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it("resets progress without removing enrolments", async () => {
+  it('resets progress without removing enrolments', async () => {
     progress.deleteMany.mockResolvedValue({ deletedCount: 3 });
 
-    await expect(service.clearLearningData("student-1", "progress")).resolves.toEqual({
-      message: "Course progress reset. Your enrolments are unchanged.",
+    await expect(
+      service.clearLearningData('student-1', 'progress'),
+    ).resolves.toEqual({
+      message: 'Course progress reset. Your enrolments are unchanged.',
     });
 
-    expect(progress.deleteMany).toHaveBeenCalledWith({ userId: "student-1" });
+    expect(progress.deleteMany).toHaveBeenCalledWith({ userId: 'student-1' });
     expect(attempts.deleteMany).not.toHaveBeenCalled();
     expect(users.findByIdAndUpdate).not.toHaveBeenCalled();
   });
 
-  it("clears each learning signal while preserving enrolments", async () => {
+  it('clears each learning signal while preserving enrolments', async () => {
     progress.deleteMany.mockResolvedValue({ deletedCount: 3 });
     attempts.deleteMany.mockResolvedValue({ deletedCount: 2 });
     users.findByIdAndUpdate.mockResolvedValue({});
 
-    await service.clearLearningData("student-1", "all");
+    await service.clearLearningData('student-1', 'all');
 
     expect(progress.deleteMany).toHaveBeenCalled();
     expect(attempts.deleteMany).toHaveBeenCalled();
-    expect(users.findByIdAndUpdate).toHaveBeenCalledWith("student-1", {
+    expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
       followedTags: [],
     });
   });
 
-  it("normalizes expertise and maps followed subjects to the stored field", async () => {
+  it('normalizes expertise and maps followed subjects to the stored field', async () => {
     tags.countDocuments.mockResolvedValue(2);
-    users.findByIdAndUpdate.mockResolvedValue({ _id: "student-1" });
+    users.findByIdAndUpdate.mockResolvedValue({ _id: 'student-1' });
     users.findById.mockResolvedValue({
-      _id: { toString: () => "student-1" },
-      displayName: "Student",
-      email: "student@example.test",
+      _id: { toString: () => 'student-1' },
+      displayName: 'Student',
+      email: 'student@example.test',
       emailVerified: true,
-      role: "student",
-      requestedRole: "student",
-      tutorApproval: "none",
-      followedTags: ["tag-1", "tag-2"],
-      skillLevel: "intermediate",
-      shortBio: "",
-      institution: "",
-      fieldOfStudy: "",
-      areasOfExpertise: ["TypeScript"],
-      avatarPath: "",
+      role: 'student',
+      requestedRole: 'student',
+      tutorApproval: 'none',
+      followedTags: ['tag-1', 'tag-2'],
+      skillLevel: 'intermediate',
+      shortBio: '',
+      institution: '',
+      fieldOfStudy: '',
+      areasOfExpertise: ['TypeScript'],
+      avatarPath: '',
     });
 
-    await service.updateProfile("student-1", {
-      followedTagIds: ["tag-1", "tag-2"],
-      areasOfExpertise: [" TypeScript ", "TypeScript", "Testing"],
+    await service.updateProfile('student-1', {
+      followedTagIds: ['tag-1', 'tag-2'],
+      areasOfExpertise: [' TypeScript ', 'TypeScript', 'Testing'],
     });
 
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
-      "student-1",
+      'student-1',
       {
-        followedTags: ["tag-1", "tag-2"],
-        areasOfExpertise: ["TypeScript", "Testing"],
+        followedTags: ['tag-1', 'tag-2'],
+        areasOfExpertise: ['TypeScript', 'Testing'],
       },
       { new: true },
     );
   });
 
-  it("returns only academic public fields for an approved tutor", async () => {
-    const tutorId = "507f1f77bcf86cd799439011";
+  it('returns only academic public fields for an approved tutor', async () => {
+    const tutorId = '507f1f77bcf86cd799439011';
     users.findOne.mockResolvedValue({
       _id: { toString: () => tutorId },
-      displayName: "Tutor",
-      email: "private@example.test",
-      role: "tutor",
-      tutorApproval: "approved",
-      shortBio: "Researcher and educator.",
-      institution: "CodeNest Institute",
-      fieldOfStudy: "Computer Science",
-      areasOfExpertise: ["Testing"],
-      avatarPath: "",
+      displayName: 'Tutor',
+      email: 'private@example.test',
+      role: 'tutor',
+      tutorApproval: 'approved',
+      shortBio: 'Researcher and educator.',
+      institution: 'CodeNest Institute',
+      fieldOfStudy: 'Computer Science',
+      areasOfExpertise: ['Testing'],
+      avatarPath: '',
     });
     courses.find.mockReturnValue(query([]));
     jest
-      .spyOn(service as unknown as { communityContributions: (id: string) => Promise<unknown> }, "communityContributions")
-      .mockResolvedValue({ questionCount: 0, answerCount: 1, acceptedAnswers: 1, recent: [] });
+      .spyOn(
+        service as unknown as {
+          communityContributions: (id: string) => Promise<unknown>;
+        },
+        'communityContributions',
+      )
+      .mockResolvedValue({
+        questionCount: 0,
+        answerCount: 1,
+        acceptedAnswers: 1,
+        recent: [],
+      });
 
     const result = await service.publicTutorProfile(tutorId);
 
     expect(result).toMatchObject({
       id: tutorId,
-      displayName: "Tutor",
-      institution: "CodeNest Institute",
-      fieldOfStudy: "Computer Science",
+      displayName: 'Tutor',
+      institution: 'CodeNest Institute',
+      fieldOfStudy: 'Computer Science',
     });
-    expect(result).not.toHaveProperty("email");
+    expect(result).not.toHaveProperty('email');
   });
 
-  it.each(["student", "admin"] as const)(
-    "returns a privacy-safe public profile for a %s",
+  it.each(['student', 'admin'] as const)(
+    'returns a privacy-safe public profile for a %s',
     async (role) => {
-      const userId = "507f1f77bcf86cd799439012";
+      const userId = '507f1f77bcf86cd799439012';
       users.findOne.mockResolvedValue({
         _id: { toString: () => userId },
-        displayName: role === "admin" ? "Administrator" : "Student",
+        displayName: role === 'admin' ? 'Administrator' : 'Student',
         email: `${role}@private.example`,
         role,
-        tutorApproval: "none",
-        shortBio: "A CodeNest community member.",
-        institution: "CodeNest Institute",
-        fieldOfStudy: "Computer Science",
-        areasOfExpertise: ["TypeScript"],
-        avatarPath: "",
+        tutorApproval: 'none',
+        shortBio: 'A CodeNest community member.',
+        institution: 'CodeNest Institute',
+        fieldOfStudy: 'Computer Science',
+        areasOfExpertise: ['TypeScript'],
+        avatarPath: '',
       });
       jest
         .spyOn(
           service as unknown as {
             communityContributions: (id: string) => Promise<unknown>;
           },
-          "communityContributions",
+          'communityContributions',
         )
         .mockResolvedValue({
           questionCount: 1,
@@ -166,9 +178,9 @@ describe("AuthService profile data", () => {
       const result = await service.publicUserProfile(userId);
 
       expect(result).toMatchObject({ id: userId, role });
-      expect(result).not.toHaveProperty("email");
-      expect(result).not.toHaveProperty("followedTags");
-      expect(result).not.toHaveProperty("skillLevel");
+      expect(result).not.toHaveProperty('email');
+      expect(result).not.toHaveProperty('followedTags');
+      expect(result).not.toHaveProperty('skillLevel');
       expect(result.courses).toEqual([]);
       expect(courses.find).not.toHaveBeenCalled();
     },

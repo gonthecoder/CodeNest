@@ -7,19 +7,20 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from "react";
-import { request } from "./api";
+} from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { request } from './api';
 
 export type User = {
   id: string;
   displayName: string;
   email: string;
   emailVerified: boolean;
-  role: "student" | "tutor" | "admin";
-  requestedRole: "student" | "tutor";
+  role: 'student' | 'tutor' | 'admin';
+  requestedRole: 'student' | 'tutor';
   tutorApproval: string;
   followedTags: string[];
-  skillLevel: "beginner" | "intermediate" | "advanced";
+  skillLevel: 'beginner' | 'intermediate' | 'advanced';
   shortBio: string;
   institution: string;
   fieldOfStudy: string;
@@ -29,7 +30,7 @@ export type User = {
 };
 export type RegistrationResult = {
   message: string;
-  verificationDelivery?: "sent" | "failed";
+  verificationDelivery?: 'sent' | 'failed';
   verificationUrl?: string;
 };
 type AuthState = {
@@ -45,21 +46,53 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const refreshStarted = useRef(false);
-  const setSession = useCallback((accessToken: string, nextUser: User) => {
-    setToken(accessToken);
-    setUser(nextUser);
-  }, []);
-  const refresh = useCallback(async () => {
-    const session = await request<{ accessToken: string; user: User }>(
-      "/auth/refresh",
+  const identity = useRef<{ id: string; role: User['role'] } | null>(null);
+  const authVersion = useRef(0);
+  const refreshPromise = useRef<Promise<void> | null>(null);
+  const setSession = useCallback(
+    (accessToken: string, nextUser: User) => {
+      const previous = identity.current;
+      if (
+        previous &&
+        (previous.id !== nextUser.id || previous.role !== nextUser.role)
+      )
+        queryClient.clear();
+      identity.current = { id: nextUser.id, role: nextUser.role };
+      setToken(accessToken);
+      setUser(nextUser);
+    },
+    [queryClient],
+  );
+  const clearSession = useCallback(() => {
+    authVersion.current += 1;
+    identity.current = null;
+    refreshPromise.current = null;
+    queryClient.clear();
+    setToken(null);
+    setUser(null);
+  }, [queryClient]);
+  const refresh = useCallback(() => {
+    if (refreshPromise.current) return refreshPromise.current;
+    const version = authVersion.current;
+    const pending = request<{ accessToken: string; user: User }>(
+      '/auth/refresh',
       null,
-      { method: "POST" },
-    );
-    setSession(session.accessToken, session.user);
+      { method: 'POST' },
+    )
+      .then((session) => {
+        if (version === authVersion.current)
+          setSession(session.accessToken, session.user);
+      })
+      .finally(() => {
+        if (refreshPromise.current === pending) refreshPromise.current = null;
+      });
+    refreshPromise.current = pending;
+    return pending;
   }, [setSession]);
   useEffect(() => {
     if (refreshStarted.current) return;
@@ -68,6 +101,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined)
       .finally(() => setLoading(false));
   }, [refresh]);
+  useEffect(() => {
+    if (!token) return;
+    const timer = window.setTimeout(
+      () => {
+        refresh().catch(clearSession);
+      },
+      14 * 60 * 1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [clearSession, refresh, token]);
   const value = useMemo<AuthState>(
     () => ({
       user,
@@ -76,33 +119,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession,
       refresh,
       async signIn(email, password) {
+        authVersion.current += 1;
         const session = await request<{ accessToken: string; user: User }>(
-          "/auth/login",
+          '/auth/login',
           null,
-          { method: "POST", body: JSON.stringify({ email, password }) },
+          { method: 'POST', body: JSON.stringify({ email, password }) },
         );
         setSession(session.accessToken, session.user);
       },
       async register(data) {
-        return request<RegistrationResult>("/auth/register", null, {
-          method: "POST",
+        return request<RegistrationResult>('/auth/register', null, {
+          method: 'POST',
           body: JSON.stringify(data),
         });
       },
       async signOut() {
-        await request("/auth/logout", null, { method: "POST" }).catch(
-          () => undefined,
-        );
-        setToken(null);
-        setUser(null);
+        const logout = request('/auth/logout', null, { method: 'POST' });
+        clearSession();
+        await logout.catch(() => undefined);
       },
     }),
-    [user, token, loading, refresh, setSession],
+    [user, token, loading, refresh, setSession, clearSession],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 export function useAuth() {
   const value = useContext(AuthContext);
-  if (!value) throw new Error("useAuth must be used inside AuthProvider");
+  if (!value) throw new Error('useAuth must be used inside AuthProvider');
   return value;
 }

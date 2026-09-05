@@ -1,9 +1,9 @@
-import { Injectable, Logger } from "@nestjs/common";
-import nodemailer, { type Transporter } from "nodemailer";
-import { smtpConfigured } from "../config";
+import { Injectable, Logger } from '@nestjs/common';
+import nodemailer, { type Transporter } from 'nodemailer';
+import { smtpConfigured } from '../config';
 
 export type EmailDelivery = {
-  status: "sent" | "failed" | "not_configured";
+  status: 'sent' | 'failed' | 'not_configured';
 };
 
 @Injectable()
@@ -36,34 +36,33 @@ export class EmailService {
     email: string;
     verificationUrl: string;
   }): Promise<EmailDelivery> {
-    if (!this.transporter)
-      return { status: "not_configured" };
+    if (!this.transporter) return { status: 'not_configured' };
 
     try {
       const result = await this.transporter.sendMail({
         from: process.env.SMTP_FROM,
         to: input.email,
-        subject: "Verify your CodeNest email",
+        subject: 'Verify your CodeNest email',
         text: [
-          "Welcome to CodeNest.",
-          "",
-          "Verify your email using this link:",
+          'Welcome to CodeNest.',
+          '',
+          'Verify your email using this link:',
           input.verificationUrl,
-          "",
-          "This link expires in 24 hours. If you did not create this account, you can ignore this email.",
-        ].join("\n"),
+          '',
+          'This link expires in 24 hours. If you did not create this account, you can ignore this email.',
+        ].join('\n'),
         html: this.verificationHtml(input.verificationUrl),
       });
       this.logger.log(
-        `email.verification.sent userId=${input.userId} messageId=${result.messageId || "unknown"}`,
+        `email.verification.sent userId=${input.userId} messageId=${result.messageId || 'unknown'}`,
       );
-      return { status: "sent" };
+      return { status: 'sent' };
     } catch (error) {
-      const reason = error instanceof Error ? error.name : "UnknownError";
+      const reason = error instanceof Error ? error.name : 'UnknownError';
       this.logger.error(
         `email.verification.failed userId=${input.userId} reason=${reason}`,
       );
-      return { status: "failed" };
+      return { status: 'failed' };
     }
   }
 
@@ -91,9 +90,9 @@ export class EmailService {
 
   private escapeHtml(value: string) {
     return value
-      .replaceAll("&", "&amp;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;");
+      .replaceAll('&', '&amp;')
+      .replaceAll('"', '&quot;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
   }
 }

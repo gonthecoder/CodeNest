@@ -1,29 +1,29 @@
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { apiUrl, request } from "../../api";
-import { useAuth, type RegistrationResult, type User } from "../../auth";
-import { Page } from "../../components/layout/AppShell";
-import { Alert } from "../../components/ui/Feedback";
-import { errorText } from "../../utils/format";
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { apiUrl, request } from '../../api';
+import { useAuth, type RegistrationResult, type User } from '../../auth';
+import { Page } from '../../components/layout/AppShell';
+import { Alert } from '../../components/ui/Feedback';
+import { errorText } from '../../utils/format';
 
 type AuthCapabilities = { google: boolean; smtp: boolean };
 
 const useAuthCapabilities = () =>
   useQuery({
-    queryKey: ["auth-capabilities"],
-    queryFn: () => request<AuthCapabilities>("/auth/capabilities"),
+    queryKey: ['auth-capabilities'],
+    queryFn: () => request<AuthCapabilities>('/auth/capabilities'),
   });
 
 export function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState('');
   const [resendMessage, setResendMessage] = useState<RegistrationResult | null>(
     null,
   );
@@ -32,18 +32,18 @@ export function LoginPage() {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    setError("");
+    setError('');
     setNeedsVerification(false);
     setIsSubmitting(true);
     try {
-      const nextEmail = String(data.get("email"));
+      const nextEmail = String(data.get('email'));
       setEmail(nextEmail);
-      await signIn(nextEmail, String(data.get("password")));
-      navigate("/dashboard");
+      await signIn(nextEmail, String(data.get('password')));
+      navigate('/dashboard');
     } catch (caught) {
       const message = errorText(caught);
       setError(message);
-      setNeedsVerification(message === "Verify your email before signing in.");
+      setNeedsVerification(message === 'Verify your email before signing in.');
     } finally {
       setIsSubmitting(false);
     }
@@ -83,14 +83,14 @@ export function LoginPage() {
             />
           </label>
           <button className="button" disabled={isSubmitting}>
-            {isSubmitting ? "Signing you in…" : "Sign in"}{" "}
+            {isSubmitting ? 'Signing you in…' : 'Sign in'}{' '}
             {!isSubmitting && <ArrowRight size={18} />}
           </button>
           <div className="form-divider">
             <span>or</span>
           </div>
           {capabilities?.google ? (
-            <a className="google-button" href={apiUrl("/auth/google")}>
+            <a className="google-button" href={apiUrl('/auth/google')}>
               Continue with Google
             </a>
           ) : (
@@ -105,13 +105,13 @@ export function LoginPage() {
               disabled={isResending}
               onClick={async () => {
                 setIsResending(true);
-                setError("");
+                setError('');
                 try {
                   setResendMessage(
                     await request<RegistrationResult>(
-                      "/auth/resend-verification",
+                      '/auth/resend-verification',
                       null,
-                      { method: "POST", body: JSON.stringify({ email }) },
+                      { method: 'POST', body: JSON.stringify({ email }) },
                     ),
                   );
                 } catch (caught) {
@@ -122,8 +122,8 @@ export function LoginPage() {
               }}
             >
               {isResending
-                ? "Requesting verification…"
-                : "Resend verification email"}
+                ? 'Requesting verification…'
+                : 'Resend verification email'}
             </button>
           )}
           {resendMessage && <VerificationDelivery result={resendMessage} />}
@@ -139,10 +139,10 @@ export function LoginPage() {
 export function RegisterPage() {
   const { register } = useAuth();
   const [message, setMessage] = useState<RegistrationResult | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [requestedRole, setRequestedRole] = useState<"student" | "tutor">(
-    "student",
+  const [requestedRole, setRequestedRole] = useState<'student' | 'tutor'>(
+    'student',
   );
   const { data: capabilities } = useAuthCapabilities();
 
@@ -150,13 +150,13 @@ export function RegisterPage() {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    setError("");
+    setError('');
     setMessage(null);
     setIsSubmitting(true);
     try {
       setMessage(await register(Object.fromEntries(data)));
       form.reset();
-      setRequestedRole("student");
+      setRequestedRole('student');
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -211,7 +211,7 @@ export function RegisterPage() {
               name="requestedRole"
               value={requestedRole}
               onChange={(event) =>
-                setRequestedRole(event.target.value as "student" | "tutor")
+                setRequestedRole(event.target.value as 'student' | 'tutor')
               }
             >
               <option value="student">Student</option>
@@ -227,7 +227,7 @@ export function RegisterPage() {
             </select>
           </label>
           <button className="button" disabled={isSubmitting}>
-            {isSubmitting ? "Creating your account…" : "Create account"}{" "}
+            {isSubmitting ? 'Creating your account…' : 'Create account'}{' '}
             {!isSubmitting && <ArrowRight size={18} />}
           </button>
           <div className="form-divider">
@@ -240,7 +240,8 @@ export function RegisterPage() {
                 `/auth/google?requestedRole=${encodeURIComponent(requestedRole)}`,
               )}
             >
-              Continue with Google as {requestedRole === "tutor" ? "Tutor" : "Student"}
+              Continue with Google as{' '}
+              {requestedRole === 'tutor' ? 'Tutor' : 'Student'}
             </a>
           ) : (
             <button className="google-button" type="button" disabled>
@@ -289,20 +290,20 @@ function AuthLayout({
 }
 
 export function VerifyEmailPage() {
-  const [state, setState] = useState("Verifying your email…");
+  const [state, setState] = useState('Verifying your email…');
   const [token] = useState(() =>
-    new URLSearchParams(window.location.search).get("token"),
+    new URLSearchParams(window.location.search).get('token'),
   );
   useEffect(() => {
-    window.history.replaceState(null, "", "/verify-email");
+    window.history.replaceState(null, '', '/verify-email');
     if (token)
-      request<{ message: string }>("/auth/verify-email", null, {
-        method: "POST",
+      request<{ message: string }>('/auth/verify-email', null, {
+        method: 'POST',
         body: JSON.stringify({ token }),
       })
         .then((result) => setState(result.message))
         .catch((error) => setState(errorText(error)));
-    else setState("This verification link is missing a token.");
+    else setState('This verification link is missing a token.');
   }, [token]);
   return (
     <Page>
@@ -321,27 +322,27 @@ export function VerifyEmailPage() {
 export function GoogleCallbackPage() {
   const { setSession } = useAuth();
   const navigate = useNavigate();
-  const [message, setMessage] = useState("Completing Google sign-in…");
+  const [message, setMessage] = useState('Completing Google sign-in…');
   const [callback] = useState(() => ({
     token: new URLSearchParams(window.location.hash.slice(1)).get(
-      "access_token",
+      'access_token',
     ),
-    error: new URLSearchParams(window.location.search).get("error"),
+    error: new URLSearchParams(window.location.search).get('error'),
   }));
   useEffect(() => {
-    window.history.replaceState(null, "", "/auth/callback");
+    window.history.replaceState(null, '', '/auth/callback');
     if (callback.error) {
       setMessage(googleErrorMessage(callback.error));
       return;
     }
     if (!callback.token) {
-      setMessage("Google did not return an access token.");
+      setMessage('Google did not return an access token.');
       return;
     }
-    request<User>("/me", callback.token)
+    request<User>('/me', callback.token)
       .then((user) => {
-        setSession(callback.token || "", user);
-        navigate("/dashboard", { replace: true });
+        setSession(callback.token || '', user);
+        navigate('/dashboard', { replace: true });
       })
       .catch((error) => setMessage(errorText(error)));
   }, [callback, navigate, setSession]);
@@ -349,8 +350,8 @@ export function GoogleCallbackPage() {
     <Page>
       <div className="empty-state">
         <p role="status">{message}</p>
-        {callback.error === "email_verification_delivery_failed" ? (
-          <a className="button" href={apiUrl("/auth/google")}>
+        {callback.error === 'email_verification_delivery_failed' ? (
+          <a className="button" href={apiUrl('/auth/google')}>
             Try Google again
           </a>
         ) : callback.error ? (
@@ -365,19 +366,19 @@ export function GoogleCallbackPage() {
 
 export function googleErrorMessage(code: string) {
   const messages: Record<string, string> = {
-    oauth_cancelled: "Google sign-in was cancelled. You can try again.",
+    oauth_cancelled: 'Google sign-in was cancelled. You can try again.',
     account_requires_password:
-      "This account must be accessed with its existing email and password.",
+      'This account must be accessed with its existing email and password.',
     account_unavailable:
-      "This CodeNest account is unavailable. Contact an administrator if you need help.",
+      'This CodeNest account is unavailable. Contact an administrator if you need help.',
     email_verification_required:
-      "Check your email for a CodeNest verification link. After verifying, return and continue with Google.",
+      'Check your email for a CodeNest verification link. After verifying, return and continue with Google.',
     email_verification_delivery_failed:
-      "Your Google account was linked, but CodeNest could not send the verification email. Continue with Google again to retry delivery.",
+      'Your Google account was linked, but CodeNest could not send the verification email. Continue with Google again to retry delivery.',
     google_unavailable:
-      "Google sign-in is temporarily unavailable. Try again or use email and password.",
+      'Google sign-in is temporarily unavailable. Try again or use email and password.',
     invalid_google_response:
-      "Google sign-in could not be verified. Start the sign-in process again.",
+      'Google sign-in could not be verified. Start the sign-in process again.',
   };
   return messages[code] || messages.invalid_google_response;
 }
@@ -385,17 +386,17 @@ export function googleErrorMessage(code: string) {
 export function CheckoutSuccessPage() {
   const { token } = useAuth();
   const [params] = useSearchParams();
-  const sessionId = params.get("session_id");
+  const sessionId = params.get('session_id');
   const {
     data: status,
     isFetching,
     error,
     refetch,
   } = useQuery({
-    queryKey: ["payment-status", sessionId],
+    queryKey: ['payment-status', sessionId],
     queryFn: () =>
       request<{ status: string; enrolled: boolean; courseId: string }>(
-        `/payments/checkout/${encodeURIComponent(sessionId || "")}/status`,
+        `/payments/checkout/${encodeURIComponent(sessionId || '')}/status`,
         token,
       ),
     enabled: Boolean(token && sessionId),
@@ -413,12 +414,12 @@ export function CheckoutSuccessPage() {
         {error && <Alert>{errorText(error)}</Alert>}
         <p role="status">
           {isFetching
-            ? "Checking this payment…"
+            ? 'Checking this payment…'
             : status?.enrolled
-              ? "Payment confirmed. Your course is ready."
+              ? 'Payment confirmed. Your course is ready.'
               : sessionId
-                ? "Payment confirmation is still processing."
-                : "The checkout session identifier is missing."}
+                ? 'Payment confirmation is still processing.'
+                : 'The checkout session identifier is missing.'}
         </p>
         <div className="action-row">
           {status?.enrolled ? (
@@ -445,7 +446,7 @@ export function CheckoutSuccessPage() {
 }
 
 function VerificationDelivery({ result }: { result: RegistrationResult }) {
-  if (result.verificationDelivery === "failed")
+  if (result.verificationDelivery === 'failed')
     return (
       <div className="auth-delivery-recovery">
         <Alert>{result.message}</Alert>

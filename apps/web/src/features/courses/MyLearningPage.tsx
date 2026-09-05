@@ -1,13 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
-import { BookOpenCheck } from "lucide-react";
-import { Link } from "react-router-dom";
-import { request } from "../../api";
-import { useAuth } from "../../auth";
-import { Page } from "../../components/layout/AppShell";
-import { Alert, EmptyState, Loading } from "../../components/ui/Feedback";
-import { ProgressBar } from "../../components/ui/ProgressBar";
-import type { Enrolment } from "../../types/models";
-import { errorText } from "../../utils/format";
+import { useQuery } from '@tanstack/react-query';
+import { BookOpenCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { request } from '../../api';
+import { useAuth } from '../../auth';
+import { Page } from '../../components/layout/AppShell';
+import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import { ProgressBar } from '../../components/ui/ProgressBar';
+import type { Enrolment } from '../../types/models';
+import { errorText } from '../../utils/format';
 
 export function MyLearningPage() {
   const { token } = useAuth();
@@ -16,8 +16,8 @@ export function MyLearningPage() {
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["enrolments"],
-    queryFn: () => request<Enrolment[]>("/enrolments", token),
+    queryKey: ['enrolments'],
+    queryFn: () => request<Enrolment[]>('/enrolments', token),
     enabled: Boolean(token),
   });
   return (

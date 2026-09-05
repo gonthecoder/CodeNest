@@ -1,8 +1,8 @@
-import { BadRequestException, NotFoundException } from "@nestjs/common";
-import { Types } from "mongoose";
-import { AdminService } from "./admin.service";
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { AdminService } from './admin.service';
 
-describe("AdminService user management", () => {
+describe('AdminService user management', () => {
   const listQuery = {
     select: jest.fn().mockReturnThis(),
     sort: jest.fn().mockReturnThis(),
@@ -31,14 +31,14 @@ describe("AdminService user management", () => {
     jest.clearAllMocks();
     users.find.mockReturnValue(listQuery);
     users.countDocuments.mockResolvedValue(1);
-    listQuery.lean.mockResolvedValue([{ displayName: "Sam Student" }]);
+    listQuery.lean.mockResolvedValue([{ displayName: 'Sam Student' }]);
   });
 
-  it("lists only registered students and safely escapes search text", async () => {
+  it('lists only registered students and safely escapes search text', async () => {
     const result = await service.usersList({
-      group: "student",
-      status: "active",
-      q: "sam.*",
+      group: 'student',
+      status: 'active',
+      q: 'sam.*',
       page: 2,
       limit: 5,
     });
@@ -47,12 +47,12 @@ describe("AdminService user management", () => {
     expect(filter.deactivated).toBe(false);
     expect(filter.$and).toEqual(
       expect.arrayContaining([
-        { role: { $ne: "admin" } },
-        { role: "student", requestedRole: "student" },
+        { role: { $ne: 'admin' } },
+        { role: 'student', requestedRole: 'student' },
       ]),
     );
     const searchClause = filter.$and[2].$or[0].displayName as RegExp;
-    expect(searchClause.source).toBe("sam\\.\\*");
+    expect(searchClause.source).toBe('sam\\.\\*');
     expect(listQuery.skip).toHaveBeenCalledWith(5);
     expect(result.pagination).toEqual({
       page: 2,
@@ -62,24 +62,24 @@ describe("AdminService user management", () => {
     });
   });
 
-  it("groups pending and approved tutor accounts together", async () => {
-    await service.usersList({ group: "tutor", approval: "pending" });
+  it('groups pending and approved tutor accounts together', async () => {
+    await service.usersList({ group: 'tutor', approval: 'pending' });
 
     const filter = users.find.mock.calls[0][0];
-    expect(filter.tutorApproval).toBe("pending");
+    expect(filter.tutorApproval).toBe('pending');
     expect(filter.$and).toEqual(
       expect.arrayContaining([
-        { role: { $ne: "admin" } },
-        { $or: [{ role: "tutor" }, { requestedRole: "tutor" }] },
+        { role: { $ne: 'admin' } },
+        { $or: [{ role: 'tutor' }, { requestedRole: 'tutor' }] },
       ]),
     );
   });
 
-  it("deactivates a managed user and revokes every active refresh session", async () => {
+  it('deactivates a managed user and revokes every active refresh session', async () => {
     const id = new Types.ObjectId();
     const account = {
       _id: id,
-      role: "student",
+      role: 'student',
       deactivated: false,
       save: jest.fn().mockResolvedValue(undefined),
     };
@@ -89,7 +89,9 @@ describe("AdminService user management", () => {
     });
     refreshSessions.updateMany.mockResolvedValue({ modifiedCount: 2 });
 
-    await expect(service.updateUserStatus(id.toString(), "deactivate")).resolves.toMatchObject({
+    await expect(
+      service.updateUserStatus(id.toString(), 'deactivate'),
+    ).resolves.toMatchObject({
       deactivated: true,
     });
 
@@ -100,11 +102,11 @@ describe("AdminService user management", () => {
     );
   });
 
-  it("reactivates a managed user without restoring revoked sessions", async () => {
+  it('reactivates a managed user without restoring revoked sessions', async () => {
     const id = new Types.ObjectId();
     const account = {
       _id: id,
-      role: "tutor",
+      role: 'tutor',
       deactivated: true,
       save: jest.fn().mockResolvedValue(undefined),
     };
@@ -113,24 +115,24 @@ describe("AdminService user management", () => {
       select: jest.fn().mockResolvedValue({ _id: id, deactivated: false }),
     });
 
-    await service.updateUserStatus(id.toString(), "reactivate");
+    await service.updateUserStatus(id.toString(), 'reactivate');
 
     expect(account.deactivated).toBe(false);
     expect(refreshSessions.updateMany).not.toHaveBeenCalled();
   });
 
-  it("never manages admin accounts and blocks approval while deactivated", async () => {
+  it('never manages admin accounts and blocks approval while deactivated', async () => {
     users.findOne.mockResolvedValueOnce(null);
     await expect(
-      service.updateUserStatus(new Types.ObjectId().toString(), "deactivate"),
+      service.updateUserStatus(new Types.ObjectId().toString(), 'deactivate'),
     ).rejects.toBeInstanceOf(NotFoundException);
 
     users.findOne.mockResolvedValueOnce({
       deactivated: true,
-      requestedRole: "tutor",
+      requestedRole: 'tutor',
     });
     await expect(
-      service.decideTutor(new Types.ObjectId().toString(), "approved"),
+      service.decideTutor(new Types.ObjectId().toString(), 'approved'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

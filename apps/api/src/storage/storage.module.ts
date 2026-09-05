@@ -1,6 +1,6 @@
-import { Module } from "@nestjs/common";
-import { DatabaseModule } from "../database/database.module";
-import { ObjectStorageService } from "./object-storage.service";
+import { Module } from '@nestjs/common';
+import { DatabaseModule } from '../database/database.module';
+import { ObjectStorageService } from './object-storage.service';
 
 @Module({
   imports: [DatabaseModule],

@@ -1,20 +1,20 @@
-import { Injectable } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { Model } from "mongoose";
-import { AuthUser } from "../common";
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { AuthUser } from '../common';
 import {
   Course,
   Enrolment,
   LessonProgress,
   QuizAttempt,
   User,
-} from "../schemas";
+} from '../schemas';
 import {
   assessmentGapFromAttempts,
   levelFit,
   normaliseEngagement,
   scoreRecommendation,
-} from "./recommendation.logic";
+} from './recommendation.logic';
 
 type ScoreBreakdown = {
   assessmentGap: number;
@@ -39,7 +39,7 @@ export class RecommendationService {
   private mapEntries(value: unknown): [string, number][] {
     if (value instanceof Map)
       return [...value.entries()].map(([key, score]) => [key, Number(score)]);
-    if (value && typeof value === "object")
+    if (value && typeof value === 'object')
       return Object.entries(value as Record<string, number>).map(
         ([key, score]) => [key, Number(score)],
       );
@@ -47,7 +47,7 @@ export class RecommendationService {
   }
 
   private objectId(value: unknown) {
-    if (value && typeof value === "object" && "_id" in value)
+    if (value && typeof value === 'object' && '_id' in value)
       return String((value as { _id: unknown })._id);
     return String(value);
   }
@@ -58,8 +58,8 @@ export class RecommendationService {
     evidence: string[],
   ) {
     const reason = evidence.length
-      ? evidence.slice(0, 2).join(" ")
-      : "It is a published course that fits your selected level.";
+      ? evidence.slice(0, 2).join(' ')
+      : 'It is a published course that fits your selected level.';
     return `${course.title} is recommended with a suitability score of ${breakdown.total}/100. ${reason}`;
   }
 
@@ -71,19 +71,22 @@ export class RecommendationService {
     if (!process.env.GEMINI_API_KEY)
       return this.fallbackExplanation(course, breakdown, evidence);
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(process.env.GEMINI_MODEL || "gemini-2.0-flash")}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
-      const prompt = `Write one concise, plain-English recommendation sentence. Do not add facts and do not use personal identifiers. Course: ${course.title}. Deterministic score: ${breakdown.total}/100. Evidence: ${evidence.join(" ")}.`;
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(process.env.GEMINI_MODEL || 'gemini-2.0-flash')}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
+      const prompt = `Write one concise, plain-English recommendation sentence. Do not add facts and do not use personal identifiers. Course: ${course.title}. Deterministic score: ${breakdown.total}/100. Evidence: ${evidence.join(' ')}.`;
       const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        signal: AbortSignal.timeout(10_000),
       });
+      if (!response.ok)
+        return this.fallbackExplanation(course, breakdown, evidence);
       const data = (await response.json()) as {
         candidates?: { content?: { parts?: { text?: string }[] } }[];
       };
       const text = data.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text || "")
-        .join("")
+        ?.map((part) => part.text || '')
+        .join('')
         .trim();
       return text && text.length <= 360
         ? text
@@ -108,8 +111,12 @@ export class RecommendationService {
       enrolments.map((item) => item.courseId.toString()),
     );
     const candidates = await this.courses
-      .find({ status: "published", _id: { $nin: [...enrolledIds] } })
-      .populate("tagIds", "name slug");
+      .find({
+        status: 'published',
+        _id: { $nin: [...enrolledIds] },
+        tutorId: { $ne: user._id },
+      })
+      .populate('tagIds', 'name slug');
     const progressCourseIds = [
       ...new Set(progress.map((item) => item.courseId.toString())),
     ];
@@ -152,7 +159,10 @@ export class RecommendationService {
               (tag) => courseTagIds.includes(tag),
             ),
           )
-          .reduce((total, item) => total + item.watchedSeconds, 0);
+          .reduce((total, item) => {
+            const watched = Number(item.watchedSeconds);
+            return total + (Number.isFinite(watched) ? watched : 0);
+          }, 0);
         const engagement = normaliseEngagement(watchedSeconds);
         const total = scoreRecommendation({
           assessmentGap,
@@ -167,7 +177,7 @@ export class RecommendationService {
           );
         if (matchedTags.length)
           evidence.push(
-            `It matches ${matchedTags.length} topic${matchedTags.length === 1 ? "" : "s"} you follow.`,
+            `It matches ${matchedTags.length} topic${matchedTags.length === 1 ? '' : 's'} you follow.`,
           );
         if (difficultyFit === 100)
           evidence.push(
@@ -214,7 +224,7 @@ export class RecommendationService {
           item.evidence,
         ),
         disclaimer:
-          "This is a transparent study suggestion, not a grade or an access decision.",
+          'This is a transparent study suggestion, not a grade or an access decision.',
       })),
     );
   }

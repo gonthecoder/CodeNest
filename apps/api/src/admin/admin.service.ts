@@ -1,17 +1,21 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { Type } from "class-transformer";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
   Length,
   Max,
   Min,
-} from "class-validator";
-import { FilterQuery, Model, Types } from "mongoose";
+} from 'class-validator';
+import { FilterQuery, Model, Types } from 'mongoose';
 import {
   Answer,
   Comment,
@@ -20,10 +24,10 @@ import {
   Report,
   Tag,
   User,
-} from "../schemas";
+} from '../schemas';
 
 export class TutorDecisionDto {
-  @IsEnum(["approved", "rejected"]) decision!: "approved" | "rejected";
+  @IsIn(['approved', 'rejected']) decision!: 'approved' | 'rejected';
 }
 export class TagDto {
   @IsString() @Length(2, 64) slug!: string;
@@ -37,29 +41,24 @@ export class UpdateTagDto {
   @IsOptional() @IsBoolean() active?: boolean;
 }
 export class ModerationDto {
-  @IsEnum(["dismissed", "hidden"]) action!: "dismissed" | "hidden";
+  @IsIn(['dismissed', 'hidden']) action!: 'dismissed' | 'hidden';
 }
 export class ListUsersQueryDto {
-  @IsEnum(["student", "tutor"]) group!: "student" | "tutor";
-  @IsOptional() @IsEnum(["active", "deactivated"]) status?:
-    | "active"
-    | "deactivated";
-  @IsOptional() @IsEnum(["pending", "approved", "rejected"]) approval?:
-    | "pending"
-    | "approved"
-    | "rejected";
+  @IsIn(['student', 'tutor']) group!: 'student' | 'tutor';
+  @IsOptional() @IsIn(['active', 'deactivated']) status?:
+    'active' | 'deactivated';
+  @IsOptional() @IsIn(['pending', 'approved', 'rejected']) approval?:
+    'pending' | 'approved' | 'rejected';
   @IsOptional() @IsString() @Length(1, 80) q?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit?: number;
 }
 export class UpdateUserStatusDto {
-  @IsEnum(["deactivate", "reactivate"]) action!:
-    | "deactivate"
-    | "reactivate";
+  @IsIn(['deactivate', 'reactivate']) action!: 'deactivate' | 'reactivate';
 }
 
 const managedUserFields =
-  "displayName email emailVerified role requestedRole tutorApproval skillLevel deactivated createdAt updatedAt";
+  'displayName email emailVerified role requestedRole tutorApproval skillLevel deactivated createdAt updatedAt';
 
 @Injectable()
 export class AdminService {
@@ -77,21 +76,21 @@ export class AdminService {
   tutors() {
     return this.users
       .find({
-        requestedRole: "tutor",
-        tutorApproval: "pending",
+        requestedRole: 'tutor',
+        tutorApproval: 'pending',
         deactivated: { $ne: true },
       })
-      .select("displayName email requestedRole tutorApproval createdAt");
+      .select('displayName email requestedRole tutorApproval createdAt');
   }
-  async decideTutor(id: string, decision: "approved" | "rejected") {
-    const user = await this.users.findOne({ _id: id, requestedRole: "tutor" });
-    if (!user) throw new NotFoundException("Tutor request not found.");
+  async decideTutor(id: string, decision: 'approved' | 'rejected') {
+    const user = await this.users.findOne({ _id: id, requestedRole: 'tutor' });
+    if (!user) throw new NotFoundException('Tutor request not found.');
     if (user.deactivated)
       throw new BadRequestException(
-        "Reactivate this account before reviewing its tutor request.",
+        'Reactivate this account before reviewing its tutor request.',
       );
     user.tutorApproval = decision;
-    user.role = decision === "approved" ? "tutor" : "student";
+    user.role = decision === 'approved' ? 'tutor' : 'student';
     await user.save();
     return this.users.findById(user._id).select(managedUserFields);
   }
@@ -99,21 +98,20 @@ export class AdminService {
     const page = dto.page ?? 1;
     const limit = dto.limit ?? 10;
     const clauses: FilterQuery<User>[] = [
-      { role: { $ne: "admin" } },
-      dto.group === "tutor"
-        ? { $or: [{ role: "tutor" }, { requestedRole: "tutor" }] }
-        : { role: "student", requestedRole: "student" },
+      { role: { $ne: 'admin' } },
+      dto.group === 'tutor'
+        ? { $or: [{ role: 'tutor' }, { requestedRole: 'tutor' }] }
+        : { role: 'student', requestedRole: 'student' },
     ];
 
     if (dto.q?.trim()) {
-      const search = new RegExp(this.escapeRegex(dto.q.trim()), "i");
+      const search = new RegExp(this.escapeRegex(dto.q.trim()), 'i');
       clauses.push({ $or: [{ displayName: search }, { email: search }] });
     }
 
     const filter: FilterQuery<User> = { $and: clauses };
-    if (dto.status)
-      filter.deactivated = dto.status === "deactivated";
-    if (dto.group === "tutor" && dto.approval)
+    if (dto.status) filter.deactivated = dto.status === 'deactivated';
+    if (dto.group === 'tutor' && dto.approval)
       filter.tutorApproval = dto.approval;
 
     const [items, total] = await Promise.all([
@@ -137,16 +135,13 @@ export class AdminService {
       },
     };
   }
-  async updateUserStatus(
-    id: string,
-    action: "deactivate" | "reactivate",
-  ) {
+  async updateUserStatus(id: string, action: 'deactivate' | 'reactivate') {
     if (!Types.ObjectId.isValid(id))
-      throw new NotFoundException("Managed user not found.");
-    const user = await this.users.findOne({ _id: id, role: { $ne: "admin" } });
-    if (!user) throw new NotFoundException("Managed user not found.");
+      throw new NotFoundException('Managed user not found.');
+    const user = await this.users.findOne({ _id: id, role: { $ne: 'admin' } });
+    if (!user) throw new NotFoundException('Managed user not found.');
 
-    user.deactivated = action === "deactivate";
+    user.deactivated = action === 'deactivate';
     await user.save();
 
     if (user.deactivated) {
@@ -162,30 +157,32 @@ export class AdminService {
     return this.tags.find().sort({ name: 1 });
   }
   createTag(dto: TagDto) {
-    return this.tags.create({ ...dto, slug: dto.slug.toLowerCase() });
+    return this.saveTag(() =>
+      this.tags.create({ ...dto, slug: dto.slug.toLowerCase() }),
+    );
   }
   async updateTag(id: string, dto: UpdateTagDto) {
     const tag = await this.tags.findById(id);
-    if (!tag) throw new NotFoundException("Tag not found.");
+    if (!tag) throw new NotFoundException('Tag not found.');
     Object.assign(tag, dto, dto.slug ? { slug: dto.slug.toLowerCase() } : {});
-    return tag.save();
+    return this.saveTag(() => tag.save());
   }
   async reportsList() {
     const reports = await this.reports
-      .find({ status: "open" })
-      .populate("reporterId", "displayName email")
+      .find({ status: 'open' })
+      .populate('reporterId', 'displayName email')
       .sort({ createdAt: 1 });
     return Promise.all(
       reports.map(async (report) => {
-        let summary = "Content is no longer available.";
+        let summary = 'Content is no longer available.';
         let href: string | undefined;
-        if (report.targetType === "question") {
+        if (report.targetType === 'question') {
           const question = await this.questions.findById(report.targetId);
           if (question) {
             summary = `${question.title} — ${question.body.slice(0, 180)}`;
             href = `/questions/${question._id.toString()}`;
           }
-        } else if (report.targetType === "answer") {
+        } else if (report.targetType === 'answer') {
           const answer = await this.answers.findById(report.targetId);
           if (answer) {
             summary = answer.body.slice(0, 220);
@@ -195,7 +192,7 @@ export class AdminService {
           const comment = await this.comments.findById(report.targetId);
           if (comment) {
             summary = comment.body.slice(0, 220);
-            if (comment.parentType === "question")
+            if (comment.parentType === 'question')
               href = `/questions/${comment.parentId.toString()}`;
             else {
               const answer = await this.answers.findById(comment.parentId);
@@ -207,24 +204,21 @@ export class AdminService {
       }),
     );
   }
-  async resolveReport(id: string, action: "dismissed" | "hidden") {
+  async resolveReport(id: string, action: 'dismissed' | 'hidden') {
     const report = await this.reports.findById(id);
-    if (!report || report.status !== "open")
-      throw new NotFoundException("Open report not found.");
-    if (action === "hidden") {
-      if (report.targetType === "question")
+    if (!report || report.status !== 'open')
+      throw new NotFoundException('Open report not found.');
+    if (action === 'hidden') {
+      if (report.targetType === 'question')
         await this.questions.findByIdAndUpdate(report.targetId, {
-          status: "hidden",
+          status: 'hidden',
         });
-      else if (report.targetType === "answer") {
-        const answer = await this.answers.findOne({
-          _id: report.targetId,
-          status: "visible",
-        });
+      else if (report.targetType === 'answer') {
+        const answer = await this.answers.findOneAndUpdate(
+          { _id: report.targetId, status: 'visible' },
+          { $set: { status: 'hidden' } },
+        );
         if (answer) {
-          await this.answers.findByIdAndUpdate(report.targetId, {
-            status: "hidden",
-          });
           const question = await this.questions.findById(answer.questionId);
           if (question) {
             question.answerCount = Math.max(0, question.answerCount - 1);
@@ -235,14 +229,37 @@ export class AdminService {
         }
       } else
         await this.comments.findByIdAndUpdate(report.targetId, {
-          status: "hidden",
+          status: 'hidden',
         });
+      await this.reports.updateMany(
+        {
+          targetType: report.targetType,
+          targetId: report.targetId,
+          status: 'open',
+        },
+        { $set: { status: 'hidden' } },
+      );
     }
     report.status = action;
     return report.save();
   }
 
   private escapeRegex(value: string) {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  private async saveTag<T>(work: () => Promise<T>) {
+    try {
+      return await work();
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error as { code?: number }).code === 11000
+      )
+        throw new BadRequestException('A tag with this slug already exists.');
+      throw error;
+    }
   }
 }

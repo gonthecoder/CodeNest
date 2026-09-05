@@ -1,12 +1,12 @@
-import { Module } from "@nestjs/common";
-import { DatabaseModule } from "../database/database.module";
+import { Module } from '@nestjs/common';
+import { DatabaseModule } from '../database/database.module';
 import {
   EnrolmentController,
   LearningController,
   PaymentController,
-} from "./courses.controller";
-import { LearningService } from "./courses.service";
-import { StorageModule } from "../storage/storage.module";
+} from './courses.controller';
+import { LearningService } from './courses.service';
+import { StorageModule } from '../storage/storage.module';
 
 @Module({
   imports: [DatabaseModule, StorageModule],

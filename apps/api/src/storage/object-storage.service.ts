@@ -8,18 +8,18 @@ import {
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
-} from "@aws-sdk/client-s3";
+} from '@aws-sdk/client-s3';
 import {
   BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
   ServiceUnavailableException,
-} from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { Model, Types } from "mongoose";
-import { MediaUpload } from "../schemas";
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { Model, Types } from 'mongoose';
+import { MediaUpload } from '../schemas';
 
 const URL_TTL_SECONDS = 15 * 60;
 export const VIDEO_PART_SIZE = 10 * 1024 * 1024;
@@ -37,19 +37,19 @@ export class ObjectStorageService {
   get configured() {
     return Boolean(
       process.env.R2_ACCOUNT_ID &&
-        process.env.R2_ACCESS_KEY_ID &&
-        process.env.R2_SECRET_ACCESS_KEY &&
-        process.env.R2_BUCKET,
+      process.env.R2_ACCESS_KEY_ID &&
+      process.env.R2_SECRET_ACCESS_KEY &&
+      process.env.R2_BUCKET,
     );
   }
 
   private client() {
     if (!this.configured)
       throw new ServiceUnavailableException(
-        "Cloudflare R2 storage is not configured.",
+        'Cloudflare R2 storage is not configured.',
       );
     this.s3 ??= new S3Client({
-      region: "auto",
+      region: 'auto',
       endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
       credentials: {
         accessKeyId: process.env.R2_ACCESS_KEY_ID!,
@@ -62,7 +62,7 @@ export class ObjectStorageService {
   private get bucket() {
     if (!process.env.R2_BUCKET)
       throw new ServiceUnavailableException(
-        "Cloudflare R2 storage is not configured.",
+        'Cloudflare R2 storage is not configured.',
       );
     return process.env.R2_BUCKET;
   }
@@ -85,11 +85,11 @@ export class ObjectStorageService {
     const expiresAt = new Date(Date.now() + URL_TTL_SECONDS * 1000);
     const upload = await this.uploads.create({
       ownerId: input.ownerId,
-      kind: "avatar",
+      kind: 'avatar',
       objectPath: input.objectPath,
       contentType: input.contentType,
       expectedSize: input.sizeBytes,
-      status: "initiated",
+      status: 'initiated',
       expiresAt,
     });
     const uploadUrl = await getSignedUrl(
@@ -98,6 +98,7 @@ export class ObjectStorageService {
         Bucket: this.bucket,
         Key: input.objectPath,
         ContentType: input.contentType,
+        ContentLength: input.sizeBytes,
       }),
       { expiresIn: URL_TTL_SECONDS },
     );
@@ -113,13 +114,20 @@ export class ObjectStorageService {
     const upload = await this.uploads.findOne({
       _id: uploadId,
       ownerId,
-      kind: "avatar",
-      status: "initiated",
+      kind: 'avatar',
+      status: 'initiated',
       expiresAt: { $gt: new Date() },
     });
-    if (!upload) throw new NotFoundException("Avatar upload was not found.");
-    await this.verifyObject(upload);
-    upload.status = "completed";
+    if (!upload) throw new NotFoundException('Avatar upload was not found.');
+    try {
+      await this.verifyObject(upload);
+    } catch (error) {
+      await this.delete(upload.objectPath).catch(() => undefined);
+      upload.status = 'aborted';
+      await upload.save();
+      throw error;
+    }
+    upload.status = 'completed';
     await upload.save();
     return upload;
   }
@@ -140,22 +148,24 @@ export class ObjectStorageService {
       }),
     );
     if (!created.UploadId)
-      throw new ServiceUnavailableException("R2 did not start the upload.");
+      throw new ServiceUnavailableException('R2 did not start the upload.');
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     try {
       const upload = await this.uploads.create({
         ownerId: input.ownerId,
-        kind: "video",
+        kind: 'video',
         courseId: input.courseId,
         lessonId: input.lessonId,
         objectPath: input.objectPath,
         providerUploadId: created.UploadId,
         contentType: input.contentType,
         expectedSize: input.sizeBytes,
-        status: "initiated",
+        status: 'initiated',
         expiresAt,
       });
-      this.logger.log(`media.upload.started kind=video uploadId=${upload._id.toString()}`);
+      this.logger.log(
+        `media.upload.started kind=video uploadId=${upload._id.toString()}`,
+      );
       return {
         uploadId: upload._id.toString(),
         objectPath: input.objectPath,
@@ -191,7 +201,9 @@ export class ObjectStorageService {
     );
     const expectedPartCount = Math.ceil(upload.expectedSize / VIDEO_PART_SIZE);
     if (partNumbers.some((partNumber) => partNumber > expectedPartCount))
-      throw new BadRequestException("One or more upload parts are out of range.");
+      throw new BadRequestException(
+        'One or more upload parts are out of range.',
+      );
     const urls = await Promise.all(
       partNumbers.map(async (partNumber) => ({
         partNumber,
@@ -235,7 +247,7 @@ export class ObjectStorageService {
       orderedPartNumbers.some((partNumber, index) => partNumber !== index + 1)
     )
       throw new BadRequestException(
-        "The completed upload must include every expected part exactly once.",
+        'The completed upload must include every expected part exactly once.',
       );
     await this.client().send(
       new CompleteMultipartUploadCommand({
@@ -253,11 +265,11 @@ export class ObjectStorageService {
       await this.verifyObject(upload);
     } catch (error) {
       await this.delete(upload.objectPath).catch(() => undefined);
-      upload.status = "aborted";
+      upload.status = 'aborted';
       await upload.save();
       throw error;
     }
-    upload.status = "completed";
+    upload.status = 'completed';
     await upload.save();
     this.logger.log(`media.upload.completed kind=video uploadId=${uploadId}`);
     return upload;
@@ -282,10 +294,10 @@ export class ObjectStorageService {
         UploadId: upload.providerUploadId,
       }),
     );
-    upload.status = "aborted";
+    upload.status = 'aborted';
     await upload.save();
     this.logger.warn(`media.upload.aborted kind=video uploadId=${uploadId}`);
-    return { message: "Upload aborted." };
+    return { message: 'Upload aborted.' };
   }
 
   async delete(objectPath: string) {
@@ -301,18 +313,18 @@ export class ObjectStorageService {
     lessonId: string,
   ) {
     if (!Types.ObjectId.isValid(id))
-      throw new NotFoundException("Video upload was not found.");
+      throw new NotFoundException('Video upload was not found.');
     const upload = await this.uploads.findOne({
       _id: id,
       ownerId,
       courseId,
       lessonId,
-      kind: "video",
-      status: "initiated",
+      kind: 'video',
+      status: 'initiated',
       expiresAt: { $gt: new Date() },
     });
     if (!upload?.providerUploadId)
-      throw new NotFoundException("Video upload was not found.");
+      throw new NotFoundException('Video upload was not found.');
     return upload;
   }
 
@@ -327,7 +339,7 @@ export class ObjectStorageService {
       );
     } catch {
       throw new BadRequestException(
-        "The uploaded object could not be verified.",
+        'The uploaded object could not be verified.',
       );
     }
     if (
@@ -335,7 +347,7 @@ export class ObjectStorageService {
       head.ContentType !== upload.contentType
     )
       throw new BadRequestException(
-        "The uploaded object did not match its declared size or content type.",
+        'The uploaded object did not match its declared size or content type.',
       );
   }
 }

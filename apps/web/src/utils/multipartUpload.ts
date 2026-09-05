@@ -1,4 +1,4 @@
-import { request } from "../api";
+import { request } from '../api';
 
 type UploadInit = {
   uploadId: string;
@@ -9,17 +9,19 @@ const retryPart = async (uploadUrl: string, body: Blob) => {
   let lastError: unknown;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      const response = await fetch(uploadUrl, { method: "PUT", body });
-      const etag = response.headers.get("ETag");
+      const response = await fetch(uploadUrl, { method: 'PUT', body });
+      const etag = response.headers.get('ETag');
       if (!response.ok || !etag)
         throw new Error(
-          "Cloudflare R2 rejected an upload part. Check bucket CORS and try again.",
+          'Cloudflare R2 rejected an upload part. Check bucket CORS and try again.',
         );
       return etag;
     } catch (error) {
       lastError = error;
       if (attempt < 3)
-        await new Promise((resolve) => window.setTimeout(resolve, attempt * 300));
+        await new Promise((resolve) =>
+          window.setTimeout(resolve, attempt * 300),
+        );
     }
   }
   throw lastError;
@@ -34,7 +36,7 @@ export async function uploadVideoMultipart(input: {
 }) {
   const base = `/courses/${input.courseId}/lessons/${input.lessonId}/uploads`;
   const started = await request<UploadInit>(base, input.token, {
-    method: "POST",
+    method: 'POST',
     body: JSON.stringify({
       fileName: input.file.name,
       contentType: input.file.type,
@@ -54,7 +56,7 @@ export async function uploadVideoMultipart(input: {
       const signed = await request<{
         parts: { partNumber: number; uploadUrl: string }[];
       }>(`${base}/${started.uploadId}/parts`, input.token, {
-        method: "POST",
+        method: 'POST',
         body: JSON.stringify({ partNumbers }),
       });
       const batch = await Promise.all(
@@ -75,13 +77,13 @@ export async function uploadVideoMultipart(input: {
       completed.push(...batch);
     }
     await request(`${base}/${started.uploadId}/complete`, input.token, {
-      method: "POST",
+      method: 'POST',
       body: JSON.stringify({ parts: completed }),
     });
     input.onProgress(100);
   } catch (error) {
     await request(`${base}/${started.uploadId}`, input.token, {
-      method: "DELETE",
+      method: 'DELETE',
     }).catch(() => undefined);
     throw error;
   }

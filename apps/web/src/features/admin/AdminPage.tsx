@@ -1,15 +1,14 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Plus, ShieldCheck, Tags, Users } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { request } from "../../api";
-import { useAuth } from "../../auth";
-import { Page } from "../../components/layout/AppShell";
-import { ProtectedRoute } from "../../components/routing/ProtectedRoute";
-import { Alert, EmptyState, Loading } from "../../components/ui/Feedback";
-import type { Author, Tag } from "../../types/models";
-import { errorText } from "../../utils/format";
-import { UserManagement } from "./components/UserManagement";
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Plus, ShieldCheck, Tags, Users } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { request } from '../../api';
+import { useAuth } from '../../auth';
+import { Page } from '../../components/layout/AppShell';
+import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import type { Author, Tag } from '../../types/models';
+import { errorText } from '../../utils/format';
+import { UserManagement } from './components/UserManagement';
 
 type TutorRequest = { _id: string; displayName: string; email: string };
 type OpenReport = {
@@ -23,25 +22,25 @@ type OpenReport = {
 export function AdminPage() {
   const { token } = useAuth();
   const queryClient = useQueryClient();
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [pendingAction, setPendingAction] = useState("");
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [pendingAction, setPendingAction] = useState('');
 
   const tutorsQuery = useQuery({
-    queryKey: ["tutor-requests"],
-    queryFn: () => request<TutorRequest[]>("/admin/tutor-requests", token),
+    queryKey: ['tutor-requests'],
+    queryFn: () => request<TutorRequest[]>('/admin/tutor-requests', token),
     enabled: Boolean(token),
   });
 
   const reportsQuery = useQuery({
-    queryKey: ["reports"],
-    queryFn: () => request<OpenReport[]>("/admin/reports", token),
+    queryKey: ['reports'],
+    queryFn: () => request<OpenReport[]>('/admin/reports', token),
     enabled: Boolean(token),
   });
 
   const tagsQuery = useQuery({
-    queryKey: ["admin-tags"],
-    queryFn: () => request<Tag[]>("/admin/tags", token),
+    queryKey: ['admin-tags'],
+    queryFn: () => request<Tag[]>('/admin/tags', token),
     enabled: Boolean(token),
   });
 
@@ -56,8 +55,8 @@ export function AdminPage() {
     success: string,
   ) => {
     setPendingAction(key);
-    setMessage("");
-    setError("");
+    setMessage('');
+    setError('');
 
     try {
       await work();
@@ -66,50 +65,50 @@ export function AdminPage() {
     } catch (caught) {
       setError(errorText(caught));
     } finally {
-      setPendingAction("");
+      setPendingAction('');
     }
   };
 
-  const decide = async (id: string, decision: "approved" | "rejected") => {
+  const decide = async (id: string, decision: 'approved' | 'rejected') => {
     await run(
       id,
       () =>
         request(`/admin/tutor-requests/${id}`, token, {
-          method: "PATCH",
+          method: 'PATCH',
           body: JSON.stringify({ decision }),
         }),
-      ["tutor-requests"],
+      ['tutor-requests'],
       `Tutor request ${decision}.`,
     );
-    await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+    await queryClient.invalidateQueries({ queryKey: ['admin-users'] });
   };
 
   const changeUserStatus = async (
     id: string,
-    action: "deactivate" | "reactivate",
+    action: 'deactivate' | 'reactivate',
   ) => {
     await run(
       id,
       () =>
         request(`/admin/users/${id}/status`, token, {
-          method: "PATCH",
+          method: 'PATCH',
           body: JSON.stringify({ action }),
         }),
-      ["admin-users"],
-      `Account ${action === "deactivate" ? "deactivated" : "reactivated"}.`,
+      ['admin-users'],
+      `Account ${action === 'deactivate' ? 'deactivated' : 'reactivated'}.`,
     );
-    await queryClient.invalidateQueries({ queryKey: ["tutor-requests"] });
+    await queryClient.invalidateQueries({ queryKey: ['tutor-requests'] });
   };
 
-  const moderate = (id: string, action: "dismissed" | "hidden") =>
+  const moderate = (id: string, action: 'dismissed' | 'hidden') =>
     run(
       id,
       () =>
         request(`/admin/reports/${id}`, token, {
-          method: "PATCH",
+          method: 'PATCH',
           body: JSON.stringify({ action }),
         }),
-      ["reports"],
+      ['reports'],
       `Report ${action}.`,
     );
 
@@ -118,138 +117,135 @@ export function AdminPage() {
     tutorsQuery.isLoading || reportsQuery.isLoading || tagsQuery.isLoading;
 
   return (
-    <ProtectedRoute roles={["admin"]}>
-      <Page>
-        <div className="page-heading">
-          <div>
-            <p className="eyebrow">Administration</p>
-            <h1>Keep CodeNest supportive and safe</h1>
-            <p>
-              Review access requests, moderate content with context, and
-              maintain the controlled topic catalogue.
-            </p>
-          </div>
-        </div>
-
-        {message && (
-          <p className="success-message" role="status">
-            {message}
+    <Page>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Administration</p>
+          <h1>Keep CodeNest supportive and safe</h1>
+          <p>
+            Review access requests, moderate content with context, and maintain
+            the controlled topic catalogue.
           </p>
-        )}
+        </div>
+      </div>
 
-        {(error || loadError) && <Alert>{error || errorText(loadError)}</Alert>}
+      {message && (
+        <p className="success-message" role="status">
+          {message}
+        </p>
+      )}
 
-        {isLoading ? (
-          <Loading />
-        ) : (
-          <>
-            <section
-              className="workspace-summary"
-              aria-label="Administration summary"
-            >
-              <div>
-                <Users aria-hidden="true" />
-                <span>
-                  <strong>{tutors.length}</strong>
-                  <small>Pending tutors</small>
-                </span>
-              </div>
+      {(error || loadError) && <Alert>{error || errorText(loadError)}</Alert>}
 
-              <div>
+      {isLoading ? (
+        <Loading />
+      ) : (
+        <>
+          <section
+            className="workspace-summary"
+            aria-label="Administration summary"
+          >
+            <div>
+              <Users aria-hidden="true" />
+              <span>
+                <strong>{tutors.length}</strong>
+                <small>Pending tutors</small>
+              </span>
+            </div>
+
+            <div>
+              <ShieldCheck aria-hidden="true" />
+              <span>
+                <strong>{reports.length}</strong>
+                <small>Open reports</small>
+              </span>
+            </div>
+
+            <div>
+              <Tags aria-hidden="true" />
+              <span>
+                <strong>{tags.filter((tag) => tag.active).length}</strong>
+                <small>Active topics</small>
+              </span>
+            </div>
+          </section>
+
+          <UserManagement
+            token={token}
+            busy={pendingAction}
+            onTutorDecision={decide}
+            onStatusChange={changeUserStatus}
+          />
+
+          <section className="content-section admin-panel">
+            <div className="panel-heading amber">
+              <span>
                 <ShieldCheck aria-hidden="true" />
-                <span>
-                  <strong>{reports.length}</strong>
-                  <small>Open reports</small>
-                </span>
-              </div>
-
+              </span>
               <div>
-                <Tags aria-hidden="true" />
-                <span>
-                  <strong>{tags.filter((tag) => tag.active).length}</strong>
-                  <small>Active topics</small>
-                </span>
+                <h2>Open reports</h2>
+                <p>
+                  Inspect the reported content before dismissing or hiding it.
+                </p>
               </div>
-            </section>
+            </div>
 
-            <UserManagement
-              token={token}
-              busy={pendingAction}
-              onTutorDecision={decide}
-              onStatusChange={changeUserStatus}
-            />
-
-            <section className="content-section admin-panel">
-                <div className="panel-heading amber">
-                  <span>
-                    <ShieldCheck aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h2>Open reports</h2>
-                    <p>
-                      Inspect the reported content before dismissing or hiding
-                      it.
-                    </p>
+            {reports.length ? (
+              reports.map((item) => (
+                <article className="report-card" key={item._id}>
+                  <div className="report-meta">
+                    <span className="status-pill">{item.targetType}</span>
+                    <span>
+                      Reported by{' '}
+                      {item.reporterId?.displayName || 'CodeNest member'}
+                    </span>
                   </div>
-                </div>
 
-                {reports.length ? (
-                  reports.map((item) => (
-                    <article className="report-card" key={item._id}>
-                      <div className="report-meta">
-                        <span className="status-pill">{item.targetType}</span>
-                        <span>
-                          Reported by{" "}
-                          {item.reporterId?.displayName || "CodeNest member"}
-                        </span>
-                      </div>
+                  <strong>{item.reason}</strong>
+                  <blockquote>{item.context.summary}</blockquote>
 
-                      <strong>{item.reason}</strong>
-                      <blockquote>{item.context.summary}</blockquote>
+                  {item.context.href && (
+                    <Link to={item.context.href}>
+                      Review in context{' '}
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                  )}
 
-                      {item.context.href && (
-                        <Link to={item.context.href}>
-                          Review in context{" "}
-                          <ArrowRight size={15} aria-hidden="true" />
-                        </Link>
-                      )}
+                  <div className="action-row">
+                    <button
+                      className="button small secondary"
+                      disabled={Boolean(pendingAction)}
+                      onClick={() => moderate(item._id, 'dismissed')}
+                    >
+                      {pendingAction === item._id ? 'Working…' : 'Dismiss'}
+                    </button>
+                    <button
+                      className="button small danger"
+                      disabled={Boolean(pendingAction)}
+                      onClick={() => moderate(item._id, 'hidden')}
+                    >
+                      Hide content
+                    </button>
+                  </div>
+                </article>
+              ))
+            ) : (
+              <EmptyState icon={<ShieldCheck />} title="No open reports">
+                The moderation queue is clear.
+              </EmptyState>
+            )}
+          </section>
 
-                      <div className="action-row">
-                        <button
-                          className="button small secondary"
-                          disabled={Boolean(pendingAction)}
-                          onClick={() => moderate(item._id, "dismissed")}
-                        >
-                          {pendingAction === item._id ? "Working…" : "Dismiss"}
-                        </button>
-                        <button
-                          className="button small danger"
-                          disabled={Boolean(pendingAction)}
-                          onClick={() => moderate(item._id, "hidden")}
-                        >
-                          Hide content
-                        </button>
-                      </div>
-                    </article>
-                  ))
-                ) : (
-                  <EmptyState icon={<ShieldCheck />} title="No open reports">
-                    The moderation queue is clear.
-                  </EmptyState>
-                )}
-            </section>
-
-            <TagCatalogue
-              tags={tags}
-              token={token}
-              busy={pendingAction}
-              setError={setError}
-              run={run}
-            />
-          </>
-        )}
-      </Page>
-    </ProtectedRoute>
+          <TagCatalogue
+            tags={tags}
+            token={token}
+            busy={pendingAction}
+            setError={setError}
+            run={run}
+          />
+        </>
+      )}
+    </Page>
   );
 }
 
@@ -279,14 +275,14 @@ function TagCatalogue({
     const data = new FormData(form);
 
     await run(
-      "create-tag",
+      'create-tag',
       () =>
-        request("/admin/tags", token, {
-          method: "POST",
+        request('/admin/tags', token, {
+          method: 'POST',
           body: JSON.stringify(Object.fromEntries(data)),
         }),
-      ["admin-tags"],
-      "Topic created.",
+      ['admin-tags'],
+      'Topic created.',
     );
 
     form.reset();
@@ -310,8 +306,8 @@ function TagCatalogue({
           type="button"
           onClick={() => setCreating((value) => !value)}
         >
-          <Plus size={16} aria-hidden="true" />{" "}
-          {creating ? "Cancel" : "New topic"}
+          <Plus size={16} aria-hidden="true" />{' '}
+          {creating ? 'Cancel' : 'New topic'}
         </button>
       </div>
 
@@ -374,17 +370,17 @@ function TagRow({
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    setError("");
+    setError('');
 
     await run(
       tag._id,
       () =>
         request(`/admin/tags/${tag._id}`, token, {
-          method: "PATCH",
+          method: 'PATCH',
           body: JSON.stringify(Object.fromEntries(data)),
         }),
-      ["admin-tags"],
-      "Topic updated.",
+      ['admin-tags'],
+      'Topic updated.',
     );
 
     setEditing(false);
@@ -395,11 +391,11 @@ function TagRow({
       tag._id,
       () =>
         request(`/admin/tags/${tag._id}`, token, {
-          method: "PATCH",
+          method: 'PATCH',
           body: JSON.stringify({ active: !tag.active }),
         }),
-      ["admin-tags"],
-      `Topic ${tag.active ? "disabled" : "activated"}.`,
+      ['admin-tags'],
+      `Topic ${tag.active ? 'disabled' : 'activated'}.`,
     );
 
   return editing ? (
@@ -438,8 +434,8 @@ function TagRow({
   ) : (
     <div className="tag-admin-row">
       <div>
-        <span className={tag.active ? "status-pill approved" : "status-pill"}>
-          {tag.active ? "active" : "inactive"}
+        <span className={tag.active ? 'status-pill approved' : 'status-pill'}>
+          {tag.active ? 'active' : 'inactive'}
         </span>
         <strong>{tag.name}</strong>
         <small>{tag.slug}</small>
@@ -459,7 +455,7 @@ function TagRow({
           disabled={Boolean(busy)}
           onClick={toggle}
         >
-          {tag.active ? "Disable" : "Activate"}
+          {tag.active ? 'Disable' : 'Activate'}
         </button>
       </div>
     </div>

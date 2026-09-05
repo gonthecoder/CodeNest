@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from '@playwright/test';
 
 const credentials = {
   student: {
@@ -19,35 +19,46 @@ const signIn = async (page: Page, role: keyof typeof credentials) => {
   const account = credentials[role];
   if (!account.email || !account.password)
     throw new Error(`Missing ${role} E2E credentials.`);
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(account.email);
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 };
 
-test.describe("role navigation", () => {
+test.describe('role navigation', () => {
   test.beforeEach(async ({ isMobile }) => {
-    test.skip(isMobile, "Authenticated role journeys run once on desktop Chromium.");
+    test.skip(
+      isMobile,
+      'Authenticated role journeys run once on desktop Chromium.',
+    );
   });
   test.skip(
-    !credentials.student.email || !credentials.tutor.email || !credentials.admin.email,
-    "Set all E2E role credentials to run authenticated journeys.",
+    !credentials.student.email ||
+      !credentials.tutor.email ||
+      !credentials.admin.email,
+    'Set all E2E role credentials to run authenticated journeys.',
   );
 
-  test("student can enrol in a seeded free course", async ({ page }) => {
-    await signIn(page, "student");
-    await page.getByRole("link", { name: "Course catalogue" }).click();
-    const freeCourse = page.locator(".course-card").filter({ hasText: "Free" }).first();
+  test('student can enrol in a seeded free course', async ({ page }) => {
+    await signIn(page, 'student');
+    await page.getByRole('link', { name: 'Course catalogue' }).click();
+    const freeCourse = page
+      .locator('.course-card')
+      .filter({ hasText: 'Free' })
+      .first();
     await expect(freeCourse).toBeVisible();
     await freeCourse.click();
-    const enrol = page.getByRole("button", { name: "Enrol free" });
-    const continueLearning = page.getByRole("link", { name: /Continue learning/ });
+    const enrol = page.getByRole('button', { name: 'Enrol free' });
+    const continueLearning = page.getByRole('link', {
+      name: /Continue learning/,
+    });
     await expect(continueLearning.or(enrol)).toBeVisible();
     if (await enrol.isVisible()) {
       const responsePromise = page.waitForResponse(
         (response) =>
-          response.url().includes("/enrol") && response.request().method() === "POST",
+          response.url().includes('/enrol') &&
+          response.request().method() === 'POST',
       );
       await enrol.click();
       expect((await responsePromise).ok()).toBe(true);
@@ -55,20 +66,22 @@ test.describe("role navigation", () => {
     await expect(continueLearning).toBeVisible();
   });
 
-  test("tutor can open Studio but not Admin", async ({ page }) => {
-    await signIn(page, "tutor");
-    await page.goto("/studio");
-    await expect(page.getByRole("heading", { name: /Build learning material/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Admin" })).toHaveCount(0);
+  test('tutor can open Studio but not Admin', async ({ page }) => {
+    await signIn(page, 'tutor');
+    await page.goto('/studio');
+    await expect(
+      page.getByRole('heading', { name: /Build learning material/ }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Admin' })).toHaveCount(0);
   });
 
-  test("admin can moderate but cannot open Tutor Studio", async ({ page }) => {
-    await signIn(page, "admin");
-    await page.goto("/admin");
+  test('admin can moderate but cannot open Tutor Studio', async ({ page }) => {
+    await signIn(page, 'admin');
+    await page.goto('/admin');
     await expect(
-      page.getByRole("heading", { name: "Keep CodeNest supportive and safe" }),
+      page.getByRole('heading', { name: 'Keep CodeNest supportive and safe' }),
     ).toBeVisible();
-    await page.goto("/studio");
+    await page.goto('/studio');
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 });

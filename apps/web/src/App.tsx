@@ -1,106 +1,106 @@
-import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
-import { Page } from "./components/layout/AppShell";
-import { ProtectedRoute } from "./components/routing/ProtectedRoute";
-import { Loading } from "./components/ui/Feedback";
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Page } from './components/layout/AppShell';
+import { ProtectedRoute } from './components/routing/ProtectedRoute';
+import { Loading } from './components/ui/Feedback';
 
 const HomePage = lazy(() =>
-  import("./features/home/HomePage").then((module) => ({
+  import('./features/home/HomePage').then((module) => ({
     default: module.HomePage,
   })),
 );
 const QuestionsPage = lazy(() =>
-  import("./features/community/CommunityPages").then((module) => ({
+  import('./features/community/CommunityPages').then((module) => ({
     default: module.QuestionsPage,
   })),
 );
 const AskQuestionPage = lazy(() =>
-  import("./features/community/CommunityPages").then((module) => ({
+  import('./features/community/CommunityPages').then((module) => ({
     default: module.AskQuestionPage,
   })),
 );
 const QuestionDetailPage = lazy(() =>
-  import("./features/community/QuestionDetailPage").then((module) => ({
+  import('./features/community/QuestionDetailPage').then((module) => ({
     default: module.QuestionDetailPage,
   })),
 );
 const CoursesPage = lazy(() =>
-  import("./features/courses/CoursePages").then((module) => ({
+  import('./features/courses/CoursePages').then((module) => ({
     default: module.CoursesPage,
   })),
 );
 const CourseDetailPage = lazy(() =>
-  import("./features/courses/CoursePages").then((module) => ({
+  import('./features/courses/CoursePages').then((module) => ({
     default: module.CourseDetailPage,
   })),
 );
 const LearnCoursePage = lazy(() =>
-  import("./features/courses/LearnCoursePage").then((module) => ({
+  import('./features/courses/LearnCoursePage').then((module) => ({
     default: module.LearnCoursePage,
   })),
 );
 const MyLearningPage = lazy(() =>
-  import("./features/courses/MyLearningPage").then((module) => ({
+  import('./features/courses/MyLearningPage').then((module) => ({
     default: module.MyLearningPage,
   })),
 );
 const QuizzesPage = lazy(() =>
-  import("./features/assessment/AssessmentPages").then((module) => ({
+  import('./features/assessment/AssessmentPages').then((module) => ({
     default: module.QuizzesPage,
   })),
 );
 const QuizAttemptPage = lazy(() =>
-  import("./features/assessment/AssessmentPages").then((module) => ({
+  import('./features/assessment/AssessmentPages').then((module) => ({
     default: module.QuizAttemptPage,
   })),
 );
 const DashboardPage = lazy(() =>
-  import("./features/assessment/AssessmentPages").then((module) => ({
+  import('./features/assessment/AssessmentPages').then((module) => ({
     default: module.DashboardPage,
   })),
 );
 const TutorStudioPage = lazy(() =>
-  import("./features/studio/TutorStudioPage").then((module) => ({
+  import('./features/studio/TutorStudioPage').then((module) => ({
     default: module.TutorStudioPage,
   })),
 );
 const AdminPage = lazy(() =>
-  import("./features/admin/AdminPage").then((module) => ({
+  import('./features/admin/AdminPage').then((module) => ({
     default: module.AdminPage,
   })),
 );
 const ProfilePage = lazy(() =>
-  import("./features/profile/ProfilePage").then((module) => ({
+  import('./features/profile/ProfilePage').then((module) => ({
     default: module.ProfilePage,
   })),
 );
 const PublicProfilePage = lazy(() =>
-  import("./features/profile/ProfilePage").then((module) => ({
+  import('./features/profile/ProfilePage').then((module) => ({
     default: module.PublicProfilePage,
   })),
 );
 const LoginPage = lazy(() =>
-  import("./features/auth/AuthPages").then((module) => ({
+  import('./features/auth/AuthPages').then((module) => ({
     default: module.LoginPage,
   })),
 );
 const RegisterPage = lazy(() =>
-  import("./features/auth/AuthPages").then((module) => ({
+  import('./features/auth/AuthPages').then((module) => ({
     default: module.RegisterPage,
   })),
 );
 const VerifyEmailPage = lazy(() =>
-  import("./features/auth/AuthPages").then((module) => ({
+  import('./features/auth/AuthPages').then((module) => ({
     default: module.VerifyEmailPage,
   })),
 );
 const GoogleCallbackPage = lazy(() =>
-  import("./features/auth/AuthPages").then((module) => ({
+  import('./features/auth/AuthPages').then((module) => ({
     default: module.GoogleCallbackPage,
   })),
 );
 const CheckoutSuccessPage = lazy(() =>
-  import("./features/auth/AuthPages").then((module) => ({
+  import('./features/auth/AuthPages').then((module) => ({
     default: module.CheckoutSuccessPage,
   })),
 );
@@ -154,16 +154,44 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/studio" element={<TutorStudioPage />} />
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
+        <Route
+          path="/studio"
+          element={
+            <ProtectedRoute roles={['tutor']}>
+              <TutorStudioPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute roles={['admin']}>
+              <AdminPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/users/:id" element={<PublicProfilePage />} />
         <Route path="/tutors/:id" element={<PublicProfilePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/auth/callback" element={<GoogleCallbackPage />} />
-        <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
+        <Route
+          path="/checkout/success"
+          element={
+            <ProtectedRoute>
+              <CheckoutSuccessPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

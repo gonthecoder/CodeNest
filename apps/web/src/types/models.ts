@@ -35,7 +35,7 @@ export type Answer = {
 
 export type Comment = {
   _id: string;
-  parentType: "question" | "answer";
+  parentType: 'question' | 'answer';
   parentId: string;
   body: string;
   authorId: Author;
@@ -58,7 +58,7 @@ export type Course = {
   currency: string;
   tagIds: Tag[];
   tutorId: Author;
-  status?: "draft" | "published";
+  status?: 'draft' | 'published';
   modules?: {
     _id: string;
     title: string;
@@ -75,7 +75,7 @@ export type Course = {
 
 export type Enrolment = {
   id: string;
-  source: "free" | "paid";
+  source: 'free' | 'paid';
   course: Course;
   completedLessons: number;
   lessonCount: number;
@@ -91,11 +91,11 @@ export type BankItem = {
   answerIndex: number;
   explanation: string;
   learningOutcome: string;
-  status: "draft" | "approved" | "rejected";
-  difficulty: "beginner" | "intermediate" | "advanced";
+  status: 'draft' | 'approved' | 'rejected';
+  difficulty: 'beginner' | 'intermediate' | 'advanced';
   tagId: Tag;
   courseId?: string;
-  source: "gemini" | "seed";
+  source: 'gemini' | 'seed';
 };
 
 export type Recommendation = {

@@ -1,14 +1,14 @@
-﻿import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CircleHelp, Compass } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
-import { request } from "../../api";
-import { useAuth } from "../../auth";
-import { TagPills } from "../../components/content/Content";
-import { Page } from "../../components/layout/AppShell";
-import { Alert, EmptyState, Loading } from "../../components/ui/Feedback";
-import type { Quiz, Recommendation, Tag } from "../../types/models";
-import { errorText } from "../../utils/format";
+﻿import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, CircleHelp, Compass } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { request } from '../../api';
+import { useAuth } from '../../auth';
+import { TagPills } from '../../components/content/Content';
+import { Page } from '../../components/layout/AppShell';
+import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import type { Quiz, Recommendation, Tag } from '../../types/models';
+import { errorText } from '../../utils/format';
 
 export function QuizzesPage() {
   const {
@@ -16,8 +16,8 @@ export function QuizzesPage() {
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["quizzes"],
-    queryFn: () => request<Quiz[]>("/quizzes"),
+    queryKey: ['quizzes'],
+    queryFn: () => request<Quiz[]>('/quizzes'),
   });
   return (
     <Page>
@@ -70,7 +70,7 @@ export function QuizzesPage() {
   );
 }
 export function QuizAttemptPage() {
-  const { id = "" } = useParams();
+  const { id = '' } = useParams();
   const { token } = useAuth();
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<{
@@ -83,13 +83,14 @@ export function QuizAttemptPage() {
     }[];
     recommendations: Recommendation[];
   } | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const {
     data: quiz,
     isLoading,
     error: loadError,
   } = useQuery({
-    queryKey: ["quiz", id],
+    queryKey: ['quiz', id],
     queryFn: () =>
       request<{
         id: string;
@@ -107,13 +108,14 @@ export function QuizAttemptPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!quiz) return;
-    setError("");
+    setError('');
+    setSubmitting(true);
     try {
       const next = await request<typeof result>(
         `/quizzes/${id}/attempts`,
         token,
         {
-          method: "POST",
+          method: 'POST',
           body: JSON.stringify({
             answers: quiz.questions.map((question) => ({
               questionId: question.id,
@@ -125,6 +127,8 @@ export function QuizAttemptPage() {
       setResult(next);
     } catch (caught) {
       setError(errorText(caught));
+    } finally {
+      setSubmitting(false);
     }
   };
   if (isLoading)
@@ -156,10 +160,10 @@ export function QuizAttemptPage() {
           {result.feedback.map((item, index) => (
             <article
               key={item.questionId}
-              className={item.correct ? "feedback good" : "feedback"}
+              className={item.correct ? 'feedback good' : 'feedback'}
             >
               <strong>
-                Question {index + 1}: {item.correct ? "Correct" : "Review this"}
+                Question {index + 1}: {item.correct ? 'Correct' : 'Review this'}
               </strong>
               <p>{item.explanation}</p>
             </article>
@@ -186,8 +190,8 @@ export function QuizAttemptPage() {
                   key={option}
                   className={
                     answers[question.id] === optionIndex
-                      ? "option selected"
-                      : "option"
+                      ? 'option selected'
+                      : 'option'
                   }
                 >
                   <input
@@ -208,9 +212,13 @@ export function QuizAttemptPage() {
           ))}
           <button
             className="button"
-            disabled={Object.keys(answers).length !== quiz.questions.length}
+            disabled={
+              submitting ||
+              Object.keys(answers).length !== quiz.questions.length
+            }
           >
-            Submit assessment <ArrowRight size={18} />
+            {submitting ? 'Submitting…' : 'Submit assessment'}{' '}
+            <ArrowRight size={18} />
           </button>
         </form>
       </div>
@@ -225,8 +233,8 @@ export function DashboardPage() {
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["recommendations"],
-    queryFn: () => request<Recommendation[]>("/recommendations", token),
+    queryKey: ['recommendations'],
+    queryFn: () => request<Recommendation[]>('/recommendations', token),
     enabled: Boolean(token),
   });
   return (
@@ -234,7 +242,7 @@ export function DashboardPage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">Your dashboard</p>
-          <h1>Welcome back, {user?.displayName.split(" ")[0]}</h1>
+          <h1>Welcome back, {user?.displayName.split(' ')[0]}</h1>
           <p>
             Use your latest assessment, selected topics and learning engagement
             as a transparent starting point.

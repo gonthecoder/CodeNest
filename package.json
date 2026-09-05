@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @codenest/api --filter @codenest/web dev",
     "build": "pnpm -r build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
@@ -12,5 +14,8 @@
     "smoke:staging": "node scripts/check-staging.mjs",
     "migrate": "pnpm --filter @codenest/api migrate",
     "seed": "pnpm --filter @codenest/api seed"
+  },
+  "devDependencies": {
+    "prettier": "^3.9.6"
   }
 }

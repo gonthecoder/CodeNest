@@ -17,18 +17,18 @@
 
 ### Color Palette
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#173B63` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#3F4B5D` | `--color-secondary` |
-| Accent/CTA | `#9A6A18` | `--color-accent` |
-| Background | `#F5F6F8` | `--color-background` |
-| Foreground | `#172033` | `--color-foreground` |
-| Muted | `#E8EEF5` | `--color-muted` |
-| Border | `#D5DAE2` | `--color-border` |
+| Role        | Hex       | CSS Variable          |
+| ----------- | --------- | --------------------- |
+| Primary     | `#173B63` | `--color-primary`     |
+| On Primary  | `#FFFFFF` | `--color-on-primary`  |
+| Secondary   | `#3F4B5D` | `--color-secondary`   |
+| Accent/CTA  | `#9A6A18` | `--color-accent`      |
+| Background  | `#F5F6F8` | `--color-background`  |
+| Foreground  | `#172033` | `--color-foreground`  |
+| Muted       | `#E8EEF5` | `--color-muted`       |
+| Border      | `#D5DAE2` | `--color-border`      |
 | Destructive | `#A33A46` | `--color-destructive` |
-| Ring | `#B47B1B` | `--color-ring` |
+| Ring        | `#B47B1B` | `--color-ring`        |
 
 **Color Notes:** Scholarly navy + citation gold + serif accent
 
@@ -40,31 +40,32 @@
 - **Google Fonts:** [Crimson Pro + Source Sans 3](https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap)
 
 **CSS Import:**
+
 ```css
 @import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap');
 ```
 
 ### Spacing Variables
 
-*Density: 6/10 — Standard*
+_Density: 6/10 — Standard_
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--space-xs` | `4px` / `0.25rem` | Tight gaps |
-| `--space-sm` | `8px` / `0.5rem` | Icon gaps, inline spacing |
-| `--space-md` | `16px` / `1rem` | Standard padding |
-| `--space-lg` | `24px` / `1.5rem` | Section padding |
-| `--space-xl` | `32px` / `2rem` | Large gaps |
-| `--space-2xl` | `48px` / `3rem` | Section margins |
-| `--space-3xl` | `64px` / `4rem` | Hero padding |
+| Token         | Value             | Usage                     |
+| ------------- | ----------------- | ------------------------- |
+| `--space-xs`  | `4px` / `0.25rem` | Tight gaps                |
+| `--space-sm`  | `8px` / `0.5rem`  | Icon gaps, inline spacing |
+| `--space-md`  | `16px` / `1rem`   | Standard padding          |
+| `--space-lg`  | `24px` / `1.5rem` | Section padding           |
+| `--space-xl`  | `32px` / `2rem`   | Large gaps                |
+| `--space-2xl` | `48px` / `3rem`   | Section margins           |
+| `--space-3xl` | `64px` / `4rem`   | Hero padding              |
 
 ### Shadow Depths
 
-| Level | Value | Usage |
-|-------|-------|-------|
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)` | Subtle lift |
-| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)` | Cards, buttons |
-| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)` | Modals, dropdowns |
+| Level         | Value                          | Usage                       |
+| ------------- | ------------------------------ | --------------------------- |
+| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.05)`   | Subtle lift                 |
+| `--shadow-md` | `0 4px 6px rgba(0,0,0,0.1)`    | Cards, buttons              |
+| `--shadow-lg` | `0 10px 15px rgba(0,0,0,0.1)`  | Modals, dropdowns           |
 | `--shadow-xl` | `0 20px 25px rgba(0,0,0,0.15)` | Hero images, featured cards |
 
 ---
@@ -76,7 +77,7 @@
 ```css
 /* Primary Button */
 .btn-primary {
-  background: #B45309;
+  background: #b45309;
   color: white;
   padding: 12px 24px;
   border-radius: 8px;
@@ -93,8 +94,8 @@
 /* Secondary Button */
 .btn-secondary {
   background: transparent;
-  color: #1E3A5F;
-  border: 2px solid #1E3A5F;
+  color: #1e3a5f;
+  border: 2px solid #1e3a5f;
   padding: 12px 24px;
   border-radius: 8px;
   font-weight: 600;
@@ -107,7 +108,7 @@
 
 ```css
 .card {
-  background: #F8FAFC;
+  background: #f8fafc;
   border-radius: 12px;
   padding: 24px;
   box-shadow: var(--shadow-md);
@@ -126,16 +127,16 @@
 ```css
 .input {
   padding: 12px 16px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
   font-size: 16px;
   transition: border-color 200ms ease;
 }
 
 .input:focus {
-  border-color: #1E3A5F;
+  border-color: #1e3a5f;
   outline: none;
-  box-shadow: 0 0 0 3px #1E3A5F20;
+  box-shadow: 0 0 0 3px #1e3a5f20;
 }
 ```
 
@@ -184,7 +185,17 @@
 **Scroll Reveal** (Subtle) — Trigger: scroll (viewport enter) | Duration: 300-400ms | Easing: `power1.out`
 
 ```js
-gsap.from(el, { opacity: 0, y: 12, duration: 0.35, ease: 'power1.out', scrollTrigger: { trigger: el, start: 'top 90%', toggleActions: 'play none none reverse' } });
+gsap.from(el, {
+  opacity: 0,
+  y: 12,
+  duration: 0.35,
+  ease: 'power1.out',
+  scrollTrigger: {
+    trigger: el,
+    start: 'top 90%',
+    toggleActions: 'play none none reverse',
+  },
+});
 ```
 
 **Framework notes:** Requires the ScrollTrigger plugin registered once via gsap.registerPlugin(ScrollTrigger)

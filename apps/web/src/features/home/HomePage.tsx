@@ -7,11 +7,11 @@
   LibraryBig,
   MessageSquare,
   ScrollText,
-} from "lucide-react";
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { useAuth } from "../../auth";
-import { AppShell } from "../../components/layout/AppShell";
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../auth';
+import { AppShell } from '../../components/layout/AppShell';
 
 export function HomePage() {
   const { user } = useAuth();
@@ -28,12 +28,12 @@ export function HomePage() {
             </h1>
             <p className="hero-copy">
               Study structured courses, examine ideas with a scholarly
-              community, and use transparent assessments to guide your next
-              area of inquiry.
+              community, and use transparent assessments to guide your next area
+              of inquiry.
             </p>
             <div className="hero-actions">
-              <Link className="button" to={user ? "/dashboard" : "/courses"}>
-                {user ? "Open student dashboard" : "Explore the curriculum"}{" "}
+              <Link className="button" to={user ? '/dashboard' : '/courses'}>
+                {user ? 'Open student dashboard' : 'Explore the curriculum'}{' '}
                 <ArrowRight size={18} />
               </Link>
               <Link className="button secondary" to="/questions">
@@ -52,10 +52,7 @@ export function HomePage() {
               </span>
             </div>
           </div>
-          <aside
-            className="hero-card"
-            aria-label="CodeNest academic framework"
-          >
+          <aside className="hero-card" aria-label="CodeNest academic framework">
             <div className="hero-card-top">
               <div>
                 <span className="mini-label">Academic framework</span>
@@ -129,8 +126,8 @@ export function HomePage() {
             <p className="eyebrow">An integrated learning environment</p>
             <h2>Three pillars of independent study</h2>
             <p>
-              Move deliberately between scholarly discussion, guided study,
-              and formative assessment without losing academic context.
+              Move deliberately between scholarly discussion, guided study, and
+              formative assessment without losing academic context.
             </p>
           </div>
         </div>
@@ -165,8 +162,8 @@ export function HomePage() {
           </p>
         </div>
         <div>
-          <Link className="button" to={user ? "/dashboard" : "/courses"}>
-            {user ? "Open dashboard" : "Browse the catalogue"}{" "}
+          <Link className="button" to={user ? '/dashboard' : '/courses'}>
+            {user ? 'Open dashboard' : 'Browse the catalogue'}{' '}
             <ArrowRight size={18} />
           </Link>
           <Link className="button ghost" to="/questions">

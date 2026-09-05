@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   BookOpen,
@@ -9,14 +9,14 @@ import {
   Send,
   Trash2,
   Upload,
-} from "lucide-react";
-import { useEffect, useReducer, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { request } from "../../../api";
-import { Alert, EmptyState } from "../../../components/ui/Feedback";
-import type { Course, Tag } from "../../../types/models";
-import { errorText, formatPrice } from "../../../utils/format";
-import { uploadVideoMultipart } from "../../../utils/multipartUpload";
+} from 'lucide-react';
+import { useEffect, useReducer, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { request } from '../../../api';
+import { Alert, EmptyState } from '../../../components/ui/Feedback';
+import type { Course, Tag } from '../../../types/models';
+import { errorText, formatPrice } from '../../../utils/format';
+import { uploadVideoMultipart } from '../../../utils/multipartUpload';
 
 type DraftLesson = {
   key: string;
@@ -43,32 +43,32 @@ type CourseDraft = {
   modules: DraftModule[];
 };
 type DraftAction =
-  | { type: "reset"; course: Course }
+  | { type: 'reset'; course: Course }
   | {
-      type: "field";
-      field: keyof Omit<CourseDraft, "modules" | "tagIds">;
+      type: 'field';
+      field: keyof Omit<CourseDraft, 'modules' | 'tagIds'>;
       value: string | number;
     }
-  | { type: "tags"; value: string[] }
-  | { type: "add-module" }
-  | { type: "remove-module"; moduleKey: string }
-  | { type: "module-title"; moduleKey: string; value: string }
-  | { type: "add-lesson"; moduleKey: string }
-  | { type: "remove-lesson"; moduleKey: string; lessonKey: string }
+  | { type: 'tags'; value: string[] }
+  | { type: 'add-module' }
+  | { type: 'remove-module'; moduleKey: string }
+  | { type: 'module-title'; moduleKey: string; value: string }
+  | { type: 'add-lesson'; moduleKey: string }
+  | { type: 'remove-lesson'; moduleKey: string; lessonKey: string }
   | {
-      type: "lesson-field";
+      type: 'lesson-field';
       moduleKey: string;
       lessonKey: string;
-      field: keyof Omit<DraftLesson, "key" | "_id">;
+      field: keyof Omit<DraftLesson, 'key' | '_id'>;
       value: string | number;
     };
 
 const key = () => crypto.randomUUID();
 const emptyLesson = (): DraftLesson => ({
   key: key(),
-  title: "New lesson",
-  description: "",
-  transcript: "",
+  title: 'New lesson',
+  description: '',
+  transcript: '',
   durationSeconds: 300,
 });
 const fromCourse = (course: Course): CourseDraft => ({
@@ -90,11 +90,11 @@ const fromCourse = (course: Course): CourseDraft => ({
 });
 
 function reducer(state: CourseDraft, action: DraftAction): CourseDraft {
-  if (action.type === "reset") return fromCourse(action.course);
-  if (action.type === "field")
+  if (action.type === 'reset') return fromCourse(action.course);
+  if (action.type === 'field')
     return { ...state, [action.field]: action.value };
-  if (action.type === "tags") return { ...state, tagIds: action.value };
-  if (action.type === "add-module")
+  if (action.type === 'tags') return { ...state, tagIds: action.value };
+  if (action.type === 'add-module')
     return {
       ...state,
       modules: [
@@ -106,14 +106,14 @@ function reducer(state: CourseDraft, action: DraftAction): CourseDraft {
         },
       ],
     };
-  if (action.type === "remove-module")
+  if (action.type === 'remove-module')
     return {
       ...state,
       modules: state.modules.filter(
         (module) => module.key !== action.moduleKey,
       ),
     };
-  if (action.type === "module-title")
+  if (action.type === 'module-title')
     return {
       ...state,
       modules: state.modules.map((module) =>
@@ -122,7 +122,7 @@ function reducer(state: CourseDraft, action: DraftAction): CourseDraft {
           : module,
       ),
     };
-  if (action.type === "add-lesson")
+  if (action.type === 'add-lesson')
     return {
       ...state,
       modules: state.modules.map((module) =>
@@ -131,7 +131,7 @@ function reducer(state: CourseDraft, action: DraftAction): CourseDraft {
           : module,
       ),
     };
-  if (action.type === "remove-lesson")
+  if (action.type === 'remove-lesson')
     return {
       ...state,
       modules: state.modules.map((module) =>
@@ -172,10 +172,10 @@ export function CourseWorkspace({
   token: string | null;
 }) {
   const queryClient = useQueryClient();
-  const [selectedId, setSelectedId] = useState(courses[0]?._id || "");
+  const [selectedId, setSelectedId] = useState(courses[0]?._id || '');
   const [creating, setCreating] = useState(courses.length === 0);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
   const selected =
     courses.find((course) => course._id === selectedId) || courses[0];
   const [draft, dispatch] = useReducer(
@@ -183,26 +183,26 @@ export function CourseWorkspace({
     selected
       ? fromCourse(selected)
       : {
-          title: "",
-          summary: "",
-          description: "",
+          title: '',
+          summary: '',
+          description: '',
           tagIds: [],
-          difficulty: "beginner",
+          difficulty: 'beginner',
           priceCents: 0,
           modules: [],
         },
   );
 
   useEffect(() => {
-    if (selected) dispatch({ type: "reset", course: selected });
+    if (selected) dispatch({ type: 'reset', course: selected });
   }, [selected]);
   const reload = () =>
-    queryClient.invalidateQueries({ queryKey: ["my-courses"] });
+    queryClient.invalidateQueries({ queryKey: ['my-courses'] });
   const select = (course: Course) => {
     setSelectedId(course._id);
     setCreating(false);
-    setMessage("");
-    setError("");
+    setMessage('');
+    setError('');
   };
 
   return (
@@ -228,17 +228,17 @@ export function CourseWorkspace({
             key={course._id}
             className={
               selected?._id === course._id && !creating
-                ? "workspace-list-item active"
-                : "workspace-list-item"
+                ? 'workspace-list-item active'
+                : 'workspace-list-item'
             }
             onClick={() => select(course)}
           >
             <span>
               <strong>{course.title}</strong>
               <small>
-                {course.status} ·{" "}
+                {course.status} ·{' '}
                 {course.modules?.flatMap((module) => module.lessons).length ||
-                  0}{" "}
+                  0}{' '}
                 lessons
               </small>
             </span>
@@ -267,7 +267,7 @@ export function CourseWorkspace({
               setSelectedId(course._id);
               setCreating(false);
               setMessage(
-                "Course draft created. Add the remaining curriculum before publishing.",
+                'Course draft created. Add the remaining curriculum before publishing.',
               );
             }}
             onCancel={courses.length ? () => setCreating(false) : undefined}
@@ -308,26 +308,26 @@ function CreateCourseForm({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setBusy(true);
-    onError("");
+    onError('');
     try {
-      const course = await request<Course>("/courses", token, {
-        method: "POST",
+      const course = await request<Course>('/courses', token, {
+        method: 'POST',
         body: JSON.stringify({
-          title: data.get("title"),
-          summary: data.get("summary"),
-          description: data.get("description"),
-          tagIds: [data.get("tagId")],
-          difficulty: data.get("difficulty"),
-          priceCents: Number(data.get("priceCents")),
+          title: data.get('title'),
+          summary: data.get('summary'),
+          description: data.get('description'),
+          tagIds: [data.get('tagId')],
+          difficulty: data.get('difficulty'),
+          priceCents: Number(data.get('priceCents')),
           modules: [
             {
-              title: "Getting started",
+              title: 'Getting started',
               lessons: [
                 {
-                  title: "Welcome and learning goals",
+                  title: 'Welcome and learning goals',
                   description:
-                    "Introduce the course outcomes and learning path.",
-                  transcript: "Add the accessible lesson transcript here.",
+                    'Introduce the course outcomes and learning path.',
+                  transcript: 'Add the accessible lesson transcript here.',
                   durationSeconds: 300,
                 },
               ],
@@ -401,7 +401,7 @@ function CreateCourseForm({
       </div>
       <div className="action-row">
         <button className="button" disabled={busy || !tags.length}>
-          {busy ? "Creating…" : "Create draft"}
+          {busy ? 'Creating…' : 'Create draft'}
         </button>
         {onCancel && (
           <button className="button secondary" type="button" onClick={onCancel}>
@@ -432,7 +432,7 @@ function CourseEditor({
   setMessage: (value: string) => void;
   setError: (value: string) => void;
 }) {
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
   const payload = () => ({
     ...draft,
@@ -450,57 +450,57 @@ function CourseEditor({
   });
   const persist = () =>
     request(`/courses/${course._id}`, token, {
-      method: "PATCH",
+      method: 'PATCH',
       body: JSON.stringify(payload()),
     });
   const save = async () => {
-    setBusy("save");
-    setError("");
-    setMessage("");
+    setBusy('save');
+    setError('');
+    setMessage('');
     try {
       await persist();
       await onReload();
-      setMessage("Course changes saved.");
+      setMessage('Course changes saved.');
     } catch (caught) {
       setError(errorText(caught));
     } finally {
-      setBusy("");
+      setBusy('');
     }
   };
   const publish = async () => {
-    setBusy("publish");
-    setError("");
-    setMessage("");
+    setBusy('publish');
+    setError('');
+    setMessage('');
     try {
       await persist();
       await request(`/courses/${course._id}/publish`, token, {
-        method: "POST",
+        method: 'POST',
       });
       await onReload();
-      setMessage("Course published and visible in the catalogue.");
+      setMessage('Course published and visible in the catalogue.');
     } catch (caught) {
       setError(errorText(caught));
     } finally {
-      setBusy("");
+      setBusy('');
     }
   };
   const upload = async (lesson: DraftLesson, file: File) => {
     if (!lesson._id) {
-      setError("Save the course once before uploading media for a new lesson.");
+      setError('Save the course once before uploading media for a new lesson.');
       return;
     }
-    if (!["video/mp4", "video/webm"].includes(file.type)) {
-      setError("Choose an MP4 or WebM video.");
+    if (!['video/mp4', 'video/webm'].includes(file.type)) {
+      setError('Choose an MP4 or WebM video.');
       return;
     }
     if (file.size > 200 * 1024 * 1024) {
-      setError("Lesson videos must not exceed 200 MB.");
+      setError('Lesson videos must not exceed 200 MB.');
       return;
     }
     setBusy(`upload-${lesson._id}`);
     setUploadProgress(0);
-    setError("");
-    setMessage("");
+    setError('');
+    setMessage('');
     try {
       await persist();
       await uploadVideoMultipart({
@@ -515,7 +515,7 @@ function CourseEditor({
     } catch (caught) {
       setError(errorText(caught));
     } finally {
-      setBusy("");
+      setBusy('');
     }
   };
 
@@ -539,7 +539,7 @@ function CourseEditor({
             disabled={Boolean(busy)}
             onClick={save}
           >
-            <Save size={16} /> {busy === "save" ? "Saving…" : "Save"}
+            <Save size={16} /> {busy === 'save' ? 'Saving…' : 'Save'}
           </button>
           <button
             className="button small"
@@ -547,7 +547,7 @@ function CourseEditor({
             disabled={Boolean(busy)}
             onClick={publish}
           >
-            <Send size={16} /> {busy === "publish" ? "Publishing…" : "Publish"}
+            <Send size={16} /> {busy === 'publish' ? 'Publishing…' : 'Publish'}
           </button>
         </div>
       </div>
@@ -560,8 +560,8 @@ function CourseEditor({
               value={draft.title}
               onChange={(event) =>
                 dispatch({
-                  type: "field",
-                  field: "title",
+                  type: 'field',
+                  field: 'title',
                   value: event.target.value,
                 })
               }
@@ -573,8 +573,8 @@ function CourseEditor({
               value={draft.summary}
               onChange={(event) =>
                 dispatch({
-                  type: "field",
-                  field: "summary",
+                  type: 'field',
+                  field: 'summary',
                   value: event.target.value,
                 })
               }
@@ -587,8 +587,8 @@ function CourseEditor({
               value={draft.description}
               onChange={(event) =>
                 dispatch({
-                  type: "field",
-                  field: "description",
+                  type: 'field',
+                  field: 'description',
                   value: event.target.value,
                 })
               }
@@ -600,8 +600,8 @@ function CourseEditor({
               value={draft.difficulty}
               onChange={(event) =>
                 dispatch({
-                  type: "field",
-                  field: "difficulty",
+                  type: 'field',
+                  field: 'difficulty',
                   value: event.target.value,
                 })
               }
@@ -620,8 +620,8 @@ function CourseEditor({
               value={draft.priceCents}
               onChange={(event) =>
                 dispatch({
-                  type: "field",
-                  field: "priceCents",
+                  type: 'field',
+                  field: 'priceCents',
                   value: Number(event.target.value),
                 })
               }
@@ -639,8 +639,8 @@ function CourseEditor({
                 key={tag._id}
                 className={
                   draft.tagIds.includes(tag._id)
-                    ? "studio-topic-option selected"
-                    : "studio-topic-option"
+                    ? 'studio-topic-option selected'
+                    : 'studio-topic-option'
                 }
               >
                 <input
@@ -648,7 +648,7 @@ function CourseEditor({
                   checked={draft.tagIds.includes(tag._id)}
                   onChange={() =>
                     dispatch({
-                      type: "tags",
+                      type: 'tags',
                       value: draft.tagIds.includes(tag._id)
                         ? draft.tagIds.filter((id) => id !== tag._id)
                         : [...draft.tagIds, tag._id],
@@ -673,7 +673,7 @@ function CourseEditor({
           <button
             className="button secondary small"
             type="button"
-            onClick={() => dispatch({ type: "add-module" })}
+            onClick={() => dispatch({ type: 'add-module' })}
           >
             <Plus size={16} /> Add module
           </button>
@@ -687,7 +687,7 @@ function CourseEditor({
                   value={module.title}
                   onChange={(event) =>
                     dispatch({
-                      type: "module-title",
+                      type: 'module-title',
                       moduleKey: module.key,
                       value: event.target.value,
                     })
@@ -699,7 +699,7 @@ function CourseEditor({
                 type="button"
                 aria-label={`Remove module ${module.title}`}
                 onClick={() =>
-                  dispatch({ type: "remove-module", moduleKey: module.key })
+                  dispatch({ type: 'remove-module', moduleKey: module.key })
                 }
               >
                 <Trash2 aria-hidden="true" />
@@ -720,7 +720,7 @@ function CourseEditor({
                       aria-label={`Remove lesson ${lesson.title}`}
                       onClick={() =>
                         dispatch({
-                          type: "remove-lesson",
+                          type: 'remove-lesson',
                           moduleKey: module.key,
                           lessonKey: lesson.key,
                         })
@@ -736,10 +736,10 @@ function CourseEditor({
                         value={lesson.title}
                         onChange={(event) =>
                           dispatch({
-                            type: "lesson-field",
+                            type: 'lesson-field',
                             moduleKey: module.key,
                             lessonKey: lesson.key,
-                            field: "title",
+                            field: 'title',
                             value: event.target.value,
                           })
                         }
@@ -753,10 +753,10 @@ function CourseEditor({
                         value={lesson.durationSeconds}
                         onChange={(event) =>
                           dispatch({
-                            type: "lesson-field",
+                            type: 'lesson-field',
                             moduleKey: module.key,
                             lessonKey: lesson.key,
-                            field: "durationSeconds",
+                            field: 'durationSeconds',
                             value: Number(event.target.value),
                           })
                         }
@@ -769,10 +769,10 @@ function CourseEditor({
                         value={lesson.description}
                         onChange={(event) =>
                           dispatch({
-                            type: "lesson-field",
+                            type: 'lesson-field',
                             moduleKey: module.key,
                             lessonKey: lesson.key,
-                            field: "description",
+                            field: 'description',
                             value: event.target.value,
                           })
                         }
@@ -785,10 +785,10 @@ function CourseEditor({
                         value={lesson.transcript}
                         onChange={(event) =>
                           dispatch({
-                            type: "lesson-field",
+                            type: 'lesson-field',
                             moduleKey: module.key,
                             lessonKey: lesson.key,
-                            field: "transcript",
+                            field: 'transcript',
                             value: event.target.value,
                           })
                         }
@@ -800,10 +800,10 @@ function CourseEditor({
                     <span>
                       <strong>
                         {busy === `upload-${lesson._id}`
-                          ? "Uploading…"
+                          ? 'Uploading…'
                           : lesson.storagePath
-                            ? "Replace lesson video"
-                            : "Upload lesson video"}
+                            ? 'Replace lesson video'
+                            : 'Upload lesson video'}
                       </strong>
                       <small>MP4 or WebM, maximum 200 MB</small>
                     </span>
@@ -814,11 +814,15 @@ function CourseEditor({
                       onChange={(event) => {
                         const file = event.target.files?.[0];
                         if (file) upload(lesson, file);
-                        event.target.value = "";
+                        event.target.value = '';
                       }}
                     />
                     {busy === `upload-${lesson._id}` && (
-                      <span className="upload-progress" role="status" aria-live="polite">
+                      <span
+                        className="upload-progress"
+                        role="status"
+                        aria-live="polite"
+                      >
                         <progress
                           value={uploadProgress}
                           max="100"
@@ -834,7 +838,7 @@ function CourseEditor({
                 className="add-lesson-button"
                 type="button"
                 onClick={() =>
-                  dispatch({ type: "add-lesson", moduleKey: module.key })
+                  dispatch({ type: 'add-lesson', moduleKey: module.key })
                 }
               >
                 <Plus size={17} /> Add lesson

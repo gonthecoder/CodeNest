@@ -1,20 +1,20 @@
-import nodemailer from "nodemailer";
-import { EmailService } from "./email.service";
+import nodemailer from 'nodemailer';
+import { EmailService } from './email.service';
 
-jest.mock("nodemailer", () => ({
+jest.mock('nodemailer', () => ({
   __esModule: true,
   default: { createTransport: jest.fn() },
 }));
 
 const smtpEnvironment = {
-  SMTP_HOST: "smtp.resend.com",
-  SMTP_PORT: "465",
-  SMTP_USER: "resend",
-  SMTP_PASS: "re_test_key",
-  SMTP_FROM: "CodeNest <no-reply@mail.example.test>",
+  SMTP_HOST: 'smtp.resend.com',
+  SMTP_PORT: '465',
+  SMTP_USER: 'resend',
+  SMTP_PASS: 're_test_key',
+  SMTP_FROM: 'CodeNest <no-reply@mail.example.test>',
 };
 
-describe("EmailService", () => {
+describe('EmailService', () => {
   const originalEnvironment = process.env;
 
   beforeEach(() => {
@@ -26,62 +26,66 @@ describe("EmailService", () => {
     process.env = originalEnvironment;
   });
 
-  it("creates one secure Resend transport and sends text and HTML", async () => {
-    const sendMail = jest.fn().mockResolvedValue({ messageId: "email-1" });
-    jest.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never);
+  it('creates one secure Resend transport and sends text and HTML', async () => {
+    const sendMail = jest.fn().mockResolvedValue({ messageId: 'email-1' });
+    jest
+      .mocked(nodemailer.createTransport)
+      .mockReturnValue({ sendMail } as never);
     const service = new EmailService();
 
     await expect(
       service.sendVerification({
-        userId: "user-1",
-        email: "student@example.test",
-        verificationUrl: "https://web.example.test/verify-email?token=signed",
+        userId: 'user-1',
+        email: 'student@example.test',
+        verificationUrl: 'https://web.example.test/verify-email?token=signed',
       }),
-    ).resolves.toEqual({ status: "sent" });
+    ).resolves.toEqual({ status: 'sent' });
 
     expect(nodemailer.createTransport).toHaveBeenCalledTimes(1);
     expect(nodemailer.createTransport).toHaveBeenCalledWith(
       expect.objectContaining({
-        host: "smtp.resend.com",
+        host: 'smtp.resend.com',
         port: 465,
         secure: true,
-        auth: { user: "resend", pass: "re_test_key" },
+        auth: { user: 'resend', pass: 're_test_key' },
       }),
     );
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         from: smtpEnvironment.SMTP_FROM,
-        text: expect.stringContaining("expires in 24 hours"),
-        html: expect.stringContaining("Verify email"),
+        text: expect.stringContaining('expires in 24 hours'),
+        html: expect.stringContaining('Verify email'),
       }),
     );
   });
 
-  it("returns a safe failed state when Resend rejects delivery", async () => {
-    const sendMail = jest.fn().mockRejectedValue(new Error("SMTP rejected"));
-    jest.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as never);
+  it('returns a safe failed state when Resend rejects delivery', async () => {
+    const sendMail = jest.fn().mockRejectedValue(new Error('SMTP rejected'));
+    jest
+      .mocked(nodemailer.createTransport)
+      .mockReturnValue({ sendMail } as never);
     const service = new EmailService();
 
     await expect(
       service.sendVerification({
-        userId: "user-1",
-        email: "student@example.test",
-        verificationUrl: "https://web.example.test/verify-email?token=signed",
+        userId: 'user-1',
+        email: 'student@example.test',
+        verificationUrl: 'https://web.example.test/verify-email?token=signed',
       }),
-    ).resolves.toEqual({ status: "failed" });
+    ).resolves.toEqual({ status: 'failed' });
   });
 
-  it("does not create a transport for an incomplete SMTP group", async () => {
+  it('does not create a transport for an incomplete SMTP group', async () => {
     process.env = { ...originalEnvironment };
     const service = new EmailService();
 
     await expect(
       service.sendVerification({
-        userId: "user-1",
-        email: "student@example.test",
-        verificationUrl: "http://localhost:5173/verify-email?token=signed",
+        userId: 'user-1',
+        email: 'student@example.test',
+        verificationUrl: 'http://localhost:5173/verify-email?token=signed',
       }),
-    ).resolves.toEqual({ status: "not_configured" });
+    ).resolves.toEqual({ status: 'not_configured' });
     expect(nodemailer.createTransport).not.toHaveBeenCalled();
   });
 });

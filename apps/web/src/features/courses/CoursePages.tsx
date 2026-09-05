@@ -1,21 +1,21 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, BookOpen, CheckCircle2 } from "lucide-react";
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { request } from "../../api";
-import { useAuth } from "../../auth";
-import { Markdown, TagPills } from "../../components/content/Content";
-import { Page } from "../../components/layout/AppShell";
-import { Alert, EmptyState, Loading } from "../../components/ui/Feedback";
-import type { Course, Enrolment, Tag } from "../../types/models";
-import { errorText, formatPrice } from "../../utils/format";
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, BookOpen, CheckCircle2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { request } from '../../api';
+import { useAuth } from '../../auth';
+import { Markdown, TagPills } from '../../components/content/Content';
+import { Page } from '../../components/layout/AppShell';
+import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import type { Course, Enrolment, Tag } from '../../types/models';
+import { errorText, formatPrice } from '../../utils/format';
 
 export function CoursesPage() {
-  const [search, setSearch] = useState("");
-  const [tag, setTag] = useState("");
+  const [search, setSearch] = useState('');
+  const [tag, setTag] = useState('');
   const { data: tags = [] } = useQuery({
-    queryKey: ["tags"],
-    queryFn: () => request<Tag[]>("/tags"),
+    queryKey: ['tags'],
+    queryFn: () => request<Tag[]>('/tags'),
   });
   const params = new URLSearchParams({
     ...(search ? { q: search } : {}),
@@ -26,9 +26,9 @@ export function CoursesPage() {
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["courses", search, tag],
+    queryKey: ['courses', search, tag],
     queryFn: () =>
-      request<Course[]>(`/courses${params.size ? `?${params}` : ""}`),
+      request<Course[]>(`/courses${params.size ? `?${params}` : ''}`),
   });
   return (
     <Page>
@@ -37,8 +37,8 @@ export function CoursesPage() {
           <p className="eyebrow">Course catalogue</p>
           <h1>Advance your study of computing</h1>
           <p>
-            Structured, tutor-led courses organised around the subjects you
-            are studying.
+            Structured, tutor-led courses organised around the subjects you are
+            studying.
           </p>
         </div>
       </div>
@@ -69,7 +69,7 @@ export function CoursesPage() {
         <>
           {courses.length > 0 && (
             <p className="results-meta" aria-live="polite">
-              {courses.length} course{courses.length === 1 ? "" : "s"} ready to
+              {courses.length} course{courses.length === 1 ? '' : 's'} ready to
               explore
             </p>
           )}
@@ -87,8 +87,8 @@ export function CoursesPage() {
                       className="button secondary"
                       type="button"
                       onClick={() => {
-                        setSearch("");
-                        setTag("");
+                        setSearch('');
+                        setTag('');
                       }}
                     >
                       Clear filters
@@ -122,14 +122,14 @@ export function CourseCard({
       <h2>{course.title}</h2>
       <p>{course.summary}</p>
       <TagPills tags={course.tagIds} />
-      {typeof progress === "number" && (
+      {typeof progress === 'number' && (
         <div className="card-progress">
           <span style={{ width: `${progress}%` }} />
           <small>{progress}% complete</small>
         </div>
       )}
       <div className="course-by">
-        By {course.tutorId?.displayName || "Approved tutor"}{" "}
+        By {course.tutorId?.displayName || 'Approved tutor'}{' '}
         <ArrowRight size={17} aria-hidden="true" />
       </div>
     </Link>
@@ -137,54 +137,52 @@ export function CourseCard({
 }
 
 export function CourseDetailPage() {
-  const { id = "" } = useParams();
+  const { id = '' } = useParams();
   const { token, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const {
     data: course,
     isLoading,
     error,
   } = useQuery({
-    queryKey: ["course", id],
+    queryKey: ['course', id],
     queryFn: () => request<Course>(`/courses/${id}`),
   });
   const { data: enrolments = [] } = useQuery({
-    queryKey: ["enrolments"],
-    queryFn: () => request<Enrolment[]>("/enrolments", token),
+    queryKey: ['enrolments'],
+    queryFn: () => request<Enrolment[]>('/enrolments', token),
     enabled: Boolean(token),
   });
   const enrolment = enrolments.find((item) => item.course._id === id);
-  const ownsCourse = Boolean(
-    user && course?.tutorId?._id === user.id,
-  );
+  const ownsCourse = Boolean(user && course?.tutorId?._id === user.id);
 
   const enrol = async () => {
     if (!token) {
-      navigate("/login");
+      navigate('/login');
       return;
     }
     if (!course) return;
     setBusy(true);
-    setMessage("");
+    setMessage('');
     try {
       if (course.priceCents === 0) {
         const result = await request<{ message: string }>(
           `/courses/${id}/enrol`,
           token,
-          { method: "POST" },
+          { method: 'POST' },
         );
-        await queryClient.invalidateQueries({ queryKey: ["enrolments"] });
+        await queryClient.invalidateQueries({ queryKey: ['enrolments'] });
         setMessage(result.message);
       } else {
         const result = await request<{
           checkoutUrl?: string;
           message?: string;
-        }>(`/courses/${id}/checkout`, token, { method: "POST" });
+        }>(`/courses/${id}/checkout`, token, { method: 'POST' });
         if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
-        else setMessage(result.message || "You are already enrolled.");
+        else setMessage(result.message || 'You are already enrolled.');
       }
     } catch (caught) {
       setMessage(errorText(caught));
@@ -220,13 +218,16 @@ export function CourseDetailPage() {
           <p>{course.summary}</p>
           <TagPills tags={course.tagIds} />
           <p className="muted">
-            Created by{" "}
+            Created by{' '}
             {course.tutorId?._id ? (
-              <Link className="inline-link tutor-profile-link" to={`/users/${course.tutorId._id}`}>
+              <Link
+                className="inline-link tutor-profile-link"
+                to={`/users/${course.tutorId._id}`}
+              >
                 {course.tutorId.displayName}
               </Link>
             ) : (
-              "Approved tutor"
+              'Approved tutor'
             )}
           </p>
           {message && <Alert>{message}</Alert>}
@@ -240,18 +241,18 @@ export function CourseDetailPage() {
             </Link>
           ) : enrolment || ownsCourse ? (
             <Link className="button" to={`/courses/${course._id}/learn`}>
-              <CheckCircle2 size={18} aria-hidden="true" />{" "}
+              <CheckCircle2 size={18} aria-hidden="true" />{' '}
               {ownsCourse
-                ? "Preview learning space"
+                ? 'Preview learning space'
                 : `Continue learning · ${enrolment?.progressPercent || 0}%`}
             </Link>
           ) : (
             <button className="button" disabled={busy} onClick={enrol}>
               {busy
-                ? "Preparing…"
+                ? 'Preparing…'
                 : course.priceCents === 0
-                  ? "Enrol free"
-                  : `Checkout · ${formatPrice(course.priceCents, course.currency)}`}{" "}
+                  ? 'Enrol free'
+                  : `Checkout · ${formatPrice(course.priceCents, course.currency)}`}{' '}
               {!busy && <ArrowRight size={18} aria-hidden="true" />}
             </button>
           )}
@@ -264,7 +265,7 @@ export function CourseDetailPage() {
                 <strong>{module.title}</strong>
                 <span>
                   {module.lessons.length} lesson
-                  {module.lessons.length === 1 ? "" : "s"}
+                  {module.lessons.length === 1 ? '' : 's'}
                 </span>
               </div>
             ))

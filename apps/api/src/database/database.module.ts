@@ -1,5 +1,5 @@
-import { Module } from "@nestjs/common";
-import { MongooseModule } from "@nestjs/mongoose";
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
 import {
   Answer,
   AnswerSchema,
@@ -33,7 +33,7 @@ import {
   UserSchema,
   Vote,
   VoteSchema,
-} from "../schemas";
+} from '../schemas';
 
 const models = [
   { name: User.name, schema: UserSchema },

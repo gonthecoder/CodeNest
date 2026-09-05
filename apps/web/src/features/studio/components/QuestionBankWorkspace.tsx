@@ -1,16 +1,16 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   CircleHelp,
   Pencil,
   Sparkles,
   XCircle,
-} from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { request } from "../../../api";
-import { Alert, EmptyState } from "../../../components/ui/Feedback";
-import type { BankItem, Tag } from "../../../types/models";
-import { errorText } from "../../../utils/format";
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { request } from '../../../api';
+import { Alert, EmptyState } from '../../../components/ui/Feedback';
+import type { BankItem, Tag } from '../../../types/models';
+import { errorText } from '../../../utils/format';
 
 export function QuestionBankWorkspace({
   items,
@@ -22,36 +22,36 @@ export function QuestionBankWorkspace({
   token: string | null;
 }) {
   const queryClient = useQueryClient();
-  const [filter, setFilter] = useState<"all" | BankItem["status"]>("all");
-  const [editingId, setEditingId] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [filter, setFilter] = useState<'all' | BankItem['status']>('all');
+  const [editingId, setEditingId] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
   const [generating, setGenerating] = useState(false);
   const visible =
-    filter === "all" ? items : items.filter((item) => item.status === filter);
+    filter === 'all' ? items : items.filter((item) => item.status === filter);
   const reload = () =>
-    queryClient.invalidateQueries({ queryKey: ["question-bank"] });
+    queryClient.invalidateQueries({ queryKey: ['question-bank'] });
 
   const generate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
     setGenerating(true);
-    setError("");
-    setMessage("");
+    setError('');
+    setMessage('');
     try {
-      await request("/question-bank/generate", token, {
-        method: "POST",
+      await request('/question-bank/generate', token, {
+        method: 'POST',
         body: JSON.stringify({
-          tagId: data.get("tagId"),
-          learningOutcome: data.get("learningOutcome"),
-          difficulty: data.get("difficulty"),
-          count: Number(data.get("count")),
+          tagId: data.get('tagId'),
+          learningOutcome: data.get('learningOutcome'),
+          difficulty: data.get('difficulty'),
+          count: Number(data.get('count')),
         }),
       });
       await reload();
       setMessage(
-        "MCQ drafts generated. Review every option and explanation before approval.",
+        'MCQ drafts generated. Review every option and explanation before approval.',
       );
       form.reset();
     } catch (caught) {
@@ -60,12 +60,12 @@ export function QuestionBankWorkspace({
       setGenerating(false);
     }
   };
-  const setStatus = async (item: BankItem, status: "approved" | "rejected") => {
-    setError("");
-    setMessage("");
+  const setStatus = async (item: BankItem, status: 'approved' | 'rejected') => {
+    setError('');
+    setMessage('');
     try {
       await request(`/question-bank/${item._id}/${status}`, token, {
-        method: "POST",
+        method: 'POST',
       });
       await reload();
       setMessage(`Question ${status}.`);
@@ -134,7 +134,7 @@ export function QuestionBankWorkspace({
         </div>
         <button className="button" disabled={generating || !tags.length}>
           {generating ? (
-            "Generating drafts…"
+            'Generating drafts…'
           ) : (
             <>
               Generate drafts <Sparkles size={17} aria-hidden="true" />
@@ -176,11 +176,11 @@ export function QuestionBankWorkspace({
                 key={item._id}
                 item={item}
                 token={token}
-                onCancel={() => setEditingId("")}
+                onCancel={() => setEditingId('')}
                 onSaved={async () => {
                   await reload();
-                  setEditingId("");
-                  setMessage("Question changes saved as a draft.");
+                  setEditingId('');
+                  setMessage('Question changes saved as a draft.');
                 }}
                 onError={setError}
               />
@@ -191,7 +191,7 @@ export function QuestionBankWorkspace({
                     {item.status}
                   </span>
                   <span>
-                    {item.tagId?.name || "General"} · {item.difficulty} ·{" "}
+                    {item.tagId?.name || 'General'} · {item.difficulty} ·{' '}
                     {item.source}
                   </span>
                 </div>
@@ -200,7 +200,7 @@ export function QuestionBankWorkspace({
                   {item.options.map((option, index) => (
                     <li
                       className={
-                        index === item.answerIndex ? "correct-option" : ""
+                        index === item.answerIndex ? 'correct-option' : ''
                       }
                       key={`${item._id}-${index}`}
                     >
@@ -226,16 +226,16 @@ export function QuestionBankWorkspace({
                   <button
                     className="button small"
                     type="button"
-                    disabled={item.status === "approved"}
-                    onClick={() => setStatus(item, "approved")}
+                    disabled={item.status === 'approved'}
+                    onClick={() => setStatus(item, 'approved')}
                   >
                     <CheckCircle2 size={15} aria-hidden="true" /> Approve
                   </button>
                   <button
                     className="button ghost small"
                     type="button"
-                    disabled={item.status === "rejected"}
-                    onClick={() => setStatus(item, "rejected")}
+                    disabled={item.status === 'rejected'}
+                    onClick={() => setStatus(item, 'rejected')}
                   >
                     <XCircle size={15} aria-hidden="true" /> Reject
                   </button>
@@ -274,17 +274,17 @@ function QuestionEditor({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setBusy(true);
-    onError("");
+    onError('');
     try {
       await request(`/question-bank/${item._id}`, token, {
-        method: "PATCH",
+        method: 'PATCH',
         body: JSON.stringify({
-          learningOutcome: data.get("learningOutcome"),
-          difficulty: data.get("difficulty"),
-          stem: data.get("stem"),
+          learningOutcome: data.get('learningOutcome'),
+          difficulty: data.get('difficulty'),
+          stem: data.get('stem'),
           options,
           answerIndex,
-          explanation: data.get("explanation"),
+          explanation: data.get('explanation'),
         }),
       });
       await onSaved();
@@ -335,8 +335,8 @@ function QuestionEditor({
               key={`${item._id}-edit-${index}`}
               className={
                 answerIndex === index
-                  ? "option-editor correct"
-                  : "option-editor"
+                  ? 'option-editor correct'
+                  : 'option-editor'
               }
             >
               <input
@@ -375,7 +375,7 @@ function QuestionEditor({
       </label>
       <div className="action-row">
         <button className="button small" disabled={busy}>
-          {busy ? "Saving…" : "Save draft"}
+          {busy ? 'Saving…' : 'Save draft'}
         </button>
         <button
           className="button secondary small"

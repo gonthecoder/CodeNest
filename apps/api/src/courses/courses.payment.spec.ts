@@ -1,6 +1,6 @@
-import { BadRequestException } from "@nestjs/common";
-import { Types } from "mongoose";
-import { LearningService } from "./courses.service";
+import { BadRequestException } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { LearningService } from './courses.service';
 
 const checkoutEvent = (payment: {
   userId: Types.ObjectId;
@@ -8,11 +8,12 @@ const checkoutEvent = (payment: {
   expectedAmount: number;
   currency: string;
 }) => ({
-  id: "evt_1",
-  type: "checkout.session.completed",
+  id: 'evt_1',
+  type: 'checkout.session.completed',
   data: {
     object: {
-      id: "cs_1",
+      id: 'cs_1',
+      payment_status: 'paid',
       amount_total: payment.expectedAmount,
       currency: payment.currency.toLowerCase(),
       metadata: {
@@ -23,23 +24,25 @@ const checkoutEvent = (payment: {
   },
 });
 
-describe("Stripe webhook fulfilment", () => {
+describe('Stripe webhook fulfilment', () => {
   const payment = {
     _id: new Types.ObjectId(),
     userId: new Types.ObjectId(),
     courseId: new Types.ObjectId(),
     expectedAmount: 2500,
-    currency: "USD",
-    status: "pending",
+    currency: 'USD',
+    status: 'pending',
   };
   const payments = {
     findOne: jest.fn(),
     updateOne: jest.fn(),
   };
   const enrolments = { updateOne: jest.fn() };
-  const session = { id: "mongo-session" };
+  const session = { id: 'mongo-session' };
   const connection = {
-    transaction: jest.fn(async (work: (value: unknown) => Promise<void>) => work(session)),
+    transaction: jest.fn(async (work: (value: unknown) => Promise<void>) =>
+      work(session),
+    ),
   };
   const service = new LearningService(
     {} as never,
@@ -58,17 +61,17 @@ describe("Stripe webhook fulfilment", () => {
     });
     payments.updateOne.mockResolvedValue({ modifiedCount: 1 });
     enrolments.updateOne.mockResolvedValue({ upsertedCount: 1 });
-    jest.spyOn(service as never, "stripe" as never).mockReturnValue({
+    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
       webhooks: { constructEvent: () => checkoutEvent(payment) },
     } as never);
-    process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
+    process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test';
   });
 
   afterEach(() => jest.restoreAllMocks());
 
-  it("updates payment and enrolment in the same Mongo transaction", async () => {
+  it('updates payment and enrolment in the same Mongo transaction', async () => {
     await expect(
-      service.fulfilStripeWebhook(Buffer.from("event"), "signature"),
+      service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
     ).resolves.toEqual({ received: true });
 
     expect(payments.updateOne).toHaveBeenCalledWith(
@@ -83,17 +86,40 @@ describe("Stripe webhook fulfilment", () => {
     );
   });
 
-  it("rejects checkout data that does not match the stored amount", async () => {
-    jest.spyOn(service as never, "stripe" as never).mockReturnValue({
+  it('rejects checkout data that does not match the stored amount', async () => {
+    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
       webhooks: {
         constructEvent: () => ({
           ...checkoutEvent(payment),
-          data: { object: { ...checkoutEvent(payment).data.object, amount_total: 1 } },
+          data: {
+            object: { ...checkoutEvent(payment).data.object, amount_total: 1 },
+          },
         }),
       },
     } as never);
     await expect(
-      service.fulfilStripeWebhook(Buffer.from("event"), "signature"),
+      service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(enrolments.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('does not enrol a customer until Stripe reports the payment as paid', async () => {
+    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
+      webhooks: {
+        constructEvent: () => ({
+          ...checkoutEvent(payment),
+          data: {
+            object: {
+              ...checkoutEvent(payment).data.object,
+              payment_status: 'unpaid',
+            },
+          },
+        }),
+      },
+    } as never);
+
+    await expect(
+      service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(enrolments.updateOne).not.toHaveBeenCalled();
   });

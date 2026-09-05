@@ -1,14 +1,15 @@
-import { NestFactory } from "@nestjs/core";
-import { getConnectionToken } from "@nestjs/mongoose";
-import type { Connection } from "mongoose";
-import { AppModule } from "../app.module";
-import { baselineMigration } from "./migrations/001-baseline";
-import { objectIdReferencesMigration } from "./migrations/002-object-id-references";
-import { schemaReferenceTypesMigration } from "./migrations/003-schema-reference-types";
-import { questionAnswerCountsMigration } from "./migrations/004-question-answer-counts";
-import { r2MediaUploadsMigration } from "./migrations/005-r2-media-uploads";
-import { googleAuthIdentityMigration } from "./migrations/006-google-auth-identity";
-import { codeNestGoogleEmailVerificationMigration } from "./migrations/007-codenest-google-email-verification";
+import { NestFactory } from '@nestjs/core';
+import { getConnectionToken } from '@nestjs/mongoose';
+import type { Connection } from 'mongoose';
+import { AppModule } from '../app.module';
+import { baselineMigration } from './migrations/001-baseline';
+import { objectIdReferencesMigration } from './migrations/002-object-id-references';
+import { schemaReferenceTypesMigration } from './migrations/003-schema-reference-types';
+import { questionAnswerCountsMigration } from './migrations/004-question-answer-counts';
+import { r2MediaUploadsMigration } from './migrations/005-r2-media-uploads';
+import { googleAuthIdentityMigration } from './migrations/006-google-auth-identity';
+import { codeNestGoogleEmailVerificationMigration } from './migrations/007-codenest-google-email-verification';
+import { openReportUniquenessMigration } from './migrations/008-open-report-uniqueness';
 
 const migrations = [
   baselineMigration,
@@ -18,14 +19,15 @@ const migrations = [
   r2MediaUploadsMigration,
   googleAuthIdentityMigration,
   codeNestGoogleEmailVerificationMigration,
+  openReportUniquenessMigration,
 ];
 
 async function migrate() {
   const app = await NestFactory.createApplicationContext(AppModule, {
-    logger: ["error", "warn"],
+    logger: ['error', 'warn'],
   });
   const connection = app.get<Connection>(getConnectionToken());
-  const history = connection.collection("schema_migrations");
+  const history = connection.collection('schema_migrations');
 
   await history.createIndex({ version: 1 }, { unique: true });
 

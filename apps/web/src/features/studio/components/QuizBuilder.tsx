@@ -1,10 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Check, CircleHelp, ListChecks } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
-import { request } from "../../../api";
-import { Alert, EmptyState } from "../../../components/ui/Feedback";
-import type { BankItem, Course, Quiz, Tag } from "../../../types/models";
-import { errorText } from "../../../utils/format";
+import { useQueryClient } from '@tanstack/react-query';
+import { Check, CircleHelp, ListChecks } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { request } from '../../../api';
+import { Alert, EmptyState } from '../../../components/ui/Feedback';
+import type { BankItem, Course, Quiz, Tag } from '../../../types/models';
+import { errorText } from '../../../utils/format';
 
 export function QuizBuilder({
   items,
@@ -20,11 +20,11 @@ export function QuizBuilder({
   token: string | null;
 }) {
   const queryClient = useQueryClient();
-  const approved = items.filter((item) => item.status === "approved");
+  const approved = items.filter((item) => item.status === 'approved');
   const [questionIds, setQuestionIds] = useState<string[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const selectedQuestions = useMemo(
     () => approved.filter((item) => questionIds.includes(item._id)),
@@ -45,23 +45,23 @@ export function QuizBuilder({
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     setBusy(true);
-    setError("");
-    setMessage("");
+    setError('');
+    setMessage('');
     try {
-      await request("/quizzes", token, {
-        method: "POST",
+      await request('/quizzes', token, {
+        method: 'POST',
         body: JSON.stringify({
-          title: form.get("title"),
-          courseId: form.get("courseId") || undefined,
+          title: form.get('title'),
+          courseId: form.get('courseId') || undefined,
           tagIds,
           questionIds,
         }),
       });
-      await queryClient.invalidateQueries({ queryKey: ["quizzes"] });
+      await queryClient.invalidateQueries({ queryKey: ['quizzes'] });
       setQuestionIds([]);
       setTagIds([]);
       formElement.reset();
-      setMessage("Quiz published. Students can now take it from Assessments.");
+      setMessage('Quiz published. Students can now take it from Assessments.');
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -125,8 +125,8 @@ export function QuizBuilder({
                 key={tag._id}
                 className={
                   tagIds.includes(tag._id)
-                    ? "studio-topic-option selected"
-                    : "studio-topic-option"
+                    ? 'studio-topic-option selected'
+                    : 'studio-topic-option'
                 }
               >
                 <input
@@ -160,8 +160,8 @@ export function QuizBuilder({
                 key={item._id}
                 className={
                   questionIds.includes(item._id)
-                    ? "question-pick selected"
-                    : "question-pick"
+                    ? 'question-pick selected'
+                    : 'question-pick'
                 }
               >
                 <input
@@ -198,7 +198,7 @@ export function QuizBuilder({
           className="button"
           disabled={busy || !questionIds.length || !tagIds.length}
         >
-          {busy ? "Publishing quiz…" : "Publish quiz"}
+          {busy ? 'Publishing quiz…' : 'Publish quiz'}
         </button>
       </form>
       <aside className="published-quizzes">
@@ -214,7 +214,7 @@ export function QuizBuilder({
             <CircleHelp aria-hidden="true" />
             <span>
               <strong>{quiz.title}</strong>
-              <small>{quiz.tagIds?.map((tag) => tag.name).join(" · ")}</small>
+              <small>{quiz.tagIds?.map((tag) => tag.name).join(' · ')}</small>
             </span>
           </article>
         ))}

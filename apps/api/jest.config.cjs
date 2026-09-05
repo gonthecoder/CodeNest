@@ -1,1 +1,6 @@
-module.exports = { preset: 'ts-jest', testEnvironment: 'node', roots: ['<rootDir>/src'], moduleFileExtensions: ['js', 'json', 'ts'] };
+module.exports = {
+  preset: 'ts-jest',
+  testEnvironment: 'node',
+  roots: ['<rootDir>/src'],
+  moduleFileExtensions: ['js', 'json', 'ts'],
+};

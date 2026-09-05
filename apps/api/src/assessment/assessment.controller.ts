@@ -7,40 +7,41 @@ import {
   Patch,
   Post,
   UseGuards,
-} from "@nestjs/common";
-import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { Throttle } from "@nestjs/throttler";
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import {
   AuthUser,
   CurrentUser,
   JwtAuthGuard,
+  ParseMongoIdPipe,
   Roles,
   RolesGuard,
-} from "../common";
+} from '../common';
 import {
   AssessmentService,
   AttemptDto,
   GenerateDto,
   QuestionEditDto,
   QuizDto,
-} from "./assessment.service";
-@ApiTags("assessment")
+} from './assessment.service';
+@ApiTags('assessment')
 @Controller()
 export class AssessmentController {
   constructor(private readonly assessment: AssessmentService) {}
-  @Get("quizzes") quizzes() {
+  @Get('quizzes') quizzes() {
     return this.assessment.listQuizzes();
   }
-  @ApiBearerAuth() @UseGuards(JwtAuthGuard) @Get("quizzes/:id") take(
-    @Param("id") id: string,
+  @ApiBearerAuth() @UseGuards(JwtAuthGuard) @Get('quizzes/:id') take(
+    @Param('id', ParseMongoIdPipe) id: string,
   ) {
     return this.assessment.takeQuiz(id);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  @Post("quizzes/:id/attempts")
+  @Post('quizzes/:id/attempts')
   submit(
-    @Param("id") id: string,
+    @Param('id', ParseMongoIdPipe) id: string,
     @CurrentUser() user: AuthUser,
     @Body() dto: AttemptDto,
   ) {
@@ -48,25 +49,25 @@ export class AssessmentController {
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("tutor")
-  @Get("question-bank")
+  @Roles('tutor')
+  @Get('question-bank')
   bank(@CurrentUser() user: AuthUser) {
     return this.assessment.listBank(user);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("tutor")
+  @Roles('tutor')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @Post("question-bank/generate")
+  @Post('question-bank/generate')
   generate(@CurrentUser() user: AuthUser, @Body() dto: GenerateDto) {
     return this.assessment.generate(user, dto);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("tutor")
-  @Patch("question-bank/:id")
+  @Roles('tutor')
+  @Patch('question-bank/:id')
   edit(
-    @Param("id") id: string,
+    @Param('id', ParseMongoIdPipe) id: string,
     @CurrentUser() user: AuthUser,
     @Body() dto: QuestionEditDto,
   ) {
@@ -74,23 +75,23 @@ export class AssessmentController {
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("tutor")
-  @Post("question-bank/:id/:status")
+  @Roles('tutor')
+  @Post('question-bank/:id/:status')
   status(
-    @Param("id") id: string,
-    @Param("status") status: string,
+    @Param('id', ParseMongoIdPipe) id: string,
+    @Param('status') status: string,
     @CurrentUser() user: AuthUser,
   ) {
-    if (status !== "approved" && status !== "rejected")
+    if (status !== 'approved' && status !== 'rejected')
       throw new BadRequestException(
-        "Question status must be approved or rejected.",
+        'Question status must be approved or rejected.',
       );
     return this.assessment.setStatus(id, user, status);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles("tutor")
-  @Post("quizzes")
+  @Roles('tutor')
+  @Post('quizzes')
   create(@CurrentUser() user: AuthUser, @Body() dto: QuizDto) {
     return this.assessment.createQuiz(user, dto);
   }

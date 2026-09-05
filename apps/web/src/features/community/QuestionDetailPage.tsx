@@ -1,70 +1,75 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Flag,
   MessageSquare,
   Pencil,
   Trash2,
-} from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { request } from "../../api";
-import { useAuth, type User } from "../../auth";
+} from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { request } from '../../api';
+import { useAuth, type User } from '../../auth';
 import {
   AuthorProfileLink,
   Markdown,
   TagPills,
   VoteBox,
-} from "../../components/content/Content";
-import { Page } from "../../components/layout/AppShell";
-import { Alert, Loading } from "../../components/ui/Feedback";
-import { Modal } from "../../components/ui/Modal";
+} from '../../components/content/Content';
+import { Page } from '../../components/layout/AppShell';
+import { Alert, Loading } from '../../components/ui/Feedback';
+import { Modal } from '../../components/ui/Modal';
 import type {
   Answer,
   Comment,
   Question,
   QuestionDetail,
   Tag,
-} from "../../types/models";
-import { errorText } from "../../utils/format";
+} from '../../types/models';
+import { errorText } from '../../utils/format';
 
 type ReportTarget = {
-  type: "questions" | "answers" | "comments";
+  type: 'questions' | 'answers' | 'comments';
   id: string;
   label: string;
 };
 
 export function QuestionDetailPage() {
-  const { id = "" } = useParams();
+  const { id = '' } = useParams();
   const { token, user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [answer, setAnswer] = useState("");
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [answer, setAnswer] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [editingQuestion, setEditingQuestion] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [activeVotes, setActiveVotes] = useState<Record<string, number>>({});
+  const [actionPending, setActionPending] = useState(false);
+  const actionInFlight = useRef(false);
   const {
     data,
     isLoading,
     error: loadError,
   } = useQuery({
-    queryKey: ["question", id],
+    queryKey: ['question', id],
     queryFn: () => request<QuestionDetail>(`/questions/${id}`),
   });
   const { data: tags = [] } = useQuery({
-    queryKey: ["tags"],
-    queryFn: () => request<Tag[]>("/tags"),
+    queryKey: ['tags'],
+    queryFn: () => request<Tag[]>('/tags'),
   });
 
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["question", id] });
-    await queryClient.invalidateQueries({ queryKey: ["questions"] });
+    await queryClient.invalidateQueries({ queryKey: ['question', id] });
+    await queryClient.invalidateQueries({ queryKey: ['questions'] });
   };
   const action = async (work: () => Promise<unknown>, success: string) => {
-    setError("");
-    setNotice("");
+    if (actionInFlight.current) return false;
+    actionInFlight.current = true;
+    setActionPending(true);
+    setError('');
+    setNotice('');
     try {
       await work();
       await refresh();
@@ -73,6 +78,9 @@ export function QuestionDetailPage() {
     } catch (caught) {
       setError(errorText(caught));
       return false;
+    } finally {
+      actionInFlight.current = false;
+      setActionPending(false);
     }
   };
   const vote = useMutation({
@@ -81,14 +89,14 @@ export function QuestionDetailPage() {
       targetId,
       value,
     }: {
-      targetType: "questions" | "answers";
+      targetType: 'questions' | 'answers';
       targetId: string;
       value: 1 | -1;
     }) =>
       request<{ activeVote: number }>(
         `/${targetType}/${targetId}/vote`,
         token,
-        { method: "POST", body: JSON.stringify({ value }) },
+        { method: 'POST', body: JSON.stringify({ value }) },
       ),
     onSuccess: async (result, variables) => {
       setActiveVotes((current) => ({
@@ -99,7 +107,7 @@ export function QuestionDetailPage() {
     },
     onError: (caught) =>
       setError(
-        user ? errorText(caught) : "Sign in to vote on community content.",
+        user ? errorText(caught) : 'Sign in to vote on community content.',
       ),
   });
 
@@ -109,25 +117,25 @@ export function QuestionDetailPage() {
     const ok = await action(
       () =>
         request(`/questions/${id}/answers`, token, {
-          method: "POST",
+          method: 'POST',
           body: JSON.stringify({ body: answer }),
         }),
-      "Your answer was published.",
+      'Your answer was published.',
     );
-    if (ok) setAnswer("");
+    if (ok) setAnswer('');
   };
   const removeQuestion = async () => {
     if (
       !window.confirm(
-        "Hide this question? This action removes it from the community.",
+        'Hide this question? This action removes it from the community.',
       )
     )
       return;
     const ok = await action(
-      () => request(`/questions/${id}`, token, { method: "DELETE" }),
-      "Question hidden.",
+      () => request(`/questions/${id}`, token, { method: 'DELETE' }),
+      'Question hidden.',
     );
-    if (ok) navigate("/questions");
+    if (ok) navigate('/questions');
   };
 
   if (isLoading)
@@ -162,7 +170,7 @@ export function QuestionDetailPage() {
             activeVote={activeVotes[id]}
             disabled={vote.isPending}
             onVote={(value) =>
-              vote.mutate({ targetType: "questions", targetId: id, value })
+              vote.mutate({ targetType: 'questions', targetId: id, value })
             }
           />
           <div>
@@ -175,10 +183,10 @@ export function QuestionDetailPage() {
                   const ok = await action(
                     () =>
                       request(`/questions/${id}`, token, {
-                        method: "PATCH",
+                        method: 'PATCH',
                         body: JSON.stringify(values),
                       }),
-                    "Question updated.",
+                    'Question updated.',
                   );
                   if (ok) setEditingQuestion(false);
                 }}
@@ -206,23 +214,23 @@ export function QuestionDetailPage() {
                     Edit
                   </ActionButton>
                 )}
-                {(canManageQuestion || user?.role === "admin") && (
+                {(canManageQuestion || user?.role === 'admin') && (
                   <ActionButton
                     icon={<Trash2 />}
                     tone="danger"
                     onClick={removeQuestion}
                   >
-                    {canManageQuestion ? "Delete" : "Hide"}
+                    {canManageQuestion ? 'Delete' : 'Hide'}
                   </ActionButton>
                 )}
-                {user && !canManageQuestion && user.role !== "admin" && (
+                {user && !canManageQuestion && user.role !== 'admin' && (
                   <ActionButton
                     icon={<Flag />}
                     onClick={() =>
                       setReportTarget({
-                        type: "questions",
+                        type: 'questions',
                         id,
-                        label: "question",
+                        label: 'question',
                       })
                     }
                   >
@@ -246,7 +254,7 @@ export function QuestionDetailPage() {
 
       <section className="answers">
         <h2>
-          {data.answers.length} answer{data.answers.length === 1 ? "" : "s"}
+          {data.answers.length} answer{data.answers.length === 1 ? '' : 's'}
         </h2>
         {data.answers.map((answerItem) => (
           <AnswerCard
@@ -260,7 +268,7 @@ export function QuestionDetailPage() {
             votePending={vote.isPending}
             onVote={(value) =>
               vote.mutate({
-                targetType: "answers",
+                targetType: 'answers',
                 targetId: answerItem._id,
                 value,
               })
@@ -271,7 +279,11 @@ export function QuestionDetailPage() {
         ))}
       </section>
       {user ? (
-        <form className="form-card" onSubmit={submitAnswer}>
+        <form
+          className="form-card"
+          onSubmit={submitAnswer}
+          aria-busy={actionPending}
+        >
           <h2>Your answer</h2>
           <textarea
             value={answer}
@@ -282,14 +294,16 @@ export function QuestionDetailPage() {
             aria-label="Your answer"
             placeholder="Write a helpful explanation. Markdown and code blocks are supported."
           />
-          <button className="button">Post answer</button>
+          <button className="button" disabled={actionPending}>
+            {actionPending ? 'Posting…' : 'Post answer'}
+          </button>
         </form>
       ) : (
         <div className="empty-state">
-          Please{" "}
+          Please{' '}
           <Link className="inline-link" to="/login">
             sign in
-          </Link>{" "}
+          </Link>{' '}
           to add an answer.
         </div>
       )}
@@ -299,7 +313,7 @@ export function QuestionDetailPage() {
         onClose={() => setReportTarget(null)}
         onSubmitted={() => {
           setReportTarget(null);
-          setNotice("Thank you. Your report is now in the moderation queue.");
+          setNotice('Thank you. Your report is now in the moderation queue.');
         }}
         onError={setError}
       />
@@ -333,7 +347,7 @@ function AnswerCard({
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(answer.body);
   const canManage = owns(answer.authorId?._id, user);
-  const canHide = canManage || user?.role === "admin";
+  const canHide = canManage || user?.role === 'admin';
   const canAccept =
     owns(question.authorId?._id, user) &&
     question.acceptedAnswerId !== answer._id;
@@ -342,26 +356,26 @@ function AnswerCard({
     const ok = await action(
       () =>
         request(`/answers/${answer._id}`, token, {
-          method: "PATCH",
+          method: 'PATCH',
           body: JSON.stringify({ body }),
         }),
-      "Answer updated.",
+      'Answer updated.',
     );
     if (ok) setEditing(false);
   };
   const remove = async () => {
-    if (!window.confirm("Hide this answer?")) return;
+    if (!window.confirm('Hide this answer?')) return;
     await action(
-      () => request(`/answers/${answer._id}`, token, { method: "DELETE" }),
-      "Answer hidden.",
+      () => request(`/answers/${answer._id}`, token, { method: 'DELETE' }),
+      'Answer hidden.',
     );
   };
   return (
     <article
       className={
         question.acceptedAnswerId === answer._id
-          ? "answer-card accepted"
-          : "answer-card"
+          ? 'answer-card accepted'
+          : 'answer-card'
       }
     >
       <div className="detail-grid">
@@ -420,9 +434,9 @@ function AnswerCard({
                         request(
                           `/questions/${question._id}/answers/${answer._id}/accept`,
                           token,
-                          { method: "POST" },
+                          { method: 'POST' },
                         ),
-                      "Accepted answer updated.",
+                      'Accepted answer updated.',
                     )
                   }
                 >
@@ -439,17 +453,17 @@ function AnswerCard({
               )}
               {canHide && (
                 <ActionButton icon={<Trash2 />} tone="danger" onClick={remove}>
-                  {canManage ? "Delete" : "Hide"}
+                  {canManage ? 'Delete' : 'Hide'}
                 </ActionButton>
               )}
-              {user && !canManage && user.role !== "admin" && (
+              {user && !canManage && user.role !== 'admin' && (
                 <ActionButton
                   icon={<Flag />}
                   onClick={() =>
                     onReport({
-                      type: "answers",
+                      type: 'answers',
                       id: answer._id,
-                      label: "answer",
+                      label: 'answer',
                     })
                   }
                 >
@@ -482,7 +496,7 @@ function CommentThread({
   action,
   onReport,
 }: {
-  parentType: "question" | "answer";
+  parentType: 'question' | 'answer';
   parentId: string;
   comments: Comment[];
   user: User | null;
@@ -490,7 +504,7 @@ function CommentThread({
   action: (work: () => Promise<unknown>, success: string) => Promise<boolean>;
   onReport: (target: ReportTarget) => void;
 }) {
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState('');
   const [open, setOpen] = useState(false);
   const items = comments.filter(
     (comment) =>
@@ -499,19 +513,19 @@ function CommentThread({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const path =
-      parentType === "question"
+      parentType === 'question'
         ? `/questions/${parentId}/comments`
         : `/answers/${parentId}/comments`;
     const ok = await action(
       () =>
         request(path, token, {
-          method: "POST",
+          method: 'POST',
           body: JSON.stringify({ body }),
         }),
-      "Comment added.",
+      'Comment added.',
     );
     if (ok) {
-      setBody("");
+      setBody('');
       setOpen(false);
     }
   };
@@ -520,7 +534,7 @@ function CommentThread({
       <div className="comment-heading">
         <span>
           <MessageSquare size={16} aria-hidden="true" /> {items.length} comment
-          {items.length === 1 ? "" : "s"}
+          {items.length === 1 ? '' : 's'}
         </span>
         {user && (
           <button
@@ -528,7 +542,7 @@ function CommentThread({
             type="button"
             onClick={() => setOpen((value) => !value)}
           >
-            {open ? "Cancel" : "Add comment"}
+            {open ? 'Cancel' : 'Add comment'}
           </button>
         )}
       </div>
@@ -578,24 +592,24 @@ function CommentItem({
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(comment.body);
   const canManage = owns(comment.authorId?._id, user);
-  const canHide = canManage || user?.role === "admin";
+  const canHide = canManage || user?.role === 'admin';
   const save = async (event: FormEvent) => {
     event.preventDefault();
     const ok = await action(
       () =>
         request(`/comments/${comment._id}`, token, {
-          method: "PATCH",
+          method: 'PATCH',
           body: JSON.stringify({ body }),
         }),
-      "Comment updated.",
+      'Comment updated.',
     );
     if (ok) setEditing(false);
   };
   const remove = async () => {
-    if (!window.confirm("Hide this comment?")) return;
+    if (!window.confirm('Hide this comment?')) return;
     await action(
-      () => request(`/comments/${comment._id}`, token, { method: "DELETE" }),
-      "Comment hidden.",
+      () => request(`/comments/${comment._id}`, token, { method: 'DELETE' }),
+      'Comment hidden.',
     );
   };
   return (
@@ -641,17 +655,17 @@ function CommentItem({
               )}
               {canHide && (
                 <ActionButton icon={<Trash2 />} tone="danger" onClick={remove}>
-                  {canManage ? "Delete" : "Hide"}
+                  {canManage ? 'Delete' : 'Hide'}
                 </ActionButton>
               )}
-              {user && !canManage && user.role !== "admin" && (
+              {user && !canManage && user.role !== 'admin' && (
                 <ActionButton
                   icon={<Flag />}
                   onClick={() =>
                     onReport({
-                      type: "comments",
+                      type: 'comments',
                       id: comment._id,
-                      label: "comment",
+                      label: 'comment',
                     })
                   }
                 >
@@ -688,8 +702,8 @@ function QuestionEditor({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     await onSave({
-      title: String(form.get("title")),
-      body: String(form.get("body")),
+      title: String(form.get('title')),
+      body: String(form.get('body')),
       tagIds: selected,
     });
   };
@@ -723,8 +737,8 @@ function QuestionEditor({
               key={tag._id}
               className={
                 selected.includes(tag._id)
-                  ? "tag-toggle selected"
-                  : "tag-toggle"
+                  ? 'tag-toggle selected'
+                  : 'tag-toggle'
               }
             >
               <input
@@ -772,27 +786,31 @@ function ReportDialog({
   onSubmitted: () => void;
   onError: (message: string) => void;
 }) {
+  const [submitting, setSubmitting] = useState(false);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!target) return;
+    if (!target || submitting) return;
     const data = new FormData(event.currentTarget);
+    setSubmitting(true);
     try {
       await request(`/${target.type}/${target.id}/report`, token, {
-        method: "POST",
-        body: JSON.stringify({ reason: data.get("reason") }),
+        method: 'POST',
+        body: JSON.stringify({ reason: data.get('reason') }),
       });
       onSubmitted();
     } catch (caught) {
       onError(errorText(caught));
+    } finally {
+      setSubmitting(false);
     }
   };
   return (
     <Modal
       open={Boolean(target)}
-      title={`Report this ${target?.label || "content"}`}
+      title={`Report this ${target?.label || 'content'}`}
       onClose={onClose}
     >
-      <form className="modal-form" onSubmit={submit}>
+      <form className="modal-form" onSubmit={submit} aria-busy={submitting}>
         <p>
           Tell the moderation team what is unsafe, misleading, or inappropriate.
         </p>
@@ -808,8 +826,15 @@ function ReportDialog({
           />
         </label>
         <div className="action-row">
-          <button className="button">Submit report</button>
-          <button className="button secondary" type="button" onClick={onClose}>
+          <button className="button" disabled={submitting}>
+            {submitting ? 'Submitting…' : 'Submit report'}
+          </button>
+          <button
+            className="button secondary"
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+          >
             Cancel
           </button>
         </div>
@@ -828,14 +853,14 @@ function ActionButton({
   onClick,
 }: {
   children: React.ReactNode;
-  icon: React.ReactElement<{ size?: number; "aria-hidden"?: string }>;
-  tone?: "danger";
+  icon: React.ReactElement<{ size?: number; 'aria-hidden'?: string }>;
+  tone?: 'danger';
   onClick: () => void | Promise<unknown>;
 }) {
   return (
     <button
       type="button"
-      className={`content-action ${tone || ""}`}
+      className={`content-action ${tone || ''}`}
       onClick={onClick}
     >
       {icon} {children}

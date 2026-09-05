@@ -1,14 +1,10 @@
-import {
-  Controller,
-  Get,
-  ServiceUnavailableException,
-} from "@nestjs/common";
-import { InjectConnection } from "@nestjs/mongoose";
-import { SkipThrottle } from "@nestjs/throttler";
-import { Connection } from "mongoose";
-import { googleAuthConfigured } from "../config";
-import { EmailService } from "../email/email.service";
-import { ObjectStorageService } from "../storage/object-storage.service";
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
+import { SkipThrottle } from '@nestjs/throttler';
+import { Connection } from 'mongoose';
+import { googleAuthConfigured } from '../config';
+import { EmailService } from '../email/email.service';
+import { ObjectStorageService } from '../storage/object-storage.service';
 
 @SkipThrottle()
 @Controller()
@@ -19,17 +15,17 @@ export class HealthController {
     private readonly email: EmailService,
   ) {}
 
-  @Get("health")
+  @Get('health')
   health() {
-    return { status: "ok" };
+    return { status: 'ok' };
   }
 
-  @Get("ready")
+  @Get('ready')
   ready() {
     if (this.connection.readyState !== 1)
-      throw new ServiceUnavailableException("MongoDB is not ready.");
+      throw new ServiceUnavailableException('MongoDB is not ready.');
     return {
-      status: "ready",
+      status: 'ready',
       database: true,
       integrations: {
         smtp: this.email.configured,

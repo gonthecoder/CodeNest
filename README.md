@@ -5,7 +5,7 @@ CodeNest is an English-language learning platform for coding Q&A, tutor-led cour
 ## Run locally
 
 1. Ensure the local MongoDB Windows service is running on `127.0.0.1:27017`.
-2. Copy `.env.example` to `.env` and set the required values. This workspace already has a development `.env` ignored by Git.
+2. Copy `.env.example` to `.env` and set the required values. Both workspaces read this root file; `VITE_API_URL` configures the browser's API origin and `WEB_ORIGIN` configures the API's allowed browser origin. This workspace already has a development `.env` ignored by Git.
 3. Run `pnpm install`.
 4. Run `pnpm migrate` to apply pending versioned, idempotent data migrations.
 5. Run `pnpm seed` to upsert the development catalogue and demo accounts.

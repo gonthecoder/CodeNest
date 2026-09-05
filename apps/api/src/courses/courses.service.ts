@@ -4,25 +4,29 @@ import {
   Logger,
   NotFoundException,
   ServiceUnavailableException,
-} from "@nestjs/common";
-import { InjectModel } from "@nestjs/mongoose";
-import { InjectConnection } from "@nestjs/mongoose";
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { InjectConnection } from '@nestjs/mongoose';
 import {
   ArrayMaxSize,
+  ArrayNotEmpty,
+  ArrayUnique,
   IsArray,
-  IsEnum,
+  IsIn,
   IsInt,
+  IsMongoId,
   IsOptional,
   IsString,
   Length,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
-} from "class-validator";
-import { Type } from "class-transformer";
-import { Connection, Model, Types } from "mongoose";
-import Stripe from "stripe";
-import { assertOwner, AuthUser } from "../common";
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { Connection, Model, Types } from 'mongoose';
+import Stripe from 'stripe';
+import { assertOwner, AuthUser } from '../common';
 import {
   Course,
   DIFFICULTIES,
@@ -31,18 +35,19 @@ import {
   Level,
   Payment,
   Tag,
-} from "../schemas";
-import { ObjectStorageService } from "../storage/object-storage.service";
+} from '../schemas';
+import { ObjectStorageService } from '../storage/object-storage.service';
+import { summarizeLessonProgress } from './learning-progress';
 
 export class LessonDto {
-  @IsOptional() @IsString() _id?: string;
+  @IsOptional() @IsMongoId() _id?: string;
   @IsString() @Length(1, 160) title!: string;
   @IsOptional() @IsString() @Length(0, 2000) description?: string;
   @IsOptional() @IsString() @Length(0, 30_000) transcript?: string;
   @IsOptional() @IsInt() @Min(0) @Max(24 * 60 * 60) durationSeconds?: number;
 }
 export class CourseModuleDto {
-  @IsOptional() @IsString() _id?: string;
+  @IsOptional() @IsMongoId() _id?: string;
   @IsString() @Length(1, 160) title!: string;
   @IsArray()
   @ValidateNested({ each: true })
@@ -53,8 +58,12 @@ export class CourseDto {
   @IsString() @Length(3, 160) title!: string;
   @IsString() @Length(10, 500) summary!: string;
   @IsString() @Length(20, 10000) description!: string;
-  @IsArray() @IsString({ each: true }) tagIds!: string[];
-  @IsEnum(DIFFICULTIES) difficulty!: Level;
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsMongoId({ each: true })
+  tagIds!: string[];
+  @IsIn(DIFFICULTIES) difficulty!: Level;
   @IsInt() @Min(0) @Max(999999) priceCents!: number;
   @IsOptional()
   @IsArray()
@@ -65,16 +74,20 @@ export class CourseDto {
 export class ProgressDto {
   @IsInt() @Min(0) watchedSeconds!: number;
 }
+export class ListCoursesQueryDto {
+  @IsOptional() @IsMongoId() tag?: string;
+  @IsOptional() @IsString() @MaxLength(160) q?: string;
+}
 export class UploadDto {
   @IsString() @Length(1, 120) fileName!: string;
-  @IsString() @IsEnum(["video/mp4", "video/webm"]) contentType!:
-    | "video/mp4"
-    | "video/webm";
+  @IsIn(['video/mp4', 'video/webm']) contentType!: 'video/mp4' | 'video/webm';
   @IsInt() @Min(1) @Max(200 * 1024 * 1024) sizeBytes!: number;
 }
 export class PartNumbersDto {
   @IsArray()
+  @ArrayNotEmpty()
   @ArrayMaxSize(100)
+  @ArrayUnique()
   @IsInt({ each: true })
   @Min(1, { each: true })
   @Max(10_000, { each: true })
@@ -86,6 +99,7 @@ export class CompletedPartDto {
 }
 export class CompleteUploadDto {
   @IsArray()
+  @ArrayNotEmpty()
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
   @Type(() => CompletedPartDto)
@@ -112,49 +126,58 @@ export class LearningService {
       active: true,
     });
     if (!tagIds.length || count !== tagIds.length)
-      throw new BadRequestException("Choose one or more active tags.");
+      throw new BadRequestException('Choose one or more active tags.');
   }
 
   async list(query: { tag?: string; q?: string }) {
-    const filter: Record<string, unknown> = { status: "published" };
+    const filter: Record<string, unknown> = { status: 'published' };
     if (query.tag) filter.tagIds = query.tag;
     if (query.q) filter.$text = { $search: query.q };
     return this.courses
       .find(filter)
-      .populate("tutorId", "displayName")
-      .populate("tagIds", "name slug")
+      .populate('tutorId', 'displayName')
+      .populate('tagIds', 'name slug')
       .sort({ createdAt: -1 });
   }
 
   async detail(id: string) {
     const course = await this.courses
-      .findOne({ _id: id, status: "published" })
-      .populate("tutorId", "displayName")
-      .populate("tagIds", "name slug description");
-    if (!course) throw new NotFoundException("Course not found.");
+      .findOne({ _id: id, status: 'published' })
+      .populate('tutorId', 'displayName')
+      .populate('tagIds', 'name slug description');
+    if (!course) throw new NotFoundException('Course not found.');
     return course;
   }
 
   async mine(user: AuthUser) {
     return this.courses
       .find({ tutorId: user.id })
-      .populate("tagIds", "name slug")
+      .populate('tagIds', 'name slug')
       .sort({ updatedAt: -1 });
   }
 
   async create(user: AuthUser, dto: CourseDto) {
     await this.validTags(dto.tagIds);
+    const modules = (dto.modules || []).map((module) => ({
+      title: module.title,
+      lessons: module.lessons.map((lesson) => ({
+        title: lesson.title,
+        description: lesson.description,
+        transcript: lesson.transcript,
+        durationSeconds: lesson.durationSeconds,
+      })),
+    }));
     return this.courses.create({
       ...dto,
       tutorId: user.id,
-      currency: "USD",
-      modules: dto.modules || [],
+      currency: 'USD',
+      modules,
     });
   }
 
   async update(id: string, user: AuthUser, dto: CourseDto) {
     const course = await this.courses.findById(id);
-    if (!course) throw new NotFoundException("Course not found.");
+    if (!course) throw new NotFoundException('Course not found.');
     assertOwner(course.tutorId, user);
     await this.validTags(dto.tagIds);
     const storedPaths = new Map(
@@ -162,26 +185,55 @@ export class LearningService {
         .flatMap((module) => module.lessons)
         .map((lesson) => [lesson._id?.toString(), lesson.storagePath] as const),
     );
-    const modules = (dto.modules || []).map((module) => ({
+    const storedModuleIds = new Set(
+      course.modules.map((module) => module._id?.toString()).filter(Boolean),
+    );
+    const modules = (dto.modules || []).map(({ _id: moduleId, ...module }) => ({
       ...module,
-      lessons: module.lessons.map((lesson) => ({
+      ...(moduleId && storedModuleIds.has(moduleId) ? { _id: moduleId } : {}),
+      lessons: module.lessons.map(({ _id: lessonId, ...lesson }) => ({
         ...lesson,
-        storagePath: lesson._id ? storedPaths.get(lesson._id) || "" : "",
+        ...(lessonId && storedPaths.has(lessonId) ? { _id: lessonId } : {}),
+        storagePath: lessonId ? storedPaths.get(lessonId) || '' : '',
       })),
     }));
-    Object.assign(course, dto, { modules, currency: "USD" });
-    return course.save();
+    const retainedLessonIds = new Set(
+      modules.flatMap((module) =>
+        module.lessons.flatMap((lesson) => (lesson._id ? [lesson._id] : [])),
+      ),
+    );
+    const removedLessons = [...storedPaths.entries()].filter(
+      ([lessonId]) => lessonId && !retainedLessonIds.has(lessonId),
+    );
+    Object.assign(course, dto, { modules, currency: 'USD' });
+    const saved = await course.save();
+    if (removedLessons.length) {
+      const cleanup = await Promise.allSettled([
+        this.progress.deleteMany({
+          courseId: course._id,
+          lessonId: { $in: removedLessons.map(([lessonId]) => lessonId) },
+        }),
+        ...removedLessons.flatMap(([, path]) =>
+          path ? [this.storage.delete(path)] : [],
+        ),
+      ]);
+      if (cleanup.some((result) => result.status === 'rejected'))
+        this.logger.warn(
+          `media.cleanup.incomplete courseId=${course._id.toString()}`,
+        );
+    }
+    return saved;
   }
 
   async publish(id: string, user: AuthUser) {
     const course = await this.courses.findById(id);
-    if (!course) throw new NotFoundException("Course not found.");
+    if (!course) throw new NotFoundException('Course not found.');
     assertOwner(course.tutorId, user);
     if (!course.modules.some((module) => module.lessons.length))
       throw new BadRequestException(
-        "Add at least one lesson before publishing.",
+        'Add at least one lesson before publishing.',
       );
-    course.status = "published";
+    course.status = 'published';
     return course.save();
   }
 
@@ -189,8 +241,7 @@ export class LearningService {
     course: Course & { _id: Types.ObjectId },
     user: AuthUser,
   ) {
-    if (course.tutorId.toString() === user.id)
-      return true;
+    if (course.tutorId.toString() === user.id) return true;
     return Boolean(
       await this.enrolments.exists({ userId: user.id, courseId: course._id }),
     );
@@ -199,22 +250,27 @@ export class LearningService {
   async learningCourse(id: string, user: AuthUser) {
     const course = await this.courses
       .findById(id)
-      .populate("tagIds", "name slug");
+      .populate('tagIds', 'name slug');
     if (
       !course ||
-      (course.status !== "published" &&
-        course.tutorId.toString() !== user.id)
+      (course.status !== 'published' && course.tutorId.toString() !== user.id)
     )
-      throw new NotFoundException("Course not found.");
+      throw new NotFoundException('Course not found.');
     if (!(await this.hasCourseAccess(course, user)))
       throw new BadRequestException(
-        "Enrol in this course to access its lessons.",
+        'Enrol in this course to access its lessons.',
       );
     const progress = await this.progress.find({
       userId: user.id,
       courseId: id,
     });
-    return { course, progress };
+    const lessonIds = course.modules
+      .flatMap((module) => module.lessons)
+      .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : []));
+    return {
+      course,
+      progress: summarizeLessonProgress(lessonIds, progress).currentEntries,
+    };
   }
 
   async listEnrolments(user: AuthUser) {
@@ -222,10 +278,10 @@ export class LearningService {
       this.enrolments
         .find({ userId: user.id })
         .populate({
-          path: "courseId",
+          path: 'courseId',
           populate: [
-            { path: "tutorId", select: "displayName" },
-            { path: "tagIds", select: "name slug description" },
+            { path: 'tutorId', select: 'displayName' },
+            { path: 'tagIds', select: 'name slug description' },
           ],
         })
         .sort({ createdAt: -1 }),
@@ -239,44 +295,43 @@ export class LearningService {
       const lessonIds = course.modules
         .flatMap((module) => module.lessons)
         .map((lesson) => lesson._id?.toString())
-        .filter(Boolean);
-      const completedLessons = progress.filter(
-        (entry) =>
-          entry.courseId.toString() === course._id.toString() &&
-          entry.completed,
-      ).length;
+        .filter((lessonId): lessonId is string => Boolean(lessonId));
+      const summary = summarizeLessonProgress(
+        lessonIds,
+        progress.filter(
+          (entry) => entry.courseId.toString() === course._id.toString(),
+        ),
+      );
       return [
         {
           id: item._id.toString(),
           source: item.source,
           course,
-          completedLessons,
-          lessonCount: lessonIds.length,
-          progressPercent: lessonIds.length
-            ? Math.round((completedLessons / lessonIds.length) * 100)
-            : 0,
+          completedLessons: summary.completedLessons,
+          lessonCount: summary.lessonCount,
+          progressPercent: summary.progressPercent,
         },
       ];
     });
   }
 
   async enrolFree(id: string, user: AuthUser) {
-    const course = await this.courses.findOne({ _id: id, status: "published" });
-    if (!course) throw new NotFoundException("Course not found.");
+    const course = await this.courses.findOne({ _id: id, status: 'published' });
+    if (!course) throw new NotFoundException('Course not found.');
     if (course.priceCents !== 0)
-      throw new BadRequestException("This course requires checkout.");
+      throw new BadRequestException('This course requires checkout.');
     if (course.tutorId.toString() === user.id)
       throw new BadRequestException(
-        "Tutors already have access to their own courses.",
+        'Tutors already have access to their own courses.',
       );
     const userId = new Types.ObjectId(user.id);
     const courseId = course._id;
     await this.enrolments.updateOne(
       { userId, courseId },
-      { $setOnInsert: { userId, courseId, source: "free" } },
+      { $setOnInsert: { userId, courseId, source: 'free' } },
       { upsert: true },
     );
-    return { message: "You are enrolled in this free course." };
+    return { message: 'You are enrolled in this free course.' };
   }
 
   async updateProgress(
@@ -286,13 +341,13 @@ export class LearningService {
     dto: ProgressDto,
   ) {
     const course = await this.courses.findById(courseId);
-    if (!course) throw new NotFoundException("Course not found.");
+    if (!course) throw new NotFoundException('Course not found.');
     if (!(await this.hasCourseAccess(course, user)))
-      throw new BadRequestException("You are not enrolled in this course.");
+      throw new BadRequestException('You are not enrolled in this course.');
     const lesson = course.modules
       .flatMap((module) => module.lessons)
       .find((item) => item._id?.toString() === lessonId);
-    if (!lesson) throw new NotFoundException("Lesson not found.");
+    if (!lesson) throw new NotFoundException('Lesson not found.');
     const current = await this.progress.findOne({ userId: user.id, lessonId });
     const watchedSeconds = Math.max(
       current?.watchedSeconds || 0,
@@ -328,12 +383,12 @@ export class LearningService {
     user: AuthUser,
   ) {
     const course = await this.courses.findById(courseId);
-    if (!course) throw new NotFoundException("Course not found.");
+    if (!course) throw new NotFoundException('Course not found.');
     assertOwner(course.tutorId, user);
     const lesson = course.modules
       .flatMap((module) => module.lessons)
       .find((item) => item._id?.toString() === lessonId);
-    if (!lesson) throw new NotFoundException("Lesson not found.");
+    if (!lesson) throw new NotFoundException('Lesson not found.');
     return { course, lesson };
   }
 
@@ -344,7 +399,7 @@ export class LearningService {
     dto: UploadDto,
   ) {
     await this.ownedLesson(courseId, lessonId, user);
-    const extension = dto.contentType === "video/mp4" ? "mp4" : "webm";
+    const extension = dto.contentType === 'video/mp4' ? 'mp4' : 'webm';
     const objectPath = `courses/${courseId}/lessons/${lessonId}/${Date.now()}-${randomSafeName(dto.fileName)}.${extension}`;
     return this.storage.createVideoUpload({
       ownerId: user.id,
@@ -364,8 +419,13 @@ export class LearningService {
     dto: PartNumbersDto,
   ) {
     await this.ownedLesson(courseId, lessonId, user);
-    if (!dto.partNumbers.length || new Set(dto.partNumbers).size !== dto.partNumbers.length)
-      throw new BadRequestException("Choose one or more distinct upload parts.");
+    if (
+      !dto.partNumbers.length ||
+      new Set(dto.partNumbers).size !== dto.partNumbers.length
+    )
+      throw new BadRequestException(
+        'Choose one or more distinct upload parts.',
+      );
     return this.storage.signedPartUrls(
       uploadId,
       user.id,
@@ -383,8 +443,12 @@ export class LearningService {
     dto: CompleteUploadDto,
   ) {
     const { course, lesson } = await this.ownedLesson(courseId, lessonId, user);
-    if (!dto.parts.length || new Set(dto.parts.map((part) => part.partNumber)).size !== dto.parts.length)
-      throw new BadRequestException("Every uploaded part must be listed once.");
+    if (
+      !dto.parts.length ||
+      new Set(dto.parts.map((part) => part.partNumber)).size !==
+        dto.parts.length
+    )
+      throw new BadRequestException('Every uploaded part must be listed once.');
     const completed = await this.storage.completeVideoUpload(
       uploadId,
       user.id,
@@ -394,10 +458,31 @@ export class LearningService {
     );
     const previousPath = lesson.storagePath;
     lesson.storagePath = completed.objectPath;
-    await course.save();
+    try {
+      await course.save();
+    } catch (error) {
+      lesson.storagePath = previousPath;
+      await this.storage
+        .delete(completed.objectPath)
+        .catch(() =>
+          this.logger.warn(
+            `media.cleanup.incomplete courseId=${courseId} objectPath=${completed.objectPath}`,
+          ),
+        );
+      throw error;
+    }
     if (previousPath && previousPath !== completed.objectPath)
-      this.storage.delete(previousPath).catch(() => undefined);
-    return { message: "Video upload completed.", objectPath: completed.objectPath };
+      this.storage
+        .delete(previousPath)
+        .catch(() =>
+          this.logger.warn(
+            `media.cleanup.incomplete courseId=${courseId} objectPath=${previousPath}`,
+          ),
+        );
+    return {
+      message: 'Video upload completed.',
+      objectPath: completed.objectPath,
+    };
   }
 
   async abortUpload(
@@ -407,23 +492,18 @@ export class LearningService {
     user: AuthUser,
   ) {
     await this.ownedLesson(courseId, lessonId, user);
-    return this.storage.abortVideoUpload(
-      uploadId,
-      user.id,
-      courseId,
-      lessonId,
-    );
+    return this.storage.abortVideoUpload(uploadId, user.id, courseId, lessonId);
   }
 
   async videoUrl(courseId: string, lessonId: string, user: AuthUser) {
     const course = await this.courses.findById(courseId);
     if (!course || !(await this.hasCourseAccess(course, user)))
-      throw new NotFoundException("Lesson not found.");
+      throw new NotFoundException('Lesson not found.');
     const lesson = course.modules
       .flatMap((module) => module.lessons)
       .find((item) => item._id?.toString() === lessonId);
     if (!lesson?.storagePath)
-      throw new NotFoundException("This lesson has no uploaded video yet.");
+      throw new NotFoundException('This lesson has no uploaded video yet.');
     const signed = await this.storage.signedGet(lesson.storagePath);
     return { videoUrl: signed.url, expiresAt: signed.expiresAt };
   }
@@ -431,7 +511,7 @@ export class LearningService {
   private stripe() {
     if (!process.env.STRIPE_SECRET_KEY)
       throw new ServiceUnavailableException(
-        "Stripe Checkout is not configured.",
+        'Stripe Checkout is not configured.',
       );
     return new Stripe(process.env.STRIPE_SECRET_KEY);
   }
@@ -439,15 +519,20 @@ export class LearningService {
   async checkout(courseId: string, user: AuthUser) {
     const course = await this.courses.findOne({
       _id: courseId,
-      status: "published",
+      status: 'published',
     });
-    if (!course) throw new NotFoundException("Course not found.");
+    if (!course) throw new NotFoundException('Course not found.');
     if (course.priceCents <= 0)
-      throw new BadRequestException("This course is free.");
+      throw new BadRequestException('This course is free.');
+    if (course.tutorId.toString() === user.id)
+      throw new BadRequestException(
+        'Tutors already have access to their own courses.',
+      );
     if (await this.enrolments.exists({ userId: user.id, courseId }))
-      return { message: "You are already enrolled." };
+      return { message: 'You are already enrolled.' };
     const session = await this.stripe().checkout.sessions.create({
-      mode: "payment",
+      mode: 'payment',
+      payment_method_types: ['card'],
       line_items: [
         {
           price_data: {
@@ -458,8 +543,8 @@ export class LearningService {
           quantity: 1,
         },
       ],
-      success_url: `${process.env.WEB_ORIGIN || "http://localhost:5173"}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.WEB_ORIGIN || "http://localhost:5173"}/courses/${courseId}`,
+      success_url: `${process.env.WEB_ORIGIN || 'http://localhost:5173'}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.WEB_ORIGIN || 'http://localhost:5173'}/courses/${courseId}`,
       metadata: { courseId, userId: user.id },
     });
     await this.payments.updateOne(
@@ -471,7 +556,7 @@ export class LearningService {
           sessionId: session.id,
           expectedAmount: course.priceCents,
           currency: course.currency,
-          status: "pending",
+          status: 'pending',
         },
       },
       { upsert: true },
@@ -481,7 +566,7 @@ export class LearningService {
 
   async paymentStatus(sessionId: string, user: AuthUser) {
     const payment = await this.payments.findOne({ sessionId, userId: user.id });
-    if (!payment) throw new NotFoundException("Checkout session not found.");
+    if (!payment) throw new NotFoundException('Checkout session not found.');
     const enrolled = Boolean(
       await this.enrolments.exists({
         userId: user.id,
@@ -500,7 +585,7 @@ export class LearningService {
     signature: string | undefined,
   ) {
     if (!rawBody || !signature || !process.env.STRIPE_WEBHOOK_SECRET)
-      throw new BadRequestException("A signed Stripe webhook is required.");
+      throw new BadRequestException('A signed Stripe webhook is required.');
     let event: Stripe.Event;
     try {
       event = this.stripe().webhooks.constructEvent(
@@ -509,9 +594,9 @@ export class LearningService {
         process.env.STRIPE_WEBHOOK_SECRET,
       );
     } catch {
-      throw new BadRequestException("Stripe signature verification failed.");
+      throw new BadRequestException('Stripe signature verification failed.');
     }
-    if (event.type !== "checkout.session.completed") return { received: true };
+    if (event.type !== 'checkout.session.completed') return { received: true };
     const checkout = event.data.object as Stripe.Checkout.Session;
     let duplicate = false;
     await this.connection.transaction(async (session) => {
@@ -520,24 +605,25 @@ export class LearningService {
         .session(session);
       if (!payment)
         throw new NotFoundException(
-          "No pending payment matches this checkout session.",
+          'No pending payment matches this checkout session.',
         );
-      if (payment.status === "paid" || payment.eventId === event.id) {
+      if (payment.status === 'paid' || payment.eventId === event.id) {
         duplicate = true;
         return;
       }
       if (
+        checkout.payment_status !== 'paid' ||
         checkout.amount_total !== payment.expectedAmount ||
         checkout.currency?.toUpperCase() !== payment.currency ||
         checkout.metadata?.courseId !== payment.courseId.toString() ||
         checkout.metadata?.userId !== payment.userId.toString()
       )
         throw new BadRequestException(
-          "Stripe checkout data did not match the pending course payment.",
+          'Stripe checkout data did not match the pending course payment.',
         );
       const updated = await this.payments.updateOne(
-        { _id: payment._id, status: "pending" },
-        { $set: { status: "paid", eventId: event.id } },
+        { _id: payment._id, status: 'pending' },
+        { $set: { status: 'paid', eventId: event.id } },
         { session },
       );
       if (updated.modifiedCount !== 1) {
@@ -550,7 +636,7 @@ export class LearningService {
           $setOnInsert: {
             userId: payment.userId,
             courseId: payment.courseId,
-            source: "paid",
+            source: 'paid',
           },
         },
         { upsert: true, session },
@@ -559,11 +645,9 @@ export class LearningService {
     this.logger.log(
       `payment.webhook.fulfilled eventId=${event.id} sessionId=${checkout.id} duplicate=${duplicate}`,
     );
-    return duplicate
-      ? { received: true, duplicate: true }
-      : { received: true };
+    return duplicate ? { received: true, duplicate: true } : { received: true };
   }
 }
 
 const randomSafeName = (fileName: string) =>
-  fileName.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 48) || "lesson";
+  fileName.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 48) || 'lesson';
