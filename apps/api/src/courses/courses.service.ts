@@ -34,8 +34,10 @@ import {
   LessonProgress,
   Level,
   Payment,
+  NotificationType,
   Tag,
 } from '../schemas';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { summarizeLessonProgress } from './learning-progress';
 
@@ -118,6 +120,7 @@ export class LearningService {
     @InjectModel(Payment.name) private readonly payments: Model<Payment>,
     @InjectConnection() private readonly connection: Connection,
     private readonly storage: ObjectStorageService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private async validTags(tagIds: string[]) {
@@ -205,7 +208,9 @@ export class LearningService {
     const removedLessons = [...storedPaths.entries()].filter(
       ([lessonId]) => lessonId && !retainedLessonIds.has(lessonId),
     );
+    const wasPublished = course.status === 'published';
     Object.assign(course, dto, { modules, currency: 'USD' });
+    const meaningfulUpdate = course.isModified();
     const saved = await course.save();
     if (removedLessons.length) {
       const cleanup = await Promise.allSettled([
@@ -222,6 +227,24 @@ export class LearningService {
           `media.cleanup.incomplete courseId=${course._id.toString()}`,
         );
     }
+    if (wasPublished && meaningfulUpdate) {
+      const recipients = await this.notifications.courseEnrolleeIds(
+        id,
+        user.id,
+      );
+      const version = String(saved.get('__v'));
+      await this.notifications.createManyNotifications(
+        recipients.map((recipientId) => ({
+          recipientId,
+          actorId: user.id,
+          type: NotificationType.COURSE_UPDATED,
+          title: 'An enrolled course was updated',
+          entityType: 'course' as const,
+          entityId: id,
+          dedupeKey: `course-updated:${id}:${version}`,
+        })),
+      );
+    }
     return saved;
   }
 
@@ -233,8 +256,28 @@ export class LearningService {
       throw new BadRequestException(
         'Add at least one lesson before publishing.',
       );
+    const wasPublished = course.status === 'published';
     course.status = 'published';
-    return course.save();
+    const saved = await course.save();
+    if (!wasPublished) {
+      const tagIds = course.tagIds.map((tagId) => tagId.toString());
+      const recipients = await this.notifications.recipientsFollowingTags(
+        tagIds,
+        user.id,
+      );
+      await this.notifications.createManyNotifications(
+        recipients.map((recipientId) => ({
+          recipientId,
+          actorId: user.id,
+          type: NotificationType.COURSE_PUBLISHED,
+          title: 'A new course matches your interests',
+          entityType: 'course' as const,
+          entityId: id,
+          dedupeKey: `course-published:${id}`,
+        })),
+      );
+    }
+    return saved;
   }
 
   async hasCourseAccess(
@@ -596,9 +639,35 @@ export class LearningService {
     } catch {
       throw new BadRequestException('Stripe signature verification failed.');
     }
+    if (event.type === 'checkout.session.expired') {
+      const checkout = event.data.object as Stripe.Checkout.Session;
+      const payment = await this.payments.findOne({ sessionId: checkout.id });
+      if (!payment) return { received: true };
+      const updated = await this.payments.updateOne(
+        { _id: payment._id, status: 'pending' },
+        { $set: { status: 'failed', eventId: event.id } },
+      );
+      if (
+        updated.modifiedCount === 1 ||
+        (payment.status === 'failed' && payment.eventId === event.id)
+      )
+        await this.notifications.createNotification({
+          recipientId: payment.userId.toString(),
+          type: NotificationType.PAYMENT_FAILED,
+          title: 'Your course checkout expired',
+          entityType: 'course',
+          entityId: payment.courseId.toString(),
+          metadata: { sessionId: checkout.id },
+          dedupeKey: `payment-failed:${event.id}`,
+          allowSelf: true,
+        });
+      return { received: true };
+    }
     if (event.type !== 'checkout.session.completed') return { received: true };
     const checkout = event.data.object as Stripe.Checkout.Session;
     let duplicate = false;
+    let fulfilled:
+      { userId: string; courseId: string; sessionId: string } | undefined;
     await this.connection.transaction(async (session) => {
       const payment = await this.payments
         .findOne({ sessionId: checkout.id })
@@ -609,6 +678,11 @@ export class LearningService {
         );
       if (payment.status === 'paid' || payment.eventId === event.id) {
         duplicate = true;
+        fulfilled = {
+          userId: payment.userId.toString(),
+          courseId: payment.courseId.toString(),
+          sessionId: checkout.id,
+        };
         return;
       }
       if (
@@ -630,6 +704,11 @@ export class LearningService {
         duplicate = true;
         return;
       }
+      fulfilled = {
+        userId: payment.userId.toString(),
+        courseId: payment.courseId.toString(),
+        sessionId: checkout.id,
+      };
       await this.enrolments.updateOne(
         { userId: payment.userId, courseId: payment.courseId },
         {
@@ -645,6 +724,17 @@ export class LearningService {
     this.logger.log(
       `payment.webhook.fulfilled eventId=${event.id} sessionId=${checkout.id} duplicate=${duplicate}`,
     );
+    if (fulfilled)
+      await this.notifications.createNotification({
+        recipientId: fulfilled.userId,
+        type: NotificationType.PAYMENT_SUCCESS,
+        title: 'Payment confirmed — your course is ready',
+        entityType: 'course',
+        entityId: fulfilled.courseId,
+        metadata: { sessionId: fulfilled.sessionId },
+        dedupeKey: `payment-success:${event.id}`,
+        allowSelf: true,
+      });
     return duplicate ? { received: true, duplicate: true } : { received: true };
   }
 }

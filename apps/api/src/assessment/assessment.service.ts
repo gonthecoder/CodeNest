@@ -29,6 +29,7 @@ import { Model, Types } from 'mongoose';
 import { z } from 'zod';
 import { AuthUser } from '../common';
 import { RecommendationService } from '../recommendations/recommendation.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   Course,
   DIFFICULTIES,
@@ -36,6 +37,7 @@ import {
   QuestionBankItem,
   Quiz,
   QuizAttempt,
+  NotificationType,
   Tag,
 } from '../schemas';
 
@@ -108,6 +110,7 @@ export class AssessmentService {
     @InjectModel(Tag.name) private readonly tags: Model<Tag>,
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     private readonly recommendations: RecommendationService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private async requireTutorQuestion(id: string, user: AuthUser) {
@@ -283,7 +286,26 @@ export class AssessmentService {
       throw new BadRequestException(
         "Quiz topics must include every selected question's topic.",
       );
-    return this.quizzes.create({ ...dto, tutorId: user.id, published: true });
+    const quiz = await this.quizzes.create({
+      ...dto,
+      tutorId: user.id,
+      published: true,
+    });
+    const recipients = dto.courseId
+      ? await this.notifications.courseEnrolleeIds(dto.courseId, user.id)
+      : await this.notifications.recipientsFollowingTags(dto.tagIds, user.id);
+    await this.notifications.createManyNotifications(
+      recipients.map((recipientId) => ({
+        recipientId,
+        actorId: user.id,
+        type: NotificationType.QUIZ_AVAILABLE,
+        title: 'A new quiz is available',
+        entityType: 'quiz' as const,
+        entityId: quiz._id.toString(),
+        dedupeKey: `quiz-available:${quiz._id.toString()}`,
+      })),
+    );
+    return quiz;
   }
 
   async listQuizzes() {
@@ -381,6 +403,17 @@ export class AssessmentService {
       answers: dto.answers,
       score,
       tagScores,
+    });
+    await this.notifications.createNotification({
+      recipientId: user.id,
+      actorId: user.id,
+      type: NotificationType.QUIZ_RESULT,
+      title: 'Your quiz result is available',
+      entityType: 'quiz',
+      entityId: id,
+      metadata: { score, attemptId: attempt._id.toString() },
+      dedupeKey: `quiz-result:${attempt._id.toString()}`,
+      allowSelf: true,
     });
     const feedback = questions.map((question) => ({
       questionId: question._id.toString(),

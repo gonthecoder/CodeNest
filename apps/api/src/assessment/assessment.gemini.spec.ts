@@ -14,6 +14,7 @@ describe('Gemini question generation boundary', () => {
     tags as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   const originalFetch = global.fetch;
   const originalKey = process.env.GEMINI_API_KEY;

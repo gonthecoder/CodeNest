@@ -13,6 +13,8 @@ import {
   LessonProgressSchema,
   MediaUpload,
   MediaUploadSchema,
+  Notification,
+  NotificationSchema,
   Payment,
   PaymentSchema,
   Question,
@@ -52,6 +54,7 @@ const models = [
   { name: QuestionBankItem.name, schema: QuestionBankItemSchema },
   { name: Quiz.name, schema: QuizSchema },
   { name: QuizAttempt.name, schema: QuizAttemptSchema },
+  { name: Notification.name, schema: NotificationSchema },
 ];
 
 @Module({

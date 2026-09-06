@@ -44,6 +44,7 @@ describe('Stripe webhook fulfilment', () => {
       work(session),
     ),
   };
+  const notifications = { createNotification: jest.fn() };
   const service = new LearningService(
     {} as never,
     {} as never,
@@ -52,6 +53,7 @@ describe('Stripe webhook fulfilment', () => {
     payments as never,
     connection as never,
     {} as never,
+    notifications as never,
   );
 
   beforeEach(() => {
@@ -61,6 +63,7 @@ describe('Stripe webhook fulfilment', () => {
     });
     payments.updateOne.mockResolvedValue({ modifiedCount: 1 });
     enrolments.updateOne.mockResolvedValue({ upsertedCount: 1 });
+    notifications.createNotification.mockResolvedValue(undefined);
     jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
       webhooks: { constructEvent: () => checkoutEvent(payment) },
     } as never);
@@ -83,6 +86,12 @@ describe('Stripe webhook fulfilment', () => {
       expect.anything(),
       expect.anything(),
       { upsert: true, session },
+    );
+    expect(notifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: payment.userId.toString(),
+        entityId: payment.courseId.toString(),
+      }),
     );
   });
 
