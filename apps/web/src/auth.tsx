@@ -43,6 +43,7 @@ type AuthState = {
   setSession: (token: string, user: User) => void;
   refresh: () => Promise<void>;
 };
+type Session = { accessToken: string; user: User };
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -68,6 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [queryClient],
   );
+  const hydrateUser = useCallback(async (session: Session) => {
+    return request<User>('/me', session.accessToken).catch(() => session.user);
+  }, []);
   const clearSession = useCallback(() => {
     authVersion.current += 1;
     identity.current = null;
@@ -79,21 +83,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => {
     if (refreshPromise.current) return refreshPromise.current;
     const version = authVersion.current;
-    const pending = request<{ accessToken: string; user: User }>(
-      '/auth/refresh',
-      null,
-      { method: 'POST' },
-    )
-      .then((session) => {
+    const pending = request<Session>('/auth/refresh', null, {
+      method: 'POST',
+    })
+      .then(async (session) => {
+        if (version !== authVersion.current) return;
+        const hydratedUser = await hydrateUser(session);
         if (version === authVersion.current)
-          setSession(session.accessToken, session.user);
+          setSession(session.accessToken, hydratedUser);
       })
       .finally(() => {
         if (refreshPromise.current === pending) refreshPromise.current = null;
       });
     refreshPromise.current = pending;
     return pending;
-  }, [setSession]);
+  }, [hydrateUser, setSession]);
   useEffect(() => {
     if (refreshStarted.current) return;
     refreshStarted.current = true;
@@ -120,12 +124,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh,
       async signIn(email, password) {
         authVersion.current += 1;
-        const session = await request<{ accessToken: string; user: User }>(
-          '/auth/login',
-          null,
-          { method: 'POST', body: JSON.stringify({ email, password }) },
-        );
-        setSession(session.accessToken, session.user);
+        const version = authVersion.current;
+        const session = await request<Session>('/auth/login', null, {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        const hydratedUser = await hydrateUser(session);
+        if (version === authVersion.current)
+          setSession(session.accessToken, hydratedUser);
       },
       async register(data) {
         return request<RegistrationResult>('/auth/register', null, {
@@ -139,7 +145,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await logout.catch(() => undefined);
       },
     }),
-    [user, token, loading, refresh, setSession, clearSession],
+    [
+      user,
+      token,
+      loading,
+      refresh,
+      hydrateUser,
+      setSession,
+      clearSession,
+    ],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -30,6 +30,7 @@ function SessionProbe({ nextUser }: { nextUser: User }) {
   return (
     <>
       <span>{user?.displayName || 'loading'}</span>
+      <span data-testid="avatar-url">{user?.avatarUrl || 'no-avatar'}</span>
       <button onClick={() => setSession('next-token', nextUser)}>switch</button>
     </>
   );
@@ -40,12 +41,17 @@ describe('AuthProvider session isolation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockedRequest.mockResolvedValue({ accessToken: 'token', user: firstUser });
+    mockedRequest.mockImplementation(async (path) => {
+      if (path === '/auth/refresh')
+        return { accessToken: 'token', user: firstUser };
+      if (path === '/me') return firstUser;
+      throw new Error(`Unexpected request: ${path}`);
+    });
   });
 
   afterEach(cleanup);
 
-  it('deduplicates the StrictMode startup refresh', async () => {
+  it('deduplicates the StrictMode startup refresh and hydrates the profile once', async () => {
     const client = new QueryClient();
     render(
       <StrictMode>
@@ -58,7 +64,43 @@ describe('AuthProvider session isolation', () => {
     );
 
     await screen.findByText('First User');
-    expect(mockedRequest).toHaveBeenCalledTimes(1);
+    expect(mockedRequest).toHaveBeenCalledTimes(2);
+    expect(mockedRequest).toHaveBeenCalledWith('/auth/refresh', null, {
+      method: 'POST',
+    });
+    expect(mockedRequest).toHaveBeenCalledWith('/me', 'token');
+  });
+
+  it('restores the signed avatar URL after a startup refresh', async () => {
+    const client = new QueryClient();
+    const hydratedUser = {
+      ...firstUser,
+      hasAvatar: true,
+      avatarUrl: 'https://r2.example/avatar.jpg',
+    };
+    mockedRequest.mockImplementation(async (path) => {
+      if (path === '/auth/refresh')
+        return {
+          accessToken: 'token',
+          user: { ...hydratedUser, avatarUrl: undefined },
+        };
+      if (path === '/me') return hydratedUser;
+      throw new Error(`Unexpected request: ${path}`);
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <SessionProbe nextUser={firstUser} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('avatar-url').textContent).toBe(
+        'https://r2.example/avatar.jpg',
+      ),
+    );
   });
 
   it('clears user-specific query data when account or role changes', async () => {

@@ -70,8 +70,8 @@ const AdminPage = lazy(() =>
   })),
 );
 const ProfilePage = lazy(() =>
-  import('./features/profile/ProfilePage').then((module) => ({
-    default: module.ProfilePage,
+  import('./features/profile/ProfileRoutePage').then((module) => ({
+    default: module.ProfileRoutePage,
   })),
 );
 const PublicProfilePage = lazy(() =>
