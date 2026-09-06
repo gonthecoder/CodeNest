@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -8,22 +9,41 @@ import { errorText } from '../../utils/format';
 
 export function ProfileAvatarRemoval() {
   const { user, token, setSession } = useAuth();
+  const queryClient = useQueryClient();
   const [target, setTarget] = useState<Element | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const findTarget = () =>
-      setTarget(document.querySelector('.profile-masthead-actions'));
+    const syncActions = () => {
+      const actions = document.querySelector('.profile-masthead-actions');
+      setTarget(actions);
+      const changePhoto = actions?.querySelector(
+        'button.secondary',
+      ) as HTMLButtonElement | null;
+      setUploading(Boolean(changePhoto?.disabled));
+    };
 
-    findTarget();
-    const observer = new MutationObserver(findTarget);
-    observer.observe(document.body, { childList: true, subtree: true });
+    syncActions();
+    const observer = new MutationObserver(syncActions);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['disabled'],
+    });
     return () => observer.disconnect();
   }, []);
 
   if (!user?.hasAvatar || !target) return null;
+
+  const openConfirmation = () => {
+    if (uploading || removing) return;
+    setError('');
+    setConfirming(true);
+  };
 
   const removeAvatar = async () => {
     setRemoving(true);
@@ -33,6 +53,9 @@ export function ProfileAvatarRemoval() {
         method: 'DELETE',
       });
       setSession(token || '', updated);
+      await queryClient.invalidateQueries({
+        queryKey: ['public-profile', user.id],
+      });
       setConfirming(false);
     } catch (caught) {
       setError(errorText(caught));
@@ -46,11 +69,11 @@ export function ProfileAvatarRemoval() {
       <button
         className="button danger"
         type="button"
-        disabled={removing}
-        onClick={() => setConfirming(true)}
+        disabled={uploading || removing}
+        onClick={openConfirmation}
       >
         <Trash2 size={17} aria-hidden="true" />
-        Remove photo
+        {uploading ? 'Upload in progress…' : 'Remove photo'}
       </button>
       <Modal
         open={confirming}
