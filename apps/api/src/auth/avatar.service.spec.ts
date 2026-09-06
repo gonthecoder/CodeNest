@@ -57,13 +57,6 @@ describe('AvatarService', () => {
     users.findById.mockResolvedValue(user);
     storage.delete.mockRejectedValue(new Error('R2 unavailable'));
     auth.profile.mockResolvedValue({ id: 'student-1', hasAvatar: false });
-    const warn = jest
-      .spyOn(
-        service as unknown as { logger: { warn: (message: string) => void } },
-        'logger',
-        'get',
-      )
-      .mockReturnValue({ warn: jest.fn() });
 
     await expect(service.remove('student-1')).resolves.toEqual({
       id: 'student-1',
@@ -72,6 +65,5 @@ describe('AvatarService', () => {
 
     expect(user.avatarPath).toBe('');
     expect(auth.profile).toHaveBeenCalledWith('student-1');
-    warn.mockRestore();
   });
 });
