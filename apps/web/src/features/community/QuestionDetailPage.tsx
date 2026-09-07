@@ -17,7 +17,7 @@ import {
   VoteBox,
 } from '../../components/content/Content';
 import { Page } from '../../components/layout/AppShell';
-import { Alert, Loading } from '../../components/ui/Feedback';
+import { Alert, Loading, Toast } from '../../components/ui/Feedback';
 import { Modal } from '../../components/ui/Modal';
 import type {
   Answer,
@@ -157,12 +157,8 @@ export function QuestionDetailPage() {
       <Link className="back-link" to="/questions">
         ← Back to community
       </Link>
-      {error && <Alert>{error}</Alert>}
-      {notice && (
-        <p className="success-message" role="status">
-          {notice}
-        </p>
-      )}
+      <Toast message={notice} tone="success" onDismiss={() => setNotice('')} />
+      <Toast message={error} tone="error" onDismiss={() => setError('')} />
       <article className="detail-card">
         <div className="detail-grid">
           <VoteBox

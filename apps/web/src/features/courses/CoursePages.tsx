@@ -6,7 +6,12 @@ import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Markdown, TagPills } from '../../components/content/Content';
 import { Page } from '../../components/layout/AppShell';
-import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import {
+  Alert,
+  EmptyState,
+  Loading,
+  Toast,
+} from '../../components/ui/Feedback';
 import type { Course, Enrolment, Tag } from '../../types/models';
 import { errorText, formatPrice } from '../../utils/format';
 
@@ -141,7 +146,10 @@ export function CourseDetailPage() {
   const { token, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [message, setMessage] = useState('');
+  const [feedback, setFeedback] = useState<{
+    message: string;
+    tone: 'success' | 'error';
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const {
     data: course,
@@ -166,7 +174,7 @@ export function CourseDetailPage() {
     }
     if (!course) return;
     setBusy(true);
-    setMessage('');
+    setFeedback(null);
     try {
       if (course.priceCents === 0) {
         const result = await request<{ message: string }>(
@@ -175,17 +183,21 @@ export function CourseDetailPage() {
           { method: 'POST' },
         );
         await queryClient.invalidateQueries({ queryKey: ['enrolments'] });
-        setMessage(result.message);
+        setFeedback({ message: result.message, tone: 'success' });
       } else {
         const result = await request<{
           checkoutUrl?: string;
           message?: string;
         }>(`/courses/${id}/checkout`, token, { method: 'POST' });
         if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
-        else setMessage(result.message || 'You are already enrolled.');
+        else
+          setFeedback({
+            message: result.message || 'You are already enrolled.',
+            tone: 'success',
+          });
       }
     } catch (caught) {
-      setMessage(errorText(caught));
+      setFeedback({ message: errorText(caught), tone: 'error' });
     } finally {
       setBusy(false);
     }
@@ -230,7 +242,11 @@ export function CourseDetailPage() {
               'Approved tutor'
             )}
           </p>
-          {message && <Alert>{message}</Alert>}
+          <Toast
+            message={feedback?.message || ''}
+            tone={feedback?.tone || 'success'}
+            onDismiss={() => setFeedback(null)}
+          />
           {authLoading ? (
             <button className="button" type="button" disabled>
               Checking your enrolment…

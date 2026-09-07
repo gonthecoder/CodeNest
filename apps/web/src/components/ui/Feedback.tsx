@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { AlertCircle, LoaderCircle } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { AlertCircle, CheckCircle2, LoaderCircle, X } from 'lucide-react';
 
 export function Loading() {
   return (
@@ -19,6 +20,65 @@ export function Alert({ children }: { children: ReactNode }) {
       <AlertCircle size={19} aria-hidden="true" />
       <span>{children}</span>
     </div>
+  );
+}
+
+export function Toast({
+  message,
+  tone,
+  onDismiss,
+}: {
+  message: string;
+  tone: 'success' | 'error';
+  onDismiss: () => void;
+}) {
+  const [leaving, setLeaving] = useState(false);
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+
+  useEffect(() => {
+    if (!message) return;
+    setLeaving(false);
+    const visibleFor = tone === 'success' ? 4_000 : 5_000;
+    const fade = window.setTimeout(() => setLeaving(true), visibleFor);
+    const dismiss = window.setTimeout(
+      () => dismissRef.current(),
+      visibleFor + 240,
+    );
+    return () => {
+      window.clearTimeout(fade);
+      window.clearTimeout(dismiss);
+    };
+  }, [message, tone]);
+
+  if (!message) return null;
+  const Icon = tone === 'success' ? CheckCircle2 : AlertCircle;
+  const label = tone === 'success' ? 'Success' : 'Error';
+
+  return createPortal(
+    <div className="toast-region">
+      <div
+        className={`feedback-toast ${tone}${leaving ? ' is-leaving' : ''}`}
+        role={tone === 'error' ? 'alert' : 'status'}
+        aria-live={tone === 'error' ? 'assertive' : 'polite'}
+        aria-atomic="true"
+      >
+        <Icon className="feedback-toast-icon" size={21} aria-hidden="true" />
+        <span className="feedback-toast-copy">
+          <strong>{label}</strong>
+          <span>{message}</span>
+        </span>
+        <button
+          className="feedback-toast-close"
+          type="button"
+          aria-label={`Dismiss ${label.toLowerCase()} message`}
+          onClick={onDismiss}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

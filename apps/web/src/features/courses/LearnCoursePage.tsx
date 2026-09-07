@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
-import { Alert, Loading } from '../../components/ui/Feedback';
+import { Alert, Loading, Toast } from '../../components/ui/Feedback';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { Course } from '../../types/models';
 import { errorText } from '../../utils/format';
@@ -101,7 +101,7 @@ export function LearnCoursePage() {
           <ProgressBar value={overall} label="Course progress" />
         </div>
       </div>
-      {message && <Alert>{message}</Alert>}
+      <Toast message={message} tone="error" onDismiss={() => setMessage('')} />
       <div className="lesson-layout">
         <aside className="lesson-nav" aria-label="Course lessons">
           {data.course.modules?.map((module) => (

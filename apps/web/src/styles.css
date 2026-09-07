@@ -22,6 +22,12 @@
   --color-surface: #ffffff;
   --color-border: #d5dae2;
   --color-danger: #a33a46;
+  --color-success-text: #14532d;
+  --color-success-surface: #f0fdf4;
+  --color-success-border: #86efac;
+  --color-error-text: #991b1b;
+  --color-error-surface: #fef2f2;
+  --color-error-border: #fca5a5;
   --shadow-xs: 0 1px 2px rgb(15 23 42 / 4%);
   --shadow-sm: 0 4px 14px rgb(15 23 42 / 5%);
   --shadow-md: 0 10px 28px rgb(15 23 42 / 7%);
@@ -30,6 +36,7 @@
   --radius-md: 0.45rem;
   --radius-lg: 0.6rem;
   --radius-xl: 0.75rem;
+  --z-toast: 1000;
 }
 
 * {
@@ -1069,6 +1076,95 @@ svg {
   color: #0c6855;
   background: #e6f8f2;
   border: 1px solid #b8eadb;
+}
+.toast-region {
+  position: fixed;
+  z-index: var(--z-toast);
+  top: 1rem;
+  right: 1rem;
+  width: min(26rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+.feedback-toast {
+  width: 100%;
+  min-height: 64px;
+  padding: 0.8rem 0.75rem 0.8rem 0.9rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 0.7rem;
+  border: 1px solid;
+  border-radius: 0.8rem;
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  animation: feedback-toast-in 220ms ease-out both;
+}
+.feedback-toast.success {
+  color: var(--color-success-text);
+  background: var(--color-success-surface);
+  border-color: var(--color-success-border);
+}
+.feedback-toast.error {
+  color: var(--color-error-text);
+  background: var(--color-error-surface);
+  border-color: var(--color-error-border);
+}
+.feedback-toast.is-leaving {
+  animation: feedback-toast-out 220ms ease-in both;
+}
+.feedback-toast-icon {
+  align-self: start;
+  margin-top: 0.15rem;
+}
+.feedback-toast-copy {
+  min-width: 0;
+  display: grid;
+  gap: 0.1rem;
+  line-height: 1.4;
+}
+.feedback-toast-copy strong {
+  color: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.feedback-toast-copy > span {
+  overflow-wrap: anywhere;
+}
+.feedback-toast-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0.55rem;
+  cursor: pointer;
+}
+.feedback-toast-close:hover,
+.feedback-toast-close:focus-visible {
+  background: rgb(15 34 55 / 8%);
+}
+@keyframes feedback-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes feedback-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@media (max-width: 600px) {
+  .toast-region {
+    top: 0.75rem;
+    right: 0.75rem;
+    width: calc(100vw - 1.5rem);
+  }
 }
 .auth-delivery-recovery {
   display: grid;
