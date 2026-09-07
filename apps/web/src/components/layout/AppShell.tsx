@@ -111,12 +111,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </span>
                 </Link>
                 <button
-                  className="text-button"
+                  className="text-button sign-out-button"
                   type="button"
                   aria-label="Sign out"
+                  title="Sign out"
                   onClick={logout}
                 >
-                  <LogOut size={17} aria-hidden="true" /> <span>Sign out</span>
+                  <LogOut size={18} aria-hidden="true" />
+                  <span className="sign-out-label">Sign out</span>
                 </button>
               </>
             ) : (

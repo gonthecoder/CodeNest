@@ -3774,6 +3774,27 @@ h4 {
   border-radius: 0.18rem;
 }
 
+.sign-out-button {
+  width: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+  color: #52657a;
+  background: #fff;
+  border: 1px solid #d0d9e4;
+  border-radius: 0.3rem;
+  white-space: nowrap;
+}
+
+.sign-out-button .sign-out-label {
+  display: none;
+}
+
+.sign-out-button:hover {
+  color: var(--color-danger);
+  background: #faeaec;
+  border-color: #e6bdc3;
+}
+
 .site-footer {
   color: #cbd5e1;
   background: #102c4b;
@@ -5301,6 +5322,21 @@ h4 {
 @media (max-width: 820px) {
   .profile-masthead {
     grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sign-out-button {
+    width: 100%;
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    gap: 0.55rem;
+    padding-inline: 0.72rem;
+    color: #42546a;
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .sign-out-button .sign-out-label {
+    display: inline;
   }
 
   .profile-masthead-actions {
