@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { request } from '../../../api';
-import { Alert, EmptyState } from '../../../components/ui/Feedback';
+import { EmptyState, Toast } from '../../../components/ui/Feedback';
 import type { BankItem, Tag } from '../../../types/models';
 import { errorText } from '../../../utils/format';
 
@@ -163,12 +163,12 @@ export function QuestionBankWorkspace({
             <option value="rejected">Rejected</option>
           </select>
         </div>
-        {message && (
-          <p className="success-message" role="status">
-            {message}
-          </p>
-        )}
-        {error && <Alert>{error}</Alert>}
+        <Toast
+          message={message}
+          tone="success"
+          onDismiss={() => setMessage('')}
+        />
+        <Toast message={error} tone="error" onDismiss={() => setError('')} />
         <div className="bank-card-list">
           {visible.map((item) =>
             editingId === item._id ? (
@@ -180,9 +180,13 @@ export function QuestionBankWorkspace({
                 onSaved={async () => {
                   await reload();
                   setEditingId('');
+                  setError('');
                   setMessage('Question changes saved as a draft.');
                 }}
-                onError={setError}
+                onError={(nextError) => {
+                  setMessage('');
+                  setError(nextError);
+                }}
               />
             ) : (
               <article className="bank-card" key={item._id}>

@@ -12,6 +12,7 @@ describe('CommunityService accepted answers', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -64,6 +65,7 @@ describe('CommunityService vote state', () => {
       votes as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await expect(
@@ -79,5 +81,45 @@ describe('CommunityService vote state', () => {
       ),
     ).resolves.toEqual({ voteScore: 1, activeVote: -1 });
     expect(existing.value).toBe(-1);
+  });
+});
+
+describe('CommunityService answer notifications', () => {
+  it('notifies the question author after an answer is saved', async () => {
+    const authorId = new Types.ObjectId();
+    const actorId = new Types.ObjectId().toString();
+    const questionId = new Types.ObjectId().toString();
+    const answerId = new Types.ObjectId();
+    const questions = {
+      findOne: jest.fn().mockResolvedValue({ authorId }),
+      findByIdAndUpdate: jest.fn().mockResolvedValue(undefined),
+    };
+    const answers = {
+      create: jest.fn().mockResolvedValue({ _id: answerId }),
+    };
+    const notifications = { createNotification: jest.fn() };
+    const service = new CommunityService(
+      questions as never,
+      answers as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      notifications as never,
+    );
+
+    await service.answer(
+      questionId,
+      { id: actorId, role: 'student', email: 'actor@example.com' },
+      { body: 'A useful answer.' },
+    );
+
+    expect(notifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: authorId.toString(),
+        actorId,
+        entityId: questionId,
+      }),
+    );
   });
 });

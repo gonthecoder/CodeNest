@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Check, CircleHelp, ListChecks } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { request } from '../../../api';
-import { Alert, EmptyState } from '../../../components/ui/Feedback';
+import { EmptyState, Toast } from '../../../components/ui/Feedback';
 import type { BankItem, Course, Quiz, Tag } from '../../../types/models';
 import { errorText } from '../../../utils/format';
 
@@ -87,12 +87,12 @@ export function QuizBuilder({
             </p>
           </div>
         </div>
-        {message && (
-          <p className="success-message" role="status">
-            {message}
-          </p>
-        )}
-        {error && <Alert>{error}</Alert>}
+        <Toast
+          message={message}
+          tone="success"
+          onDismiss={() => setMessage('')}
+        />
+        <Toast message={error} tone="error" onDismiss={() => setError('')} />
         <label>
           Quiz title
           <input

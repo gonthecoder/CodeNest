@@ -14,6 +14,7 @@ import { DatabaseModule } from './database/database.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
 import { validateEnvironment } from './config';
 import { HealthModule } from './health/health.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { HealthModule } from './health/health.module';
     AssessmentModule,
     AdminModule,
     HealthModule,
+    NotificationsModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

@@ -1,6 +1,24 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
+export enum NotificationType {
+  QUESTION_ANSWERED = 'QUESTION_ANSWERED',
+  ANSWER_REPLIED = 'ANSWER_REPLIED',
+  TUTOR_APPLICATION_PENDING = 'TUTOR_APPLICATION_PENDING',
+  COURSE_ENROLLED = 'COURSE_ENROLLED',
+  COURSE_PUBLISHED = 'COURSE_PUBLISHED',
+  COURSE_UPDATED = 'COURSE_UPDATED',
+  QUIZ_AVAILABLE = 'QUIZ_AVAILABLE',
+  QUIZ_RESULT = 'QUIZ_RESULT',
+  PAYMENT_SUCCESS = 'PAYMENT_SUCCESS',
+  PAYMENT_FAILED = 'PAYMENT_FAILED',
+  AI_RECOMMENDATION = 'AI_RECOMMENDATION',
+  SYSTEM = 'SYSTEM',
+}
+
+export type NotificationEntityType =
+  'question' | 'course' | 'quiz' | 'payment' | 'recommendation' | 'system';
+
 export type Role = 'student' | 'tutor' | 'admin';
 export type Level = 'beginner' | 'intermediate' | 'advanced';
 export const DIFFICULTIES: Level[] = ['beginner', 'intermediate', 'advanced'];
@@ -311,3 +329,37 @@ export class QuizAttempt {
   @Prop({ type: Map, of: Number, default: {} }) tagScores!: Map<string, number>;
 }
 export const QuizAttemptSchema = SchemaFactory.createForClass(QuizAttempt);
+
+@Schema({ timestamps: true })
+export class Notification {
+  createdAt!: Date;
+  updatedAt!: Date;
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
+  recipientId!: Types.ObjectId;
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
+  actorId?: Types.ObjectId;
+  @Prop({ enum: NotificationType, required: true })
+  type!: NotificationType;
+  @Prop({ required: true, trim: true, maxlength: 180 })
+  title!: string;
+  @Prop({
+    enum: ['question', 'course', 'quiz', 'payment', 'recommendation', 'system'],
+    required: true,
+  })
+  entityType!: NotificationEntityType;
+  @Prop({ type: SchemaTypes.ObjectId })
+  entityId?: Types.ObjectId;
+  @Prop({ type: SchemaTypes.Mixed, default: {} })
+  metadata!: Record<string, string | number | boolean>;
+  @Prop({ default: false })
+  isRead!: boolean;
+  @Prop()
+  readAt?: Date;
+  @Prop({ required: true })
+  dedupeKey!: string;
+}
+
+export const NotificationSchema = SchemaFactory.createForClass(Notification);
+NotificationSchema.index({ recipientId: 1, createdAt: -1 });
+NotificationSchema.index({ recipientId: 1, isRead: 1, createdAt: -1 });
+NotificationSchema.index({ dedupeKey: 1 }, { unique: true });

@@ -31,7 +31,12 @@ import { Link, useParams } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth, type User } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
-import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import {
+  Alert,
+  EmptyState,
+  Loading,
+  Toast,
+} from '../../components/ui/Feedback';
 import { Modal } from '../../components/ui/Modal';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { Course, Tag } from '../../types/models';
@@ -152,6 +157,8 @@ export function ProfilePage() {
     if (!user) return;
     const data = new FormData(event.currentTarget);
     setSaving(true);
+    setMessage('');
+    setError('');
     try {
       const updated = await request<User>('/me', token, {
         method: 'PATCH',
@@ -179,6 +186,8 @@ export function ProfilePage() {
   const saveSubjects = async () => {
     if (!user) return;
     setSaving(true);
+    setMessage('');
+    setError('');
     try {
       const updated = await request<User>('/me', token, {
         method: 'PATCH',
@@ -211,6 +220,7 @@ export function ProfilePage() {
     }
     setUploading(true);
     setError('');
+    setMessage('');
     try {
       const upload = await request<{ uploadUrl: string; uploadId: string }>(
         '/me/avatar/upload-url',
@@ -246,6 +256,8 @@ export function ProfilePage() {
   const clearData = async () => {
     if (!clearScope || !user) return;
     setClearing(true);
+    setMessage('');
+    setError('');
     try {
       const result = await request<{ message: string }>(
         `/me/learning-data/${clearScope}`,
@@ -331,16 +343,15 @@ export function ProfilePage() {
           </div>
         </header>
 
-        {(message || error || overviewError) && (
+        <Toast
+          message={message}
+          tone="success"
+          onDismiss={() => setMessage('')}
+        />
+        <Toast message={error} tone="error" onDismiss={() => setError('')} />
+        {overviewError && (
           <div className="profile-feedback">
-            {message && (
-              <p className="success-message" role="status">
-                <CheckCircle2 /> {message}
-              </p>
-            )}
-            {(error || overviewError) && (
-              <Alert>{error || errorText(overviewError)}</Alert>
-            )}
+            <Alert>{errorText(overviewError)}</Alert>
           </div>
         )}
 

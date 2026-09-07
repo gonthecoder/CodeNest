@@ -5,7 +5,12 @@ import { Link } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
-import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import {
+  Alert,
+  EmptyState,
+  Loading,
+  Toast,
+} from '../../components/ui/Feedback';
 import type { Author, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { UserManagement } from './components/UserManagement';
@@ -129,13 +134,13 @@ export function AdminPage() {
         </div>
       </div>
 
-      {message && (
-        <p className="success-message" role="status">
-          {message}
-        </p>
-      )}
-
-      {(error || loadError) && <Alert>{error || errorText(loadError)}</Alert>}
+      <Toast
+        message={message}
+        tone="success"
+        onDismiss={() => setMessage('')}
+      />
+      <Toast message={error} tone="error" onDismiss={() => setError('')} />
+      {loadError && <Alert>{errorText(loadError)}</Alert>}
 
       {isLoading ? (
         <Loading />

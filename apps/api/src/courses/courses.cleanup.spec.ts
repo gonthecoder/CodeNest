@@ -27,6 +27,7 @@ describe('LearningService course media cleanup', () => {
     {} as never,
     {} as never,
     storage as never,
+    {} as never,
   );
   const dto = {
     title: 'Secure course',
@@ -59,6 +60,7 @@ describe('LearningService course media cleanup', () => {
           ],
         },
       ],
+      isModified: jest.fn().mockReturnValue(true),
       save: jest.fn().mockResolvedValue({ saved: true }),
     };
     courses.findById.mockResolvedValue(course);

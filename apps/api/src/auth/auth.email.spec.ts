@@ -25,6 +25,10 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
     },
     storage: { configured: false },
     email: { configured: true, sendVerification: jest.fn() },
+    notifications: {
+      activeAdminIds: jest.fn().mockResolvedValue([]),
+      createManyNotifications: jest.fn().mockResolvedValue([]),
+    },
     ...overrides,
   };
   return {
@@ -43,6 +47,7 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
       dependencies.jwt as never,
       dependencies.storage as never,
       dependencies.email as never,
+      dependencies.notifications as never,
     ),
   };
 };
@@ -169,6 +174,44 @@ describe('AuthService email verification', () => {
     expect(jwt.verify).toHaveBeenCalledWith('valid-token', {
       secret: 'v'.repeat(32),
     });
+  });
+
+  it('notifies active admins after a pending tutor verifies their email', async () => {
+    const applicantId = new Types.ObjectId();
+    const user = {
+      _id: applicantId,
+      displayName: 'Tutor Applicant',
+      emailVerified: false,
+      deactivated: false,
+      requestedRole: 'tutor',
+      tutorApproval: 'pending',
+      save: jest.fn().mockResolvedValue(undefined),
+    };
+    const users = { findById: jest.fn().mockResolvedValue(user) };
+    const jwt = {
+      sign: jest.fn(),
+      verify: jest
+        .fn()
+        .mockReturnValue({ sub: applicantId.toString(), type: 'verify-email' }),
+    };
+    const adminIds = [new Types.ObjectId().toString()];
+    const notifications = {
+      activeAdminIds: jest.fn().mockResolvedValue(adminIds),
+      createManyNotifications: jest.fn().mockResolvedValue([]),
+    };
+    const { service } = serviceWith({ users, jwt, notifications });
+
+    await service.verifyEmail('valid-token');
+
+    expect(notifications.createManyNotifications).toHaveBeenCalledWith([
+      expect.objectContaining({
+        recipientId: adminIds[0],
+        actorId: applicantId.toString(),
+        type: 'TUTOR_APPLICATION_PENDING',
+        entityId: applicantId.toString(),
+        dedupeKey: `tutor-application-pending:${applicantId.toString()}`,
+      }),
+    ]);
   });
 
   it('rejects malformed, expired, and wrong-type verification tokens', async () => {

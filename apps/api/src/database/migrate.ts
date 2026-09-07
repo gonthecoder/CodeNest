@@ -10,6 +10,7 @@ import { r2MediaUploadsMigration } from './migrations/005-r2-media-uploads';
 import { googleAuthIdentityMigration } from './migrations/006-google-auth-identity';
 import { codeNestGoogleEmailVerificationMigration } from './migrations/007-codenest-google-email-verification';
 import { openReportUniquenessMigration } from './migrations/008-open-report-uniqueness';
+import { notificationsMigration } from './migrations/009-notifications';
 
 const migrations = [
   baselineMigration,
@@ -20,6 +21,7 @@ const migrations = [
   googleAuthIdentityMigration,
   codeNestGoogleEmailVerificationMigration,
   openReportUniquenessMigration,
+  notificationsMigration,
 ];
 
 async function migrate() {

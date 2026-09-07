@@ -22,6 +22,8 @@ import {
 import { FilterQuery, Model, Types } from 'mongoose';
 import { assertOwner, assertOwnerOrAdmin, AuthUser } from '../common';
 import { Answer, Comment, Question, Report, Tag, Vote } from '../schemas';
+import { NotificationType } from '../schemas';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export class QuestionDto {
   @IsString() @Length(8, 180) title!: string;
@@ -61,6 +63,7 @@ export class CommunityService {
     @InjectModel(Vote.name) private readonly votes: Model<Vote>,
     @InjectModel(Report.name) private readonly reports: Model<Report>,
     @InjectModel(Tag.name) private readonly tags: Model<Tag>,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async listTags() {
@@ -159,6 +162,15 @@ export class CommunityService {
     await this.questions.findByIdAndUpdate(questionId, {
       $inc: { answerCount: 1 },
     });
+    await this.notifications.createNotification({
+      recipientId: question.authorId.toString(),
+      actorId: user.id,
+      type: NotificationType.QUESTION_ANSWERED,
+      title: 'New answer to your question',
+      entityType: 'question',
+      entityId: questionId,
+      dedupeKey: `question-answered:${answer._id.toString()}`,
+    });
     return answer;
   }
 
@@ -218,12 +230,25 @@ export class CommunityService {
       throw new NotFoundException(
         'The item you want to comment on is unavailable.',
       );
-    return this.comments.create({
+    const comment = await this.comments.create({
       parentType,
       parentId,
       authorId: user.id,
       body: dto.body,
     });
+    if (parentType === 'answer') {
+      const answer = parent as Answer & { questionId: Types.ObjectId };
+      await this.notifications.createNotification({
+        recipientId: answer.authorId.toString(),
+        actorId: user.id,
+        type: NotificationType.ANSWER_REPLIED,
+        title: 'New reply to your answer',
+        entityType: 'question',
+        entityId: answer.questionId.toString(),
+        dedupeKey: `answer-replied:${comment._id.toString()}`,
+      });
+    }
+    return comment;
   }
 
   async updateComment(id: string, user: AuthUser, dto: CommentDto) {

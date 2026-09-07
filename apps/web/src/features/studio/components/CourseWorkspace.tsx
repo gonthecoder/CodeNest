@@ -13,7 +13,7 @@ import {
 import { useEffect, useReducer, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { request } from '../../../api';
-import { Alert, EmptyState } from '../../../components/ui/Feedback';
+import { EmptyState, Toast } from '../../../components/ui/Feedback';
 import type { Course, Tag } from '../../../types/models';
 import { errorText, formatPrice } from '../../../utils/format';
 import { uploadVideoMultipart } from '../../../utils/multipartUpload';
@@ -252,12 +252,12 @@ export function CourseWorkspace({
         )}
       </aside>
       <div className="workspace-editor">
-        {message && (
-          <p className="success-message" role="status">
-            {message}
-          </p>
-        )}
-        {error && <Alert>{error}</Alert>}
+        <Toast
+          message={message}
+          tone="success"
+          onDismiss={() => setMessage('')}
+        />
+        <Toast message={error} tone="error" onDismiss={() => setError('')} />
         {creating ? (
           <CreateCourseForm
             tags={tags}
@@ -271,7 +271,10 @@ export function CourseWorkspace({
               );
             }}
             onCancel={courses.length ? () => setCreating(false) : undefined}
-            onError={setError}
+            onError={(nextError) => {
+              setMessage('');
+              setError(nextError);
+            }}
           />
         ) : selected ? (
           <CourseEditor
@@ -282,7 +285,10 @@ export function CourseWorkspace({
             token={token}
             onReload={reload}
             setMessage={setMessage}
-            setError={setError}
+            setError={(nextError) => {
+              setMessage('');
+              setError(nextError);
+            }}
           />
         ) : null}
       </div>

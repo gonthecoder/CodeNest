@@ -119,3 +119,38 @@ export type Recommendation = {
   explanation: string;
   disclaimer: string;
 };
+
+export type NotificationType =
+  | 'QUESTION_ANSWERED'
+  | 'ANSWER_REPLIED'
+  | 'TUTOR_APPLICATION_PENDING'
+  | 'COURSE_ENROLLED'
+  | 'COURSE_PUBLISHED'
+  | 'COURSE_UPDATED'
+  | 'QUIZ_AVAILABLE'
+  | 'QUIZ_RESULT'
+  | 'PAYMENT_SUCCESS'
+  | 'PAYMENT_FAILED'
+  | 'AI_RECOMMENDATION'
+  | 'SYSTEM';
+
+export type Notification = {
+  id: string;
+  recipientId: string;
+  actor: {
+    id: string;
+    displayName: string;
+    avatarUrl?: string;
+  } | null;
+  type: NotificationType;
+  title: string;
+  entityType:
+    'question' | 'course' | 'quiz' | 'payment' | 'recommendation' | 'system';
+  entityId?: string;
+  entityLabel?: string;
+  metadata: Record<string, string | number | boolean>;
+  isRead: boolean;
+  readAt?: string;
+  createdAt: string;
+  isAvailable: boolean;
+};
