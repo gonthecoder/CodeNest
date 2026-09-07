@@ -123,6 +123,8 @@ export type Recommendation = {
 export type NotificationType =
   | 'QUESTION_ANSWERED'
   | 'ANSWER_REPLIED'
+  | 'TUTOR_APPLICATION_PENDING'
+  | 'COURSE_ENROLLED'
   | 'COURSE_PUBLISHED'
   | 'COURSE_UPDATED'
   | 'QUIZ_AVAILABLE'

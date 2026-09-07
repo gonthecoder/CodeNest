@@ -43,9 +43,11 @@ import {
   RefreshSession,
   Tag,
   User,
+  NotificationType,
 } from '../schemas';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { summarizeLessonProgress } from '../courses/learning-progress';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export class RegisterDto {
   @IsString() @Length(2, 80) displayName!: string;
@@ -133,6 +135,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly storage: ObjectStorageService,
     private readonly email: EmailService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private publicUser(user: User & { _id: Types.ObjectId }) {
@@ -266,11 +269,36 @@ export class AuthService {
       if (!user.emailVerified) {
         user.emailVerified = true;
         await user.save();
+        if (user.requestedRole === 'tutor' && user.tutorApproval === 'pending')
+          await this.notifyAdminsOfTutorApplication(user);
       }
       return { message: 'Your email is verified. You can now sign in.' };
     } catch {
       throw new UnauthorizedException(
         'This verification link is invalid or expired.',
+      );
+    }
+  }
+
+  private async notifyAdminsOfTutorApplication(
+    user: User & { _id: Types.ObjectId },
+  ) {
+    try {
+      const adminIds = await this.notifications.activeAdminIds();
+      await this.notifications.createManyNotifications(
+        adminIds.map((recipientId) => ({
+          recipientId,
+          actorId: user._id.toString(),
+          type: NotificationType.TUTOR_APPLICATION_PENDING,
+          title: 'Review the pending tutor application',
+          entityType: 'system' as const,
+          entityId: user._id.toString(),
+          dedupeKey: `tutor-application-pending:${user._id.toString()}`,
+        })),
+      );
+    } catch {
+      this.logger.warn(
+        `notification.tutor-application.failed applicantId=${user._id.toString()}`,
       );
     }
   }

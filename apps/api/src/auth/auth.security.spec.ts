@@ -23,6 +23,7 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
     jwt: { sign: jest.fn().mockReturnValue('access-token') },
     storage: {},
     email: { configured: false, sendVerification: jest.fn() },
+    notifications: {},
     ...overrides,
   };
   return {
@@ -41,6 +42,7 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
       dependencies.jwt as never,
       dependencies.storage as never,
       dependencies.email as never,
+      dependencies.notifications as never,
     ),
   };
 };

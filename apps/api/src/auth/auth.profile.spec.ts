@@ -23,6 +23,7 @@ describe('AuthService profile data', () => {
   const jwt = {};
   const storage = { signedGet: jest.fn() };
   const email = { configured: false };
+  const notifications = {};
 
   const service = new AuthService(
     users as never,
@@ -38,6 +39,7 @@ describe('AuthService profile data', () => {
     jwt as never,
     storage as never,
     email as never,
+    notifications as never,
   );
 
   beforeEach(() => jest.clearAllMocks());

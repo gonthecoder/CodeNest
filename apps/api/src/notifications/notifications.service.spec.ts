@@ -162,4 +162,21 @@ describe('NotificationsService ownership and read state', () => {
     ).resolves.toBeNull();
     expect(notifications.create).not.toHaveBeenCalled();
   });
+
+  it('targets only active verified admin accounts', async () => {
+    const adminIds = [new Types.ObjectId(), new Types.ObjectId()];
+    users.find.mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockResolvedValue(adminIds.map((_id) => ({ _id }))),
+    });
+
+    await expect(service.activeAdminIds()).resolves.toEqual(
+      adminIds.map(String),
+    );
+    expect(users.find).toHaveBeenCalledWith({
+      role: 'admin',
+      deactivated: { $ne: true },
+      emailVerified: true,
+    });
+  });
 });

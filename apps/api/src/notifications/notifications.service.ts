@@ -196,6 +196,18 @@ export class NotificationsService {
     return users.map((user) => user._id.toString());
   }
 
+  async activeAdminIds() {
+    const users = await this.users
+      .find({
+        role: 'admin',
+        deactivated: { $ne: true },
+        emailVerified: true,
+      })
+      .select('_id')
+      .lean<{ _id: Types.ObjectId }[]>();
+    return users.map((user) => user._id.toString());
+  }
+
   async courseEnrolleeIds(courseId: string, actorId?: string) {
     const enrolments = await this.enrolments
       .find({

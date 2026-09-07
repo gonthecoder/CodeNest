@@ -25,6 +25,7 @@ const checkoutEvent = (payment: {
 });
 
 describe('Stripe webhook fulfilment', () => {
+  const tutorId = new Types.ObjectId();
   const payment = {
     _id: new Types.ObjectId(),
     userId: new Types.ObjectId(),
@@ -38,6 +39,7 @@ describe('Stripe webhook fulfilment', () => {
     updateOne: jest.fn(),
   };
   const enrolments = { updateOne: jest.fn() };
+  const courses = { findById: jest.fn() };
   const session = { id: 'mongo-session' };
   const connection = {
     transaction: jest.fn(async (work: (value: unknown) => Promise<void>) =>
@@ -46,7 +48,7 @@ describe('Stripe webhook fulfilment', () => {
   };
   const notifications = { createNotification: jest.fn() };
   const service = new LearningService(
-    {} as never,
+    courses as never,
     {} as never,
     enrolments as never,
     {} as never,
@@ -63,6 +65,10 @@ describe('Stripe webhook fulfilment', () => {
     });
     payments.updateOne.mockResolvedValue({ modifiedCount: 1 });
     enrolments.updateOne.mockResolvedValue({ upsertedCount: 1 });
+    courses.findById.mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockResolvedValue({ tutorId }),
+    });
     notifications.createNotification.mockResolvedValue(undefined);
     jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
       webhooks: { constructEvent: () => checkoutEvent(payment) },
@@ -92,6 +98,27 @@ describe('Stripe webhook fulfilment', () => {
         recipientId: payment.userId.toString(),
         entityId: payment.courseId.toString(),
       }),
+    );
+    expect(notifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: tutorId.toString(),
+        actorId: payment.userId.toString(),
+        type: 'COURSE_ENROLLED',
+        entityId: payment.courseId.toString(),
+        metadata: { source: 'paid' },
+      }),
+    );
+  });
+
+  it('does not notify the tutor when the enrolment already exists', async () => {
+    enrolments.updateOne.mockResolvedValue({ upsertedCount: 0 });
+
+    await service.fulfilStripeWebhook(Buffer.from('event'), 'signature');
+
+    expect(courses.findById).not.toHaveBeenCalled();
+    expect(notifications.createNotification).toHaveBeenCalledTimes(1);
+    expect(notifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'PAYMENT_SUCCESS' }),
     );
   });
 

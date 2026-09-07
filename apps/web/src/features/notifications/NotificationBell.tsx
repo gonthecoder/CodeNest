@@ -38,6 +38,9 @@ type NotificationPage = {
 const labels: Record<NotificationType, (actor?: string) => string> = {
   QUESTION_ANSWERED: (actor) => `${actor || 'Someone'} answered your question`,
   ANSWER_REPLIED: (actor) => `${actor || 'Someone'} replied to your answer`,
+  TUTOR_APPLICATION_PENDING: (actor) =>
+    `${actor || 'A user'} applied to become a tutor`,
+  COURSE_ENROLLED: (actor) => `${actor || 'A student'} enrolled in your course`,
   COURSE_PUBLISHED: (actor) => `${actor || 'A tutor'} published a new course`,
   COURSE_UPDATED: (actor) => `${actor || 'A tutor'} updated your course`,
   QUIZ_AVAILABLE: (actor) => `${actor || 'A tutor'} published a new quiz`,
@@ -51,7 +54,11 @@ const labels: Record<NotificationType, (actor?: string) => string> = {
 function iconFor(type: NotificationType) {
   if (type === 'QUESTION_ANSWERED' || type === 'ANSWER_REPLIED')
     return <MessageCircleReply size={17} aria-hidden="true" />;
-  if (type === 'COURSE_PUBLISHED' || type === 'COURSE_UPDATED')
+  if (
+    type === 'COURSE_ENROLLED' ||
+    type === 'COURSE_PUBLISHED' ||
+    type === 'COURSE_UPDATED'
+  )
     return <BookOpen size={17} aria-hidden="true" />;
   if (type === 'QUIZ_AVAILABLE' || type === 'QUIZ_RESULT')
     return <CircleHelp size={17} aria-hidden="true" />;
@@ -62,6 +69,7 @@ function iconFor(type: NotificationType) {
 
 function routeFor(notification: Notification) {
   if (!notification.isAvailable) return null;
+  if (notification.type === 'TUTOR_APPLICATION_PENDING') return '/admin';
   if (
     notification.type === 'QUESTION_ANSWERED' ||
     notification.type === 'ANSWER_REPLIED'
@@ -75,6 +83,7 @@ function routeFor(notification: Notification) {
       ? `/courses/${notification.entityId}/learn`
       : null;
   if (
+    notification.type === 'COURSE_ENROLLED' ||
     notification.type === 'COURSE_PUBLISHED' ||
     notification.type === 'COURSE_UPDATED' ||
     notification.type === 'PAYMENT_FAILED'

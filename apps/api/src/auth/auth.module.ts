@@ -11,9 +11,10 @@ import { AvatarController } from './avatar.controller';
 import { AvatarService } from './avatar.service';
 import { StorageModule } from '../storage/storage.module';
 import { EmailModule } from '../email/email.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [DatabaseModule, StorageModule, EmailModule],
+  imports: [DatabaseModule, StorageModule, EmailModule, NotificationsModule],
   controllers: [
     AuthController,
     ProfileController,

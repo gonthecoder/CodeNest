@@ -369,12 +369,37 @@ export class LearningService {
       );
     const userId = new Types.ObjectId(user.id);
     const courseId = course._id;
-    await this.enrolments.updateOne(
+    const enrolment = await this.enrolments.updateOne(
       { userId, courseId },
       { $setOnInsert: { userId, courseId, source: 'free' } },
       { upsert: true },
     );
+    if (enrolment.upsertedCount === 1)
+      await this.notifyTutorOfEnrolment(
+        courseId.toString(),
+        course.tutorId.toString(),
+        user.id,
+        'free',
+      );
     return { message: 'You are enrolled in this free course.' };
+  }
+
+  private notifyTutorOfEnrolment(
+    courseId: string,
+    tutorId: string,
+    studentId: string,
+    source: 'free' | 'paid',
+  ) {
+    return this.notifications.createNotification({
+      recipientId: tutorId,
+      actorId: studentId,
+      type: NotificationType.COURSE_ENROLLED,
+      title: 'A student enrolled in your course',
+      entityType: 'course',
+      entityId: courseId,
+      metadata: { source },
+      dedupeKey: `course-enrolled:${courseId}:${studentId}`,
+    });
   }
 
   async updateProgress(
@@ -667,7 +692,13 @@ export class LearningService {
     const checkout = event.data.object as Stripe.Checkout.Session;
     let duplicate = false;
     let fulfilled:
-      { userId: string; courseId: string; sessionId: string } | undefined;
+      | {
+          userId: string;
+          courseId: string;
+          sessionId: string;
+          enrolmentCreated: boolean;
+        }
+      | undefined;
     await this.connection.transaction(async (session) => {
       const payment = await this.payments
         .findOne({ sessionId: checkout.id })
@@ -682,6 +713,7 @@ export class LearningService {
           userId: payment.userId.toString(),
           courseId: payment.courseId.toString(),
           sessionId: checkout.id,
+          enrolmentCreated: false,
         };
         return;
       }
@@ -704,12 +736,7 @@ export class LearningService {
         duplicate = true;
         return;
       }
-      fulfilled = {
-        userId: payment.userId.toString(),
-        courseId: payment.courseId.toString(),
-        sessionId: checkout.id,
-      };
-      await this.enrolments.updateOne(
+      const enrolment = await this.enrolments.updateOne(
         { userId: payment.userId, courseId: payment.courseId },
         {
           $setOnInsert: {
@@ -720,11 +747,17 @@ export class LearningService {
         },
         { upsert: true, session },
       );
+      fulfilled = {
+        userId: payment.userId.toString(),
+        courseId: payment.courseId.toString(),
+        sessionId: checkout.id,
+        enrolmentCreated: enrolment.upsertedCount === 1,
+      };
     });
     this.logger.log(
       `payment.webhook.fulfilled eventId=${event.id} sessionId=${checkout.id} duplicate=${duplicate}`,
     );
-    if (fulfilled)
+    if (fulfilled) {
       await this.notifications.createNotification({
         recipientId: fulfilled.userId,
         type: NotificationType.PAYMENT_SUCCESS,
@@ -735,6 +768,20 @@ export class LearningService {
         dedupeKey: `payment-success:${event.id}`,
         allowSelf: true,
       });
+      if (fulfilled.enrolmentCreated) {
+        const course = await this.courses
+          .findById(fulfilled.courseId)
+          .select('tutorId')
+          .lean<{ tutorId: Types.ObjectId } | null>();
+        if (course)
+          await this.notifyTutorOfEnrolment(
+            fulfilled.courseId,
+            course.tutorId.toString(),
+            fulfilled.userId,
+            'paid',
+          );
+      }
+    }
     return duplicate ? { received: true, duplicate: true } : { received: true };
   }
 }
