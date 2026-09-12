@@ -36,12 +36,13 @@ describe('NotificationsService ownership and read state', () => {
   };
   const users = { find: jest.fn() };
   const questions = { find: jest.fn() };
+  const courses = { find: jest.fn() };
   const gateway = { emitToUser: jest.fn() };
   const service = new NotificationsService(
     notifications as never,
     users as never,
     questions as never,
-    {} as never,
+    courses as never,
     {} as never,
     {} as never,
     {} as never,
@@ -97,6 +98,44 @@ describe('NotificationsService ownership and read state', () => {
     expect(result.items[0]).toEqual(
       expect.objectContaining({
         entityLabel: 'How does useEffect cleanup work?',
+        isAvailable: true,
+      }),
+    );
+  });
+
+  it('keeps a pending course review notification available to its admin', async () => {
+    const userId = new Types.ObjectId().toString();
+    const entityId = new Types.ObjectId();
+    const item = stored({
+      recipientId: new Types.ObjectId(userId),
+      type: NotificationType.COURSE_REVIEW_PENDING,
+      entityType: 'course',
+      entityId,
+    });
+    notifications.find.mockReturnValue(queryResult([item]));
+    notifications.countDocuments.mockResolvedValue(1);
+    courses.find.mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      lean: jest
+        .fn()
+        .mockResolvedValue([
+          {
+            _id: entityId,
+            title: 'Course awaiting review',
+            status: 'pending_review',
+          },
+        ]),
+    });
+
+    const result = await service.getNotifications(userId, {
+      filter: 'all',
+      page: 1,
+      limit: 20,
+    });
+
+    expect(result.items[0]).toEqual(
+      expect.objectContaining({
+        entityLabel: 'Course awaiting review',
         isAvailable: true,
       }),
     );

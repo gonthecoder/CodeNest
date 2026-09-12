@@ -1,0 +1,423 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  BookOpenCheck,
+  CheckCircle2,
+  EyeOff,
+  Search,
+  XCircle,
+} from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { request } from '../../../api';
+import {
+  Alert,
+  EmptyState,
+  Loading,
+  Toast,
+} from '../../../components/ui/Feedback';
+import { Modal } from '../../../components/ui/Modal';
+import type { Course } from '../../../types/models';
+import { errorText, formatPrice } from '../../../utils/format';
+
+type CourseStatus =
+  '' | 'draft' | 'pending_review' | 'published' | 'rejected' | 'hidden';
+type ModerationAction = 'reject' | 'hide';
+type ManagedCoursesResponse = {
+  items: Course[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+};
+type Confirmation = { course: Course; action: ModerationAction };
+
+const statusLabels: Record<Exclude<CourseStatus, ''>, string> = {
+  draft: 'Draft',
+  pending_review: 'Pending review',
+  published: 'Published',
+  rejected: 'Rejected',
+  hidden: 'Hidden',
+};
+const reviewDate = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+export function CourseManagement({ token }: { token: string | null }) {
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedCourseId = searchParams.get('course') || '';
+  const [status, setStatus] = useState<CourseStatus>(
+    linkedCourseId ? '' : 'pending_review',
+  );
+  const [searchDraft, setSearchDraft] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [note, setNote] = useState('');
+
+  useEffect(() => {
+    if (linkedCourseId) {
+      setStatus('');
+      setPage(1);
+    }
+  }, [linkedCourseId]);
+
+  const coursesQuery = useQuery({
+    queryKey: ['admin-courses', status, search, page, linkedCourseId],
+    queryFn: () => {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: '8',
+      });
+      if (status) params.set('status', status);
+      if (search) params.set('q', search);
+      if (linkedCourseId) params.set('courseId', linkedCourseId);
+      return request<ManagedCoursesResponse>(`/admin/courses?${params}`, token);
+    },
+    enabled: Boolean(token),
+  });
+
+  const moderate = async (
+    course: Course,
+    action: 'approve' | ModerationAction,
+    reason?: string,
+  ) => {
+    setBusy(course._id);
+    setMessage('');
+    setActionError('');
+    try {
+      await request(`/admin/courses/${course._id}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({ action, note: reason }),
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
+      setMessage(
+        action === 'approve'
+          ? `${course.title} is now available in the catalogue.`
+          : action === 'reject'
+            ? `${course.title} was returned to the tutor.`
+            : `${course.title} was hidden from the catalogue.`,
+      );
+      setConfirmation(null);
+      setNote('');
+    } catch (caught) {
+      setActionError(errorText(caught));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSearch(searchDraft.trim());
+    setPage(1);
+  };
+  const submitConfirmation = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (confirmation)
+      void moderate(confirmation.course, confirmation.action, note);
+  };
+
+  const data = coursesQuery.data;
+  const courses = data?.items ?? [];
+  const pagination = data?.pagination;
+
+  return (
+    <section className="content-section course-management">
+      <Toast
+        message={message}
+        tone="success"
+        onDismiss={() => setMessage('')}
+      />
+      <Toast
+        message={actionError}
+        tone="error"
+        onDismiss={() => setActionError('')}
+      />
+
+      <div className="section-heading compact">
+        <div>
+          <p className="eyebrow">Catalogue governance</p>
+          <h2>Course management</h2>
+          <p>
+            Review tutor submissions before publication and remove courses that
+            should no longer appear in the catalogue.
+          </p>
+        </div>
+        {pagination && (
+          <span className="directory-count" aria-live="polite">
+            {pagination.total} {pagination.total === 1 ? 'course' : 'courses'}
+          </span>
+        )}
+      </div>
+
+      <div className="admin-course-filters">
+        <form
+          className="user-search-form"
+          role="search"
+          onSubmit={submitSearch}
+        >
+          <label htmlFor="admin-course-search">Search courses or tutors</label>
+          <div>
+            <Search size={18} aria-hidden="true" />
+            <input
+              id="admin-course-search"
+              value={searchDraft}
+              onChange={(event) => setSearchDraft(event.target.value)}
+              placeholder="Course, tutor name or email"
+              maxLength={160}
+              disabled={Boolean(linkedCourseId)}
+            />
+          </div>
+          <button
+            className="button small secondary"
+            type="submit"
+            disabled={Boolean(linkedCourseId)}
+          >
+            Search
+          </button>
+          {(search || linkedCourseId) && (
+            <button
+              className="button small ghost"
+              type="button"
+              onClick={() => {
+                setSearchDraft('');
+                setSearch('');
+                setSearchParams({}, { replace: true });
+                setStatus('pending_review');
+                setPage(1);
+              }}
+            >
+              Show queue
+            </button>
+          )}
+        </form>
+
+        <label>
+          Review status
+          <select
+            value={status}
+            disabled={Boolean(linkedCourseId)}
+            onChange={(event) => {
+              setStatus(event.target.value as CourseStatus);
+              setPage(1);
+            }}
+          >
+            <option value="">All statuses</option>
+            <option value="pending_review">Pending review</option>
+            <option value="published">Published</option>
+            <option value="rejected">Rejected</option>
+            <option value="hidden">Hidden</option>
+            <option value="draft">Draft</option>
+          </select>
+        </label>
+      </div>
+
+      {coursesQuery.error && <Alert>{errorText(coursesQuery.error)}</Alert>}
+      {coursesQuery.error ? null : coursesQuery.isLoading ? (
+        <Loading />
+      ) : courses.length ? (
+        <>
+          <div
+            className="admin-course-list"
+            aria-busy={coursesQuery.isFetching}
+          >
+            {courses.map((course) => {
+              const courseStatus = course.status || 'draft';
+              const lessons =
+                course.modules?.flatMap((module) => module.lessons).length || 0;
+              return (
+                <article className="admin-course-card" key={course._id}>
+                  <div className="admin-course-card-heading">
+                    <div>
+                      <span className={`status-pill ${courseStatus}`}>
+                        {statusLabels[courseStatus]}
+                      </span>
+                      <h3>{course.title}</h3>
+                      <p>
+                        By {course.tutorId.displayName}
+                        {course.tutorId.email
+                          ? ` · ${course.tutorId.email}`
+                          : ''}
+                      </p>
+                    </div>
+                    <div className="admin-course-facts">
+                      <span>
+                        {lessons} {lessons === 1 ? 'lesson' : 'lessons'}
+                      </span>
+                      <span>{formatPrice(course.priceCents)}</span>
+                      <span>
+                        {course.submittedAt
+                          ? `Submitted ${reviewDate.format(new Date(course.submittedAt))}`
+                          : 'Not submitted'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="admin-course-summary">{course.summary}</p>
+                  <div className="admin-course-tags">
+                    {course.tagIds.map((tag) => (
+                      <span className="tag" key={tag._id}>
+                        {tag.name}
+                      </span>
+                    ))}
+                  </div>
+
+                  {course.reviewNote && (
+                    <p className="course-review-note">
+                      <strong>Latest moderation note:</strong>{' '}
+                      {course.reviewNote}
+                    </p>
+                  )}
+
+                  <details className="admin-course-details">
+                    <summary>Review course content</summary>
+                    <p>{course.description}</p>
+                    {(course.modules || []).map((module) => (
+                      <div key={module._id}>
+                        <strong>{module.title}</strong>
+                        <ul>
+                          {module.lessons.map((lesson) => (
+                            <li key={lesson._id}>{lesson.title}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </details>
+
+                  <div className="user-management-actions">
+                    {courseStatus === 'pending_review' && (
+                      <>
+                        <button
+                          className="button small"
+                          type="button"
+                          disabled={Boolean(busy)}
+                          onClick={() => void moderate(course, 'approve')}
+                        >
+                          <CheckCircle2 size={16} aria-hidden="true" />
+                          {busy === course._id ? 'Working…' : 'Approve'}
+                        </button>
+                        <button
+                          className="button small secondary"
+                          type="button"
+                          disabled={Boolean(busy)}
+                          onClick={() => {
+                            setNote('');
+                            setConfirmation({ course, action: 'reject' });
+                          }}
+                        >
+                          <XCircle size={16} aria-hidden="true" /> Reject
+                        </button>
+                      </>
+                    )}
+                    {courseStatus === 'published' && (
+                      <button
+                        className="button small danger"
+                        type="button"
+                        disabled={Boolean(busy)}
+                        onClick={() => {
+                          setNote('');
+                          setConfirmation({ course, action: 'hide' });
+                        }}
+                      >
+                        <EyeOff size={16} aria-hidden="true" /> Hide course
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {pagination && pagination.totalPages > 1 && (
+            <nav className="pagination" aria-label="Course management pages">
+              <button
+                className="button small secondary"
+                type="button"
+                disabled={page <= 1 || coursesQuery.isFetching}
+                onClick={() => setPage((value) => value - 1)}
+              >
+                Previous
+              </button>
+              <span>
+                Page {pagination.page} of {pagination.totalPages}
+              </span>
+              <button
+                className="button small secondary"
+                type="button"
+                disabled={
+                  page >= pagination.totalPages || coursesQuery.isFetching
+                }
+                onClick={() => setPage((value) => value + 1)}
+              >
+                Next
+              </button>
+            </nav>
+          )}
+        </>
+      ) : (
+        <EmptyState icon={<BookOpenCheck />} title="No courses found">
+          {status === 'pending_review'
+            ? 'There are no courses waiting for review.'
+            : 'Try changing the course filters.'}
+        </EmptyState>
+      )}
+
+      <Modal
+        open={Boolean(confirmation)}
+        title={
+          confirmation?.action === 'reject' ? 'Reject course?' : 'Hide course?'
+        }
+        onClose={() => setConfirmation(null)}
+      >
+        {confirmation && (
+          <form
+            className="course-moderation-form"
+            onSubmit={submitConfirmation}
+          >
+            <p>
+              {confirmation.action === 'reject'
+                ? `Return ${confirmation.course.title} to its tutor for changes.`
+                : `Remove ${confirmation.course.title} from the public catalogue.`}
+            </p>
+            <label>
+              Reason
+              <textarea
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                minLength={3}
+                maxLength={500}
+                rows={4}
+                required
+              />
+            </label>
+            <div className="action-row modal-actions">
+              <button
+                className="button small secondary"
+                type="button"
+                onClick={() => setConfirmation(null)}
+                disabled={Boolean(busy)}
+              >
+                Cancel
+              </button>
+              <button className="button small danger" disabled={Boolean(busy)}>
+                {busy
+                  ? 'Working…'
+                  : confirmation.action === 'reject'
+                    ? 'Reject course'
+                    : 'Hide course'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </section>
+  );
+}

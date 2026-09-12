@@ -5,6 +5,7 @@ export enum NotificationType {
   QUESTION_ANSWERED = 'QUESTION_ANSWERED',
   ANSWER_REPLIED = 'ANSWER_REPLIED',
   TUTOR_APPLICATION_PENDING = 'TUTOR_APPLICATION_PENDING',
+  COURSE_REVIEW_PENDING = 'COURSE_REVIEW_PENDING',
   COURSE_ENROLLED = 'COURSE_ENROLLED',
   COURSE_PUBLISHED = 'COURSE_PUBLISHED',
   COURSE_UPDATED = 'COURSE_UPDATED',
@@ -21,6 +22,8 @@ export type NotificationEntityType =
 
 export type Role = 'student' | 'tutor' | 'admin';
 export type Level = 'beginner' | 'intermediate' | 'advanced';
+export type CourseStatus =
+  'draft' | 'pending_review' | 'published' | 'rejected' | 'hidden';
 export const DIFFICULTIES: Level[] = ['beginner', 'intermediate', 'advanced'];
 
 @Schema({ timestamps: true })
@@ -189,11 +192,23 @@ export class Course {
   @Prop({ enum: DIFFICULTIES, required: true }) difficulty!: Level;
   @Prop({ min: 0, default: 0 }) priceCents!: number;
   @Prop({ default: 'USD' }) currency!: string;
-  @Prop({ enum: ['draft', 'published'], default: 'draft' }) status!: string;
+  @Prop({
+    enum: ['draft', 'pending_review', 'published', 'rejected', 'hidden'],
+    default: 'draft',
+    index: true,
+  })
+  status!: CourseStatus;
+  @Prop({ default: '', trim: true, maxlength: 500 }) reviewNote!: string;
+  @Prop() submittedAt?: Date;
+  @Prop() publishedAt?: Date;
+  @Prop() reviewedAt?: Date;
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
+  reviewedBy?: Types.ObjectId;
   @Prop({ type: [CourseModuleSchema], default: [] }) modules!: CourseModule[];
 }
 export const CourseSchema = SchemaFactory.createForClass(Course);
 CourseSchema.index({ title: 'text', summary: 'text', description: 'text' });
+CourseSchema.index({ status: 1, submittedAt: -1, updatedAt: -1 });
 
 @Schema({ timestamps: true })
 export class Enrolment {

@@ -300,10 +300,9 @@ export class NotificationsService {
         ? this.courses
             .find({
               _id: { $in: courseItems.map((item) => item.entityId) },
-              status: 'published',
             })
-            .select('_id title')
-            .lean<{ _id: Types.ObjectId; title: string }[]>()
+            .select('_id title status')
+            .lean<{ _id: Types.ObjectId; title: string; status: string }[]>()
         : [],
       quizItems.length
         ? this.quizzes
@@ -336,7 +335,20 @@ export class NotificationsService {
           .get(item.entityType)
           ?.get(item.entityId.toString());
         if (!label) continue;
-        available.add(item._id.toString());
+        const course =
+          item.entityType === 'course'
+            ? courses.find(
+                (candidate) =>
+                  candidate._id.toString() === item.entityId?.toString(),
+              )
+            : undefined;
+        if (
+          !course ||
+          (item.type === NotificationType.COURSE_REVIEW_PENDING
+            ? course.status === 'pending_review'
+            : course.status === 'published')
+        )
+          available.add(item._id.toString());
         labels.set(item._id.toString(), label);
       }
     for (const item of records)

@@ -58,7 +58,11 @@ export type Course = {
   currency: string;
   tagIds: Tag[];
   tutorId: Author;
-  status?: 'draft' | 'published';
+  status?: 'draft' | 'pending_review' | 'published' | 'rejected' | 'hidden';
+  reviewNote?: string;
+  submittedAt?: string;
+  publishedAt?: string;
+  reviewedAt?: string;
   modules?: {
     _id: string;
     title: string;
@@ -124,6 +128,7 @@ export type NotificationType =
   | 'QUESTION_ANSWERED'
   | 'ANSWER_REPLIED'
   | 'TUTOR_APPLICATION_PENDING'
+  | 'COURSE_REVIEW_PENDING'
   | 'COURSE_ENROLLED'
   | 'COURSE_PUBLISHED'
   | 'COURSE_UPDATED'

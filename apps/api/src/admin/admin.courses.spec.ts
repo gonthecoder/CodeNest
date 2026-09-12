@@ -1,0 +1,170 @@
+import { BadRequestException } from '@nestjs/common';
+import { Types } from 'mongoose';
+import { AdminService } from './admin.service';
+
+describe('AdminService course moderation', () => {
+  const adminId = new Types.ObjectId();
+  const tutorId = new Types.ObjectId();
+  const courseId = new Types.ObjectId();
+  const users = { find: jest.fn() };
+  const courseListQuery = {
+    populate: jest.fn().mockReturnThis(),
+    sort: jest.fn().mockReturnThis(),
+    skip: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockReturnThis(),
+    lean: jest.fn(),
+  };
+  const courses = {
+    findById: jest.fn(),
+    find: jest.fn(),
+    countDocuments: jest.fn(),
+  };
+  const notifications = {
+    recipientsFollowingTags: jest.fn(),
+    courseEnrolleeIds: jest.fn(),
+    createManyNotifications: jest.fn(),
+  };
+  const service = new AdminService(
+    users as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    courses as never,
+    notifications as never,
+  );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    courses.find.mockReturnValue(courseListQuery);
+    courses.countDocuments.mockResolvedValue(1);
+    courseListQuery.lean.mockResolvedValue([{ title: 'Pending course' }]);
+    notifications.recipientsFollowingTags.mockResolvedValue([
+      new Types.ObjectId().toString(),
+    ]);
+    notifications.createManyNotifications.mockResolvedValue([]);
+    notifications.courseEnrolleeIds.mockResolvedValue([
+      new Types.ObjectId().toString(),
+    ]);
+  });
+
+  const pendingCourse = () => ({
+    _id: courseId,
+    tutorId,
+    tagIds: [new Types.ObjectId()],
+    status: 'pending_review',
+    reviewNote: '',
+    reviewedAt: undefined as Date | undefined,
+    reviewedBy: undefined as Types.ObjectId | undefined,
+    save: jest.fn().mockImplementation(function (this: unknown) {
+      return Promise.resolve(this);
+    }),
+  });
+
+  it('lists the pending review queue with pagination', async () => {
+    const result = await service.coursesList({
+      status: 'pending_review',
+      page: 2,
+      limit: 5,
+    });
+
+    expect(courses.find).toHaveBeenCalledWith({ status: 'pending_review' });
+    expect(courseListQuery.skip).toHaveBeenCalledWith(5);
+    expect(courseListQuery.limit).toHaveBeenCalledWith(5);
+    expect(result.pagination).toEqual({
+      page: 2,
+      limit: 5,
+      total: 1,
+      totalPages: 1,
+    });
+  });
+
+  it('approves a pending course and only then notifies interested students', async () => {
+    const course = pendingCourse();
+    courses.findById.mockResolvedValue(course);
+
+    await service.moderateCourse(
+      courseId.toString(),
+      'approve',
+      undefined,
+      adminId.toString(),
+    );
+
+    expect(course.status).toBe('published');
+    expect(course.reviewedAt).toBeInstanceOf(Date);
+    expect(course.reviewedBy?.toString()).toBe(adminId.toString());
+    expect(notifications.recipientsFollowingTags).toHaveBeenCalledWith(
+      course.tagIds.map((tagId) => tagId.toString()),
+      tutorId.toString(),
+    );
+    expect(notifications.createManyNotifications).toHaveBeenCalledWith([
+      expect.objectContaining({
+        actorId: tutorId.toString(),
+        type: 'COURSE_PUBLISHED',
+        entityId: courseId.toString(),
+      }),
+    ]);
+  });
+
+  it('requires a reason to reject or hide a course', async () => {
+    courses.findById.mockResolvedValue(pendingCourse());
+
+    await expect(
+      service.moderateCourse(
+        courseId.toString(),
+        'reject',
+        ' ',
+        adminId.toString(),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('notifies enrolled students after approving changes to an existing course', async () => {
+    const course = {
+      ...pendingCourse(),
+      publishedAt: new Date('2026-09-01T00:00:00.000Z'),
+      get: jest.fn().mockReturnValue(4),
+    };
+    courses.findById.mockResolvedValue(course);
+
+    await service.moderateCourse(
+      courseId.toString(),
+      'approve',
+      undefined,
+      adminId.toString(),
+    );
+
+    expect(notifications.courseEnrolleeIds).toHaveBeenCalledWith(
+      courseId.toString(),
+      tutorId.toString(),
+    );
+    expect(notifications.createManyNotifications).toHaveBeenCalledWith([
+      expect.objectContaining({
+        type: 'COURSE_UPDATED',
+        dedupeKey: `course-updated:${courseId.toString()}:4`,
+      }),
+    ]);
+    expect(notifications.recipientsFollowingTags).not.toHaveBeenCalled();
+  });
+
+  it('hides an approved course from catalogue queries', async () => {
+    const course = {
+      ...pendingCourse(),
+      status: 'published',
+    };
+    courses.findById.mockResolvedValue(course);
+
+    await service.moderateCourse(
+      courseId.toString(),
+      'hide',
+      'Content policy issue',
+      adminId.toString(),
+    );
+
+    expect(course.status).toBe('hidden');
+    expect(course.reviewNote).toBe('Content policy issue');
+    expect(notifications.createManyNotifications).not.toHaveBeenCalled();
+  });
+});

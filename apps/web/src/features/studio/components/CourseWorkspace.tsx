@@ -64,6 +64,13 @@ type DraftAction =
     };
 
 const key = () => crypto.randomUUID();
+const courseStatusLabel = {
+  draft: 'Draft',
+  pending_review: 'Pending review',
+  published: 'Published',
+  rejected: 'Changes requested',
+  hidden: 'Hidden by admin',
+} as const;
 const emptyLesson = (): DraftLesson => ({
   key: key(),
   title: 'New lesson',
@@ -236,7 +243,7 @@ export function CourseWorkspace({
             <span>
               <strong>{course.title}</strong>
               <small>
-                {course.status} ·{' '}
+                {courseStatusLabel[course.status || 'draft']} ·{' '}
                 {course.modules?.flatMap((module) => module.lessons).length ||
                   0}{' '}
                 lessons
@@ -466,7 +473,11 @@ function CourseEditor({
     try {
       await persist();
       await onReload();
-      setMessage('Course changes saved.');
+      setMessage(
+        course.status === 'published'
+          ? 'Course changes submitted for admin review. The course will return to the catalogue after approval.'
+          : 'Course changes saved.',
+      );
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -483,7 +494,9 @@ function CourseEditor({
         method: 'POST',
       });
       await onReload();
-      setMessage('Course published and visible in the catalogue.');
+      setMessage(
+        'Course submitted for admin review. It will appear in the catalogue after approval.',
+      );
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -529,7 +542,9 @@ function CourseEditor({
     <div className="course-editor">
       <div className="editor-toolbar">
         <div>
-          <p className="eyebrow">{course.status} course</p>
+          <p className="eyebrow">
+            {courseStatusLabel[course.status || 'draft']} course
+          </p>
           <h2>{course.title}</h2>
         </div>
         <div className="action-row">
@@ -545,18 +560,45 @@ function CourseEditor({
             disabled={Boolean(busy)}
             onClick={save}
           >
-            <Save size={16} /> {busy === 'save' ? 'Saving…' : 'Save'}
+            <Save size={16} />{' '}
+            {busy === 'save'
+              ? 'Saving…'
+              : course.status === 'published'
+                ? 'Submit changes'
+                : 'Save'}
           </button>
           <button
             className="button small"
             type="button"
-            disabled={Boolean(busy)}
+            disabled={
+              Boolean(busy) ||
+              course.status === 'pending_review' ||
+              course.status === 'published'
+            }
             onClick={publish}
           >
-            <Send size={16} /> {busy === 'publish' ? 'Publishing…' : 'Publish'}
+            <Send size={16} />{' '}
+            {busy === 'publish'
+              ? 'Submitting…'
+              : course.status === 'pending_review'
+                ? 'Awaiting review'
+                : course.status === 'published'
+                  ? 'Published'
+                  : 'Submit for review'}
           </button>
         </div>
       </div>
+      {course.reviewNote &&
+        (course.status === 'rejected' || course.status === 'hidden') && (
+          <div className="course-review-note" role="status">
+            <strong>
+              {course.status === 'rejected'
+                ? 'Admin requested changes:'
+                : 'This course was hidden:'}
+            </strong>{' '}
+            {course.reviewNote}
+          </div>
+        )}
       <section className="editor-section">
         <h3>Course details</h3>
         <div className="editor-fields">

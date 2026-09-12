@@ -9,9 +9,18 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard, ParseMongoIdPipe, Roles, RolesGuard } from '../common';
+import {
+  AuthUser,
+  CurrentUser,
+  JwtAuthGuard,
+  ParseMongoIdPipe,
+  Roles,
+  RolesGuard,
+} from '../common';
 import {
   AdminService,
+  CourseModerationDto,
+  ListAdminCoursesQueryDto,
   ListUsersQueryDto,
   ModerationDto,
   TagDto,
@@ -43,6 +52,18 @@ export class AdminController {
     @Body() dto: UpdateUserStatusDto,
   ) {
     return this.admin.updateUserStatus(id, dto.action);
+  }
+  @Get('courses')
+  courses(@Query() query: ListAdminCoursesQueryDto) {
+    return this.admin.coursesList(query);
+  }
+  @Patch('courses/:id')
+  moderateCourse(
+    @Param('id', ParseMongoIdPipe) id: string,
+    @Body() dto: CourseModerationDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.admin.moderateCourse(id, dto.action, dto.note, user.id);
   }
   @Get('tags') tags() {
     return this.admin.tagsList();

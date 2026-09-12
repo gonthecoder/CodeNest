@@ -1,0 +1,153 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { CourseManagement } from './CourseManagement';
+
+const mocks = vi.hoisted(() => ({ request: vi.fn() }));
+
+vi.mock('../../../api', () => ({ request: mocks.request }));
+
+const course = {
+  _id: 'course-1',
+  title: 'Accessible React',
+  summary: 'Build reliable interfaces with accessible React patterns.',
+  description: 'A detailed course description for an administrator to review.',
+  difficulty: 'intermediate',
+  priceCents: 0,
+  currency: 'USD',
+  status: 'pending_review',
+  submittedAt: '2026-09-12T00:00:00.000Z',
+  tutorId: {
+    _id: 'tutor-1',
+    displayName: 'Taylor Tutor',
+    email: 'taylor@example.test',
+    role: 'tutor',
+  },
+  tagIds: [
+    {
+      _id: 'tag-1',
+      name: 'React',
+      slug: 'react',
+      description: 'React development',
+    },
+  ],
+  modules: [
+    {
+      _id: 'module-1',
+      title: 'Foundations',
+      lessons: [
+        {
+          _id: 'lesson-1',
+          title: 'Semantic components',
+          description: '',
+          transcript: '',
+          durationSeconds: 300,
+        },
+      ],
+    },
+  ],
+} as const;
+
+const response = {
+  items: [course],
+  pagination: { page: 1, limit: 8, total: 1, totalPages: 1 },
+};
+
+function renderManagement(initialEntry = '/admin') {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <QueryClientProvider client={client}>
+        <CourseManagement token="admin-token" />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+describe('CourseManagement', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.request.mockImplementation(
+      (path: string, _token: string, init?: RequestInit) => {
+        if (init?.method === 'PATCH') return Promise.resolve(course);
+        if (path.startsWith('/admin/courses?'))
+          return Promise.resolve(response);
+        return Promise.reject(new Error('Unexpected request'));
+      },
+    );
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '');
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.removeAttribute('open');
+    });
+  });
+
+  afterEach(cleanup);
+
+  it('loads the pending queue and approves a submitted course', async () => {
+    renderManagement();
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('Accessible React')).toBeInTheDocument();
+    expect(mocks.request).toHaveBeenCalledWith(
+      expect.stringContaining('status=pending_review'),
+      'admin-token',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/admin/courses/course-1',
+        'admin-token',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ action: 'approve' }),
+        }),
+      ),
+    );
+  });
+
+  it('opens a linked course from an admin notification', async () => {
+    renderManagement('/admin?course=course-1');
+
+    expect(await screen.findByText('Accessible React')).toBeInTheDocument();
+    expect(mocks.request).toHaveBeenCalledWith(
+      expect.stringContaining('courseId=course-1'),
+      'admin-token',
+    );
+  });
+
+  it('requires a reason before rejecting a course', async () => {
+    renderManagement();
+    const user = userEvent.setup();
+
+    await screen.findByText('Accessible React');
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    const reason = screen.getByRole('textbox', { name: 'Reason' });
+    await user.type(reason, 'Needs a complete transcript');
+    await user.click(screen.getByRole('button', { name: 'Reject course' }));
+
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/admin/courses/course-1',
+        'admin-token',
+        expect.objectContaining({
+          body: JSON.stringify({
+            action: 'reject',
+            note: 'Needs a complete transcript',
+          }),
+        }),
+      ),
+    );
+  });
+});

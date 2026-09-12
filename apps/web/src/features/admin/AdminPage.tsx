@@ -14,6 +14,7 @@ import {
 import type { Author, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { UserManagement } from './components/UserManagement';
+import { CourseManagement } from './components/CourseManagement';
 
 type TutorRequest = { _id: string; displayName: string; email: string };
 type OpenReport = {
@@ -181,6 +182,8 @@ export function AdminPage() {
             onTutorDecision={decide}
             onStatusChange={changeUserStatus}
           />
+
+          <CourseManagement token={token} />
 
           <section className="content-section admin-panel">
             <div className="panel-heading amber">

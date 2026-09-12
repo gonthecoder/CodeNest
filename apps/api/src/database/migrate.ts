@@ -11,6 +11,7 @@ import { googleAuthIdentityMigration } from './migrations/006-google-auth-identi
 import { codeNestGoogleEmailVerificationMigration } from './migrations/007-codenest-google-email-verification';
 import { openReportUniquenessMigration } from './migrations/008-open-report-uniqueness';
 import { notificationsMigration } from './migrations/009-notifications';
+import { courseReviewWorkflowMigration } from './migrations/010-course-review-workflow';
 
 const migrations = [
   baselineMigration,
@@ -22,6 +23,7 @@ const migrations = [
   codeNestGoogleEmailVerificationMigration,
   openReportUniquenessMigration,
   notificationsMigration,
+  courseReviewWorkflowMigration,
 ];
 
 async function migrate() {

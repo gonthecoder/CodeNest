@@ -211,6 +211,13 @@ export class LearningService {
     const wasPublished = course.status === 'published';
     Object.assign(course, dto, { modules, currency: 'USD' });
     const meaningfulUpdate = course.isModified();
+    if (wasPublished && meaningfulUpdate) {
+      course.status = 'pending_review';
+      course.submittedAt = new Date();
+      course.reviewNote = '';
+      course.reviewedAt = undefined;
+      course.reviewedBy = undefined;
+    }
     const saved = await course.save();
     if (removedLessons.length) {
       const cleanup = await Promise.allSettled([
@@ -228,20 +235,17 @@ export class LearningService {
         );
     }
     if (wasPublished && meaningfulUpdate) {
-      const recipients = await this.notifications.courseEnrolleeIds(
-        id,
-        user.id,
-      );
       const version = String(saved.get('__v'));
+      const adminIds = await this.notifications.activeAdminIds();
       await this.notifications.createManyNotifications(
-        recipients.map((recipientId) => ({
+        adminIds.map((recipientId) => ({
           recipientId,
           actorId: user.id,
-          type: NotificationType.COURSE_UPDATED,
-          title: 'An enrolled course was updated',
+          type: NotificationType.COURSE_REVIEW_PENDING,
+          title: 'Course changes are waiting for review',
           entityType: 'course' as const,
           entityId: id,
-          dedupeKey: `course-updated:${id}:${version}`,
+          dedupeKey: `course-review-pending:${id}:${version}`,
         })),
       );
     }
@@ -256,27 +260,27 @@ export class LearningService {
       throw new BadRequestException(
         'Add at least one lesson before publishing.',
       );
-    const wasPublished = course.status === 'published';
-    course.status = 'published';
+    if (course.status === 'published' || course.status === 'pending_review')
+      return course;
+    course.status = 'pending_review';
+    course.submittedAt = new Date();
+    course.reviewNote = '';
+    course.reviewedAt = undefined;
+    course.reviewedBy = undefined;
     const saved = await course.save();
-    if (!wasPublished) {
-      const tagIds = course.tagIds.map((tagId) => tagId.toString());
-      const recipients = await this.notifications.recipientsFollowingTags(
-        tagIds,
-        user.id,
-      );
-      await this.notifications.createManyNotifications(
-        recipients.map((recipientId) => ({
-          recipientId,
-          actorId: user.id,
-          type: NotificationType.COURSE_PUBLISHED,
-          title: 'A new course matches your interests',
-          entityType: 'course' as const,
-          entityId: id,
-          dedupeKey: `course-published:${id}`,
-        })),
-      );
-    }
+    const adminIds = await this.notifications.activeAdminIds();
+    const version = String(saved.get('__v'));
+    await this.notifications.createManyNotifications(
+      adminIds.map((recipientId) => ({
+        recipientId,
+        actorId: user.id,
+        type: NotificationType.COURSE_REVIEW_PENDING,
+        title: 'A course is waiting for review',
+        entityType: 'course' as const,
+        entityId: id,
+        dedupeKey: `course-review-pending:${id}:${version}`,
+      })),
+    );
     return saved;
   }
 
