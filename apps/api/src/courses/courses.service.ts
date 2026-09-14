@@ -209,6 +209,7 @@ export class LearningService {
       ([lessonId]) => lessonId && !retainedLessonIds.has(lessonId),
     );
     const wasPublished = course.status === 'published';
+    const wasPendingReview = course.status === 'pending_review';
     Object.assign(course, dto, { modules, currency: 'USD' });
     const meaningfulUpdate = course.isModified();
     if (wasPublished && meaningfulUpdate) {
@@ -235,18 +236,18 @@ export class LearningService {
         );
     }
     if (wasPublished && meaningfulUpdate) {
-      const version = String(saved.get('__v'));
-      const adminIds = await this.notifications.activeAdminIds();
-      await this.notifications.createManyNotifications(
-        adminIds.map((recipientId) => ({
-          recipientId,
-          actorId: user.id,
-          type: NotificationType.COURSE_REVIEW_PENDING,
-          title: 'Course changes are waiting for review',
-          entityType: 'course' as const,
-          entityId: id,
-          dedupeKey: `course-review-pending:${id}:${version}`,
-        })),
+      await this.notifyAdminsOfCourseReview(
+        id,
+        user.id,
+        saved.submittedAt,
+        'Course changes are waiting for review',
+      );
+    } else if (wasPendingReview) {
+      await this.notifyAdminsOfCourseReview(
+        id,
+        user.id,
+        saved.submittedAt,
+        'A course is waiting for review',
       );
     }
     return saved;
@@ -260,28 +261,50 @@ export class LearningService {
       throw new BadRequestException(
         'Add at least one lesson before publishing.',
       );
-    if (course.status === 'published' || course.status === 'pending_review')
+    if (course.status === 'published') return course;
+    if (course.status === 'pending_review') {
+      await this.notifyAdminsOfCourseReview(
+        id,
+        user.id,
+        course.submittedAt,
+        'A course is waiting for review',
+      );
       return course;
+    }
     course.status = 'pending_review';
     course.submittedAt = new Date();
     course.reviewNote = '';
     course.reviewedAt = undefined;
     course.reviewedBy = undefined;
     const saved = await course.save();
+    await this.notifyAdminsOfCourseReview(
+      id,
+      user.id,
+      saved.submittedAt,
+      'A course is waiting for review',
+    );
+    return saved;
+  }
+
+  private async notifyAdminsOfCourseReview(
+    courseId: string,
+    tutorId: string,
+    submittedAt: Date | undefined,
+    title: string,
+  ) {
     const adminIds = await this.notifications.activeAdminIds();
-    const version = String(saved.get('__v'));
+    const submission = submittedAt?.toISOString() || 'pending';
     await this.notifications.createManyNotifications(
       adminIds.map((recipientId) => ({
         recipientId,
-        actorId: user.id,
+        actorId: tutorId,
         type: NotificationType.COURSE_REVIEW_PENDING,
-        title: 'A course is waiting for review',
+        title,
         entityType: 'course' as const,
-        entityId: id,
-        dedupeKey: `course-review-pending:${id}:${version}`,
+        entityId: courseId,
+        dedupeKey: `course-review-pending:${courseId}:${submission}`,
       })),
     );
-    return saved;
   }
 
   async hasCourseAccess(

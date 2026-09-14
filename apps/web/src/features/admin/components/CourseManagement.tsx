@@ -16,11 +16,10 @@ import {
   Toast,
 } from '../../../components/ui/Feedback';
 import { Modal } from '../../../components/ui/Modal';
-import type { Course } from '../../../types/models';
+import type { Course, CourseStatus } from '../../../types/models';
 import { errorText, formatPrice } from '../../../utils/format';
 
-type CourseStatus =
-  '' | 'draft' | 'pending_review' | 'published' | 'rejected' | 'hidden';
+type CourseStatusFilter = '' | CourseStatus;
 type ModerationAction = 'reject' | 'hide';
 type ManagedCoursesResponse = {
   items: Course[];
@@ -33,7 +32,7 @@ type ManagedCoursesResponse = {
 };
 type Confirmation = { course: Course; action: ModerationAction };
 
-const statusLabels: Record<Exclude<CourseStatus, ''>, string> = {
+const statusLabels: Record<CourseStatus, string> = {
   draft: 'Draft',
   pending_review: 'Pending review',
   published: 'Published',
@@ -50,7 +49,7 @@ export function CourseManagement({ token }: { token: string | null }) {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedCourseId = searchParams.get('course') || '';
-  const [status, setStatus] = useState<CourseStatus>(
+  const [status, setStatus] = useState<CourseStatusFilter>(
     linkedCourseId ? '' : 'pending_review',
   );
   const [searchDraft, setSearchDraft] = useState('');
@@ -206,7 +205,7 @@ export function CourseManagement({ token }: { token: string | null }) {
             value={status}
             disabled={Boolean(linkedCourseId)}
             onChange={(event) => {
-              setStatus(event.target.value as CourseStatus);
+              setStatus(event.target.value as CourseStatusFilter);
               setPage(1);
             }}
           >

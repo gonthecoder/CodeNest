@@ -68,17 +68,21 @@ describe('LearningService course review submission', () => {
         actorId: tutorId.toString(),
         type: 'COURSE_REVIEW_PENDING',
         entityId: courseId.toString(),
-        dedupeKey: `course-review-pending:${courseId.toString()}:3`,
+        dedupeKey: expect.stringContaining(
+          `course-review-pending:${courseId.toString()}:`,
+        ),
       }),
     ]);
     expect(notifications.recipientsFollowingTags).not.toHaveBeenCalled();
   });
 
-  it('does not create duplicate review notifications while already pending', async () => {
+  it('retries the idempotent admin notification while already pending', async () => {
+    const submittedAt = new Date('2026-09-12T00:00:00.000Z');
     courses.findById.mockResolvedValue({
       tutorId,
       modules: [{ lessons: [{}] }],
       status: 'pending_review',
+      submittedAt,
     });
 
     await service.publish(courseId.toString(), {
@@ -87,8 +91,12 @@ describe('LearningService course review submission', () => {
       email: 'tutor@example.test',
     });
 
-    expect(notifications.activeAdminIds).not.toHaveBeenCalled();
-    expect(notifications.createManyNotifications).not.toHaveBeenCalled();
+    expect(notifications.activeAdminIds).toHaveBeenCalled();
+    expect(notifications.createManyNotifications).toHaveBeenCalledWith([
+      expect.objectContaining({
+        dedupeKey: `course-review-pending:${courseId.toString()}:${submittedAt.toISOString()}`,
+      }),
+    ]);
   });
 
   it('returns published course changes to review before exposing them again', async () => {
@@ -161,7 +169,9 @@ describe('LearningService course review submission', () => {
     expect(notifications.createManyNotifications).toHaveBeenCalledWith([
       expect.objectContaining({
         type: 'COURSE_REVIEW_PENDING',
-        dedupeKey: 'course-review-pending:' + courseId.toString() + ':5',
+        dedupeKey: expect.stringContaining(
+          `course-review-pending:${courseId.toString()}:`,
+        ),
       }),
     ]);
     expect(notifications.courseEnrolleeIds).not.toHaveBeenCalled();

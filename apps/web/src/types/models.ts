@@ -48,6 +48,9 @@ export type QuestionDetail = {
   comments: Comment[];
 };
 
+export type CourseStatus =
+  'draft' | 'pending_review' | 'published' | 'rejected' | 'hidden';
+
 export type Course = {
   _id: string;
   title: string;
@@ -58,7 +61,7 @@ export type Course = {
   currency: string;
   tagIds: Tag[];
   tutorId: Author;
-  status?: 'draft' | 'pending_review' | 'published' | 'rejected' | 'hidden';
+  status?: CourseStatus;
   reviewNote?: string;
   submittedAt?: string;
   publishedAt?: string;

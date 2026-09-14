@@ -314,6 +314,9 @@ export class NotificationsService {
             .lean<{ _id: Types.ObjectId; title: string }[]>()
         : [],
     ]);
+    const courseMap = new Map(
+      courses.map((item) => [item._id.toString(), item]),
+    );
     const entitiesByType = new Map([
       [
         'question',
@@ -337,10 +340,7 @@ export class NotificationsService {
         if (!label) continue;
         const course =
           item.entityType === 'course'
-            ? courses.find(
-                (candidate) =>
-                  candidate._id.toString() === item.entityId?.toString(),
-              )
+            ? courseMap.get(item.entityId.toString())
             : undefined;
         if (
           !course ||

@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { AdminService } from './admin.service';
+import { AdminCoursesService } from './admin-courses.service';
 
-describe('AdminService course moderation', () => {
+describe('AdminCoursesService', () => {
   const adminId = new Types.ObjectId();
   const tutorId = new Types.ObjectId();
   const courseId = new Types.ObjectId();
@@ -24,14 +24,8 @@ describe('AdminService course moderation', () => {
     courseEnrolleeIds: jest.fn(),
     createManyNotifications: jest.fn(),
   };
-  const service = new AdminService(
+  const service = new AdminCoursesService(
     users as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
     courses as never,
     notifications as never,
   );
@@ -64,7 +58,7 @@ describe('AdminService course moderation', () => {
   });
 
   it('lists the pending review queue with pagination', async () => {
-    const result = await service.coursesList({
+    const result = await service.list({
       status: 'pending_review',
       page: 2,
       limit: 5,
@@ -85,7 +79,7 @@ describe('AdminService course moderation', () => {
     const course = pendingCourse();
     courses.findById.mockResolvedValue(course);
 
-    await service.moderateCourse(
+    await service.moderate(
       courseId.toString(),
       'approve',
       undefined,
@@ -112,12 +106,7 @@ describe('AdminService course moderation', () => {
     courses.findById.mockResolvedValue(pendingCourse());
 
     await expect(
-      service.moderateCourse(
-        courseId.toString(),
-        'reject',
-        ' ',
-        adminId.toString(),
-      ),
+      service.moderate(courseId.toString(), 'reject', ' ', adminId.toString()),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -129,7 +118,7 @@ describe('AdminService course moderation', () => {
     };
     courses.findById.mockResolvedValue(course);
 
-    await service.moderateCourse(
+    await service.moderate(
       courseId.toString(),
       'approve',
       undefined,
@@ -149,6 +138,24 @@ describe('AdminService course moderation', () => {
     expect(notifications.recipientsFollowingTags).not.toHaveBeenCalled();
   });
 
+  it('does not report a failed moderation action after the course was saved', async () => {
+    const course = pendingCourse();
+    courses.findById.mockResolvedValue(course);
+    notifications.recipientsFollowingTags.mockRejectedValueOnce(
+      new Error('notification transport unavailable'),
+    );
+
+    await expect(
+      service.moderate(
+        courseId.toString(),
+        'approve',
+        undefined,
+        adminId.toString(),
+      ),
+    ).resolves.toBe(course);
+    expect(course.status).toBe('published');
+  });
+
   it('hides an approved course from catalogue queries', async () => {
     const course = {
       ...pendingCourse(),
@@ -156,7 +163,7 @@ describe('AdminService course moderation', () => {
     };
     courses.findById.mockResolvedValue(course);
 
-    await service.moderateCourse(
+    await service.moderate(
       courseId.toString(),
       'hide',
       'Content policy issue',

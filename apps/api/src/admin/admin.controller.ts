@@ -19,8 +19,6 @@ import {
 } from '../common';
 import {
   AdminService,
-  CourseModerationDto,
-  ListAdminCoursesQueryDto,
   ListUsersQueryDto,
   ModerationDto,
   TagDto,
@@ -28,13 +26,21 @@ import {
   UpdateUserStatusDto,
   UpdateTagDto,
 } from './admin.service';
+import {
+  AdminCoursesService,
+  CourseModerationDto,
+  ListAdminCoursesQueryDto,
+} from './admin-courses.service';
 @ApiTags('admin')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin')
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly adminCourses: AdminCoursesService,
+  ) {}
   @Get('tutor-requests') tutors() {
     return this.admin.tutors();
   }
@@ -55,7 +61,7 @@ export class AdminController {
   }
   @Get('courses')
   courses(@Query() query: ListAdminCoursesQueryDto) {
-    return this.admin.coursesList(query);
+    return this.adminCourses.list(query);
   }
   @Patch('courses/:id')
   moderateCourse(
@@ -63,7 +69,7 @@ export class AdminController {
     @Body() dto: CourseModerationDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.admin.moderateCourse(id, dto.action, dto.note, user.id);
+    return this.adminCourses.moderate(id, dto.action, dto.note, user.id);
   }
   @Get('tags') tags() {
     return this.admin.tagsList();

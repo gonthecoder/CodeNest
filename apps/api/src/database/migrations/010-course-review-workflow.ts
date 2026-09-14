@@ -3,12 +3,21 @@ import { type Connection } from 'mongoose';
 export const courseReviewWorkflowMigration = {
   version: '010-course-review-workflow',
   description:
-    'Index course review queues while preserving previously published courses.',
+    'Move legacy published courses into review and index moderation queues.',
   async up(connection: Connection) {
     const courses = connection.collection('courses');
     await courses.updateMany(
-      { status: 'published', publishedAt: { $exists: false } },
-      [{ $set: { publishedAt: { $ifNull: ['$updatedAt', '$createdAt'] } } }],
+      { status: 'published', reviewedAt: { $exists: false } },
+      [
+        {
+          $set: {
+            status: 'pending_review',
+            submittedAt: '$$NOW',
+            publishedAt: { $ifNull: ['$updatedAt', '$createdAt'] },
+            reviewNote: '',
+          },
+        },
+      ],
     );
     await courses.createIndex(
       { status: 1, submittedAt: -1, updatedAt: -1 },

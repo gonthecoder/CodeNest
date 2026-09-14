@@ -25,8 +25,6 @@ describe('AdminService user management', () => {
     {} as never,
     {} as never,
     {} as never,
-    {} as never,
-    {} as never,
   );
 
   beforeEach(() => {

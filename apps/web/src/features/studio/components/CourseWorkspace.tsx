@@ -14,7 +14,7 @@ import { useEffect, useReducer, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { request } from '../../../api';
 import { EmptyState, Toast } from '../../../components/ui/Feedback';
-import type { Course, Tag } from '../../../types/models';
+import type { Course, CourseStatus, Tag } from '../../../types/models';
 import { errorText, formatPrice } from '../../../utils/format';
 import { uploadVideoMultipart } from '../../../utils/multipartUpload';
 
@@ -64,13 +64,13 @@ type DraftAction =
     };
 
 const key = () => crypto.randomUUID();
-const courseStatusLabel = {
+const courseStatusLabel: Record<CourseStatus, string> = {
   draft: 'Draft',
   pending_review: 'Pending review',
   published: 'Published',
   rejected: 'Changes requested',
   hidden: 'Hidden by admin',
-} as const;
+};
 const emptyLesson = (): DraftLesson => ({
   key: key(),
   title: 'New lesson',
