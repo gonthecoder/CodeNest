@@ -59,9 +59,9 @@ export class EmailService {
       );
       return { status: 'sent' };
     } catch (error) {
-      const reason = error instanceof Error ? error.name : 'UnknownError';
+      const reason = this.emailErrorReason(error);
       this.logger.error(
-        `email.verification.failed userId=${input.userId} reason=${reason}`,
+        `email.verification.failed userId=${input.userId} ${reason}`,
       );
       return { status: 'failed' };
     }
@@ -94,12 +94,30 @@ export class EmailService {
       );
       return { status: 'sent' };
     } catch (error) {
-      const reason = error instanceof Error ? error.name : 'UnknownError';
+      const reason = this.emailErrorReason(error);
       this.logger.error(
-        `email.password-reset.failed userId=${input.userId} reason=${reason}`,
+        `email.password-reset.failed userId=${input.userId} ${reason}`,
       );
       return { status: 'failed' };
     }
+  }
+
+  private emailErrorReason(error: unknown) {
+    if (!(error instanceof Error)) return 'reason=UnknownError';
+    const smtpError = error as Error & {
+      code?: string;
+      responseCode?: number;
+      command?: string;
+    };
+    return [
+      `reason=${smtpError.name}`,
+      smtpError.code ? `code=${smtpError.code}` : '',
+      smtpError.responseCode ? `responseCode=${smtpError.responseCode}` : '',
+      smtpError.command ? `command=${smtpError.command}` : '',
+      `message=${smtpError.message}`,
+    ]
+      .filter(Boolean)
+      .join(' ');
   }
 
   private verificationHtml(verificationUrl: string) {
