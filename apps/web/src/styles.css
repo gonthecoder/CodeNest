@@ -978,6 +978,75 @@ svg {
   font-size: 0.72rem;
   font-weight: 500;
 }
+.field-support {
+  margin: -0.25rem 0 0;
+  color: #526461;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+.field-error {
+  color: var(--color-error-text);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+.password-field {
+  display: grid;
+  gap: 0.42rem;
+}
+.password-input {
+  position: relative;
+}
+.form-card .password-input input {
+  padding-right: 3.25rem;
+}
+.password-input > button {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #415d59;
+  background: transparent;
+  border: 0;
+  border-radius: 0.6rem;
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    background 180ms ease;
+}
+.password-input > button:hover {
+  color: var(--color-primary);
+  background: #eef5f4;
+}
+.form-help-row {
+  min-height: 44px;
+  margin-top: -0.7rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.form-help-row a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-primary);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.auth-completion {
+  justify-items: start;
+}
+.auth-completion > svg {
+  color: var(--color-primary);
+}
+.auth-completion > p {
+  margin: 0;
+  color: #526461;
+  line-height: 1.6;
+}
 .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

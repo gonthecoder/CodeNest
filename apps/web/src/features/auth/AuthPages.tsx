@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiUrl, request } from '../../api';
@@ -9,6 +9,7 @@ import { Alert } from '../../components/ui/Feedback';
 import { errorText } from '../../utils/format';
 
 type AuthCapabilities = { google: boolean; smtp: boolean };
+type PasswordResetRequestResult = { message: string; resetUrl?: string };
 
 const useAuthCapabilities = () =>
   useQuery({
@@ -72,16 +73,16 @@ export function LoginPage() {
               }}
             />
           </label>
-          <label>
-            Password
-            <input
-              type="password"
-              name="password"
-              required
-              autoComplete="current-password"
-              placeholder="Enter your password"
-            />
-          </label>
+          <PasswordInput
+            id="login-password"
+            name="password"
+            label="Password"
+            autoComplete="current-password"
+            placeholder="Enter your password"
+          />
+          <div className="form-help-row">
+            <Link to="/forgot-password">Forgot password?</Link>
+          </div>
           <button className="button" disabled={isSubmitting}>
             {isSubmitting ? 'Signing you in…' : 'Sign in'}{' '}
             {!isSubmitting && <ArrowRight size={18} />}
@@ -194,17 +195,15 @@ export function RegisterPage() {
               placeholder="you@example.com"
             />
           </label>
-          <label>
-            Password <span className="field-hint">At least 10 characters</span>
-            <input
-              type="password"
-              name="password"
-              required
-              minLength={10}
-              autoComplete="new-password"
-              placeholder="Create a secure password"
-            />
-          </label>
+          <PasswordInput
+            id="register-password"
+            name="password"
+            label="Password"
+            hint="At least 10 characters"
+            minLength={10}
+            autoComplete="new-password"
+            placeholder="Create a secure password"
+          />
           <label>
             I am joining as
             <select
@@ -316,6 +315,262 @@ export function VerifyEmailPage() {
         </Link>
       </div>
     </Page>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const [result, setResult] = useState<PasswordResetRequestResult | null>(null);
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setError('');
+    setResult(null);
+    setIsSubmitting(true);
+    try {
+      setResult(
+        await request<PasswordResetRequestResult>(
+          '/auth/forgot-password',
+          null,
+          {
+            method: 'POST',
+            body: JSON.stringify({ email: String(data.get('email')) }),
+          },
+        ),
+      );
+      form.reset();
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Page>
+      <AuthLayout
+        title="Recover your account"
+        copy="Request a private, time-limited link to choose a new password."
+      >
+        <form className="form-card" onSubmit={submit} aria-busy={isSubmitting}>
+          {result && (
+            <div className="success-message" role="status">
+              <p>{result.message}</p>
+              {result.resetUrl && (
+                <a className="button small" href={result.resetUrl}>
+                  Open development reset link
+                </a>
+              )}
+            </div>
+          )}
+          {error && <Alert>{error}</Alert>}
+          <label>
+            Email
+            <input
+              type="email"
+              name="email"
+              required
+              autoComplete="email"
+              placeholder="you@example.com"
+            />
+          </label>
+          <p className="field-support">
+            For privacy, CodeNest shows the same confirmation whether or not the
+            email is registered.
+          </p>
+          <button className="button" disabled={isSubmitting}>
+            {isSubmitting ? 'Sending reset link…' : 'Send reset link'}{' '}
+            {!isSubmitting && <ArrowRight size={18} aria-hidden="true" />}
+          </button>
+          <p className="form-footnote">
+            Remembered your password? <Link to="/login">Return to sign in</Link>
+            .
+          </p>
+        </form>
+      </AuthLayout>
+    </Page>
+  );
+}
+
+export function ResetPasswordPage() {
+  const [token] = useState(() =>
+    new URLSearchParams(window.location.search).get('token'),
+  );
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState(
+    token ? '' : 'This password reset link is missing a token.',
+  );
+  const [confirmationError, setConfirmationError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    window.history.replaceState(null, '', '/reset-password');
+  }, []);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!token) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const password = String(data.get('password'));
+    const confirmation = String(data.get('passwordConfirmation'));
+    setError('');
+    setMessage('');
+    setConfirmationError('');
+    if (password !== confirmation) {
+      setConfirmationError('The password confirmation does not match.');
+      const confirmationInput = form.elements.namedItem('passwordConfirmation');
+      if (confirmationInput instanceof HTMLInputElement)
+        confirmationInput.focus();
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const result = await request<{ message: string }>(
+        '/auth/reset-password',
+        null,
+        {
+          method: 'POST',
+          body: JSON.stringify({ token, password }),
+        },
+      );
+      setMessage(result.message);
+      form.reset();
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Page>
+      <AuthLayout
+        title="Choose a new password"
+        copy="Use at least 10 characters. After the change, other signed-in sessions will be closed."
+      >
+        {message ? (
+          <div className="form-card auth-completion" role="status">
+            <CheckCircle2 size={36} aria-hidden="true" />
+            <h2>Password updated</h2>
+            <p>{message}</p>
+            <Link className="button" to="/login">
+              Continue to sign in
+            </Link>
+          </div>
+        ) : (
+          <form
+            className="form-card"
+            onSubmit={submit}
+            aria-busy={isSubmitting}
+          >
+            {error && <Alert>{error}</Alert>}
+            <PasswordInput
+              id="new-password"
+              name="password"
+              label="New password"
+              hint="At least 10 characters"
+              minLength={10}
+              autoComplete="new-password"
+              placeholder="Create a secure password"
+            />
+            <PasswordInput
+              id="password-confirmation"
+              name="passwordConfirmation"
+              label="Confirm new password"
+              minLength={10}
+              autoComplete="new-password"
+              placeholder="Enter the same password again"
+              error={confirmationError}
+              onChange={() => setConfirmationError('')}
+            />
+            <button className="button" disabled={isSubmitting || !token}>
+              {isSubmitting ? 'Updating password…' : 'Update password'}{' '}
+              {!isSubmitting && <ArrowRight size={18} aria-hidden="true" />}
+            </button>
+            <p className="form-footnote">
+              Need another link?{' '}
+              <Link to="/forgot-password">Request a new reset link</Link>.
+            </p>
+          </form>
+        )}
+      </AuthLayout>
+    </Page>
+  );
+}
+
+function PasswordInput({
+  id,
+  name,
+  label,
+  hint,
+  minLength,
+  autoComplete,
+  placeholder,
+  error,
+  onChange,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  hint?: string;
+  minLength?: number;
+  autoComplete: string;
+  placeholder: string;
+  error?: string;
+  onChange?: () => void;
+}) {
+  const [visible, setVisible] = useState(false);
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="password-field">
+      <label htmlFor={id}>{label}</label>
+      {hint && (
+        <span className="field-hint" id={hintId}>
+          {hint}
+        </span>
+      )}
+      <div className="password-input">
+        <input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          name={name}
+          required
+          minLength={minLength}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          aria-describedby={describedBy}
+          aria-invalid={Boolean(error)}
+          onChange={onChange}
+        />
+        <button
+          type="button"
+          aria-label={
+            visible
+              ? `Hide ${label.toLowerCase()}`
+              : `Show ${label.toLowerCase()}`
+          }
+          aria-pressed={visible}
+          onClick={() => setVisible((current) => !current)}
+        >
+          {visible ? (
+            <EyeOff size={18} aria-hidden="true" />
+          ) : (
+            <Eye size={18} aria-hidden="true" />
+          )}
+        </button>
+      </div>
+      {error && (
+        <span className="field-error" id={errorId} role="alert">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 

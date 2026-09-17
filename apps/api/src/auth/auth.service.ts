@@ -24,7 +24,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import { Model, Types } from 'mongoose';
@@ -65,6 +65,10 @@ export class EmailDto {
 }
 export class VerifyEmailDto {
   @IsString() @Length(1, 4096) token!: string;
+}
+export class ResetPasswordDto {
+  @IsString() @Length(1, 4096) token!: string;
+  @IsString() @Length(10, 128) password!: string;
 }
 export class GoogleStartDto {
   @IsOptional()
@@ -278,6 +282,101 @@ export class AuthService {
         'This verification link is invalid or expired.',
       );
     }
+  }
+
+  async forgotPassword(dto: EmailDto) {
+    const message =
+      'If an active password account exists for this email, a reset link will be sent.';
+    const user = await this.users.findOne({
+      email: dto.email.toLowerCase(),
+      deactivated: false,
+    });
+    if (!user?.passwordHash) return { message };
+
+    const token = this.jwt.sign(
+      {
+        sub: user._id.toString(),
+        type: 'password-reset',
+        passwordVersion: this.passwordVersion(user.passwordHash),
+      },
+      { secret: this.emailVerificationSecret(), expiresIn: '1h' },
+    );
+    const resetUrl = `${process.env.WEB_ORIGIN || 'http://localhost:5173'}/reset-password?token=${encodeURIComponent(token)}`;
+    const delivery = await this.email.sendPasswordReset({
+      userId: user._id.toString(),
+      email: user.email,
+      resetUrl,
+    });
+    return {
+      message,
+      resetUrl:
+        delivery.status === 'not_configured' &&
+        process.env.NODE_ENV !== 'production'
+          ? resetUrl
+          : undefined,
+    };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    let payload: {
+      sub: string;
+      type: string;
+      passwordVersion: string;
+    };
+    try {
+      payload = this.jwt.verify(dto.token, {
+        secret: this.emailVerificationSecret(),
+      });
+    } catch {
+      throw new UnauthorizedException(
+        'This password reset link is invalid or expired.',
+      );
+    }
+    if (
+      payload.type !== 'password-reset' ||
+      !payload.sub ||
+      !payload.passwordVersion
+    )
+      throw new UnauthorizedException(
+        'This password reset link is invalid or expired.',
+      );
+
+    const user = await this.users.findOne({
+      _id: payload.sub,
+      deactivated: false,
+    });
+    if (
+      !user?.passwordHash ||
+      this.passwordVersion(user.passwordHash) !== payload.passwordVersion
+    )
+      throw new UnauthorizedException(
+        'This password reset link is invalid or expired.',
+      );
+
+    const passwordHash = await argon2.hash(dto.password, {
+      type: argon2.argon2id,
+    });
+    await this.refreshSessions.updateMany(
+      { userId: user._id, revokedAt: { $exists: false } },
+      { $set: { revokedAt: new Date() } },
+    );
+    const updated = await this.users.updateOne(
+      {
+        _id: user._id,
+        passwordHash: user.passwordHash,
+        deactivated: false,
+      },
+      { $set: { passwordHash } },
+    );
+    if (updated.modifiedCount !== 1)
+      throw new UnauthorizedException(
+        'This password reset link is invalid or expired.',
+      );
+    return { message: 'Your password has been reset. You can now sign in.' };
+  }
+
+  private passwordVersion(passwordHash: string) {
+    return createHash('sha256').update(passwordHash).digest('base64url');
   }
 
   private async notifyAdminsOfTutorApplication(

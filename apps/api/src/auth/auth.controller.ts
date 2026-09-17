@@ -31,6 +31,7 @@ import {
   LoginDto,
   ProfileDto,
   RegisterDto,
+  ResetPasswordDto,
   VerifyEmailDto,
 } from './auth.service';
 @ApiTags('auth')
@@ -52,6 +53,18 @@ export class AuthController {
   }
   @Post('verify-email') verify(@Body() dto: VerifyEmailDto) {
     return this.auth.verifyEmail(dto.token);
+  }
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('forgot-password')
+  forgotPassword(@Body() dto: EmailDto) {
+    return this.auth.forgotPassword(dto);
+  }
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('reset-password')
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto);
   }
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)

@@ -15,10 +15,13 @@ import {
 import {
   Bell,
   BellRing,
+  BadgeCheck,
   BookOpen,
   CheckCheck,
   CircleAlert,
   CircleHelp,
+  CircleX,
+  EyeOff,
   MessageCircleReply,
   Sparkles,
 } from 'lucide-react';
@@ -42,6 +45,9 @@ const labels: Record<NotificationType, (actor?: string) => string> = {
     `${actor || 'A user'} applied to become a tutor`,
   COURSE_REVIEW_PENDING: (actor) =>
     `${actor || 'A tutor'} submitted a course for review`,
+  COURSE_APPROVED: () => 'Your course was approved',
+  COURSE_REJECTED: () => 'Your course needs changes',
+  COURSE_HIDDEN: () => 'Your course was hidden',
   COURSE_ENROLLED: (actor) => `${actor || 'A student'} enrolled in your course`,
   COURSE_PUBLISHED: (actor) => `${actor || 'A tutor'} published a new course`,
   COURSE_UPDATED: (actor) => `${actor || 'A tutor'} updated your course`,
@@ -56,6 +62,11 @@ const labels: Record<NotificationType, (actor?: string) => string> = {
 function iconFor(type: NotificationType) {
   if (type === 'QUESTION_ANSWERED' || type === 'ANSWER_REPLIED')
     return <MessageCircleReply size={17} aria-hidden="true" />;
+  if (type === 'COURSE_APPROVED')
+    return <BadgeCheck size={17} aria-hidden="true" />;
+  if (type === 'COURSE_REJECTED')
+    return <CircleX size={17} aria-hidden="true" />;
+  if (type === 'COURSE_HIDDEN') return <EyeOff size={17} aria-hidden="true" />;
   if (
     type === 'COURSE_REVIEW_PENDING' ||
     type === 'COURSE_ENROLLED' ||
@@ -85,6 +96,14 @@ function routeFor(notification: Notification) {
   if (notification.type === 'QUIZ_AVAILABLE')
     return notification.entityId ? `/quizzes/${notification.entityId}` : null;
   if (notification.type === 'QUIZ_RESULT') return '/dashboard';
+  if (
+    notification.type === 'COURSE_APPROVED' ||
+    notification.type === 'COURSE_REJECTED' ||
+    notification.type === 'COURSE_HIDDEN'
+  )
+    return notification.entityId
+      ? `/studio?course=${notification.entityId}`
+      : '/studio';
   if (notification.type === 'PAYMENT_SUCCESS')
     return notification.entityId
       ? `/courses/${notification.entityId}/learn`
@@ -98,6 +117,20 @@ function routeFor(notification: Notification) {
     return notification.entityId ? `/courses/${notification.entityId}` : null;
   if (notification.type === 'AI_RECOMMENDATION') return '/dashboard';
   return null;
+}
+
+function detailFor(notification: Notification) {
+  const label = notification.entityLabel || notification.title;
+  const reviewNote = notification.metadata.reviewNote;
+  if (
+    (notification.type === 'COURSE_APPROVED' ||
+      notification.type === 'COURSE_REJECTED' ||
+      notification.type === 'COURSE_HIDDEN') &&
+    typeof reviewNote === 'string' &&
+    reviewNote.trim()
+  )
+    return `${label} — ${reviewNote.trim()}`;
+  return label;
 }
 
 function relativeTime(value: string) {
@@ -455,7 +488,7 @@ export function NotificationBell() {
                         </strong>
                         <span>
                           {item.isAvailable
-                            ? item.entityLabel || item.title
+                            ? detailFor(item)
                             : 'This content is no longer available.'}
                         </span>
                         <time dateTime={item.createdAt}>

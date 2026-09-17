@@ -75,6 +75,31 @@ describe('EmailService', () => {
     ).resolves.toEqual({ status: 'failed' });
   });
 
+  it('sends a one-hour password reset link in text and HTML', async () => {
+    const sendMail = jest.fn().mockResolvedValue({ messageId: 'email-2' });
+    jest
+      .mocked(nodemailer.createTransport)
+      .mockReturnValue({ sendMail } as never);
+    const service = new EmailService();
+
+    await expect(
+      service.sendPasswordReset({
+        userId: 'user-1',
+        email: 'student@example.test',
+        resetUrl:
+          'https://web.example.test/reset-password?token=signed-reset-token',
+      }),
+    ).resolves.toEqual({ status: 'sent' });
+
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: 'Reset your CodeNest password',
+        text: expect.stringContaining('expires in 1 hour'),
+        html: expect.stringContaining('Set new password'),
+      }),
+    );
+  });
+
   it('does not create a transport for an incomplete SMTP group', async () => {
     process.env = { ...originalEnvironment };
     const service = new EmailService();

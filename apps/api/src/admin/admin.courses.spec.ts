@@ -22,6 +22,7 @@ describe('AdminCoursesService', () => {
   const notifications = {
     recipientsFollowingTags: jest.fn(),
     courseEnrolleeIds: jest.fn(),
+    createNotification: jest.fn(),
     createManyNotifications: jest.fn(),
   };
   const service = new AdminCoursesService(
@@ -39,6 +40,7 @@ describe('AdminCoursesService', () => {
       new Types.ObjectId().toString(),
     ]);
     notifications.createManyNotifications.mockResolvedValue([]);
+    notifications.createNotification.mockResolvedValue(undefined);
     notifications.courseEnrolleeIds.mockResolvedValue([
       new Types.ObjectId().toString(),
     ]);
@@ -100,6 +102,15 @@ describe('AdminCoursesService', () => {
         entityId: courseId.toString(),
       }),
     ]);
+    expect(notifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: tutorId.toString(),
+        actorId: adminId.toString(),
+        type: 'COURSE_APPROVED',
+        entityId: courseId.toString(),
+        metadata: { decision: 'approve', reviewNote: '' },
+      }),
+    );
   });
 
   it('requires a reason to reject or hide a course', async () => {
@@ -108,6 +119,32 @@ describe('AdminCoursesService', () => {
     await expect(
       service.moderate(courseId.toString(), 'reject', ' ', adminId.toString()),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('notifies the tutor when a course is rejected with review feedback', async () => {
+    const course = pendingCourse();
+    courses.findById.mockResolvedValue(course);
+
+    await service.moderate(
+      courseId.toString(),
+      'reject',
+      'Add captions to the lesson video.',
+      adminId.toString(),
+    );
+
+    expect(course.status).toBe('rejected');
+    expect(notifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: tutorId.toString(),
+        actorId: adminId.toString(),
+        type: 'COURSE_REJECTED',
+        metadata: {
+          decision: 'reject',
+          reviewNote: 'Add captions to the lesson video.',
+        },
+      }),
+    );
+    expect(notifications.createManyNotifications).not.toHaveBeenCalled();
   });
 
   it('notifies enrolled students after approving changes to an existing course', async () => {
@@ -172,6 +209,16 @@ describe('AdminCoursesService', () => {
 
     expect(course.status).toBe('hidden');
     expect(course.reviewNote).toBe('Content policy issue');
+    expect(notifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientId: tutorId.toString(),
+        type: 'COURSE_HIDDEN',
+        metadata: {
+          decision: 'hide',
+          reviewNote: 'Content policy issue',
+        },
+      }),
+    );
     expect(notifications.createManyNotifications).not.toHaveBeenCalled();
   });
 });

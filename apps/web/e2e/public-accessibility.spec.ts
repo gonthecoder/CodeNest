@@ -8,6 +8,8 @@ for (const route of [
   '/quizzes',
   '/login',
   '/register',
+  '/forgot-password',
+  '/reset-password',
 ]) {
   test(`${route} has no serious accessibility violations`, async ({ page }) => {
     await page.goto(route);

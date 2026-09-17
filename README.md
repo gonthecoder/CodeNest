@@ -24,6 +24,7 @@ The React app is feature-oriented: route composition stays in `src/App.tsx`, dom
 - Passwords use Argon2id; refresh sessions are stored only as hashes.
 - Google OIDC verifies a signed state transaction, ID-token signature/issuer/audience/expiry, and nonce. Google `email_verified` proves the provider identity but does not bypass CodeNest verification; new or previously unverified accounts receive a CodeNest verification email before any session is created. New Tutor applicants remain pending, and Admin accounts cannot link Google identities.
 - Manual registration and first-time Google onboarding both use the dedicated 24-hour CodeNest verification token and Resend SMTP. Delivery failures preserve the pending account for safe resend.
+- Password recovery uses a one-hour, password-bound reset token; responses do not reveal registered addresses and successful resets revoke active refresh sessions.
 - The browser never supplies a course price or payment success claim; Stripe webhooks are the fulfilment authority.
 - Stripe payment state and paid enrolment are committed in one MongoDB transaction.
 - Role checks are enforced by API guards and ownership checks, not only by the frontend.

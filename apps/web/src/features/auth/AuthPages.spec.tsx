@@ -5,9 +5,11 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ForgotPasswordPage,
   GoogleCallbackPage,
   LoginPage,
   RegisterPage,
+  ResetPasswordPage,
   VerifyEmailPage,
   googleErrorMessage,
 } from './AuthPages';
@@ -106,6 +108,96 @@ describe('authentication pages', () => {
         body: JSON.stringify({ email: 'student@example.test' }),
       },
     );
+  });
+
+  it('links sign-in users to password recovery', async () => {
+    mocks.request.mockResolvedValue({ google: false, smtp: true });
+    renderPage(<LoginPage />);
+
+    expect(
+      screen.getByRole('link', { name: 'Forgot password?' }),
+    ).toHaveAttribute('href', '/forgot-password');
+  });
+
+  it('requests a password reset without exposing account existence', async () => {
+    mocks.request.mockResolvedValue({
+      message:
+        'If an active password account exists for this email, a reset link will be sent.',
+    });
+    renderPage(<ForgotPasswordPage />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText('Email'), 'student@example.test');
+    await user.click(screen.getByRole('button', { name: /Send reset link/ }));
+
+    expect(mocks.request).toHaveBeenCalledWith('/auth/forgot-password', null, {
+      method: 'POST',
+      body: JSON.stringify({ email: 'student@example.test' }),
+    });
+    expect(
+      await screen.findByText(/If an active password account exists/),
+    ).toBeInTheDocument();
+  });
+
+  it('clears the reset token from the address bar and submits matching passwords', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/reset-password?token=signed-reset-token',
+    );
+    mocks.request.mockResolvedValue({
+      message: 'Your password has been reset. You can now sign in.',
+    });
+    renderPage(<ResetPasswordPage />);
+    const user = userEvent.setup();
+
+    await user.type(
+      screen.getByLabelText('New password'),
+      'new-strong-password',
+    );
+    await user.type(
+      screen.getByLabelText('Confirm new password'),
+      'new-strong-password',
+    );
+    await user.click(screen.getByRole('button', { name: /Update password/ }));
+
+    expect(window.location.pathname).toBe('/reset-password');
+    expect(window.location.search).toBe('');
+    expect(mocks.request).toHaveBeenCalledWith('/auth/reset-password', null, {
+      method: 'POST',
+      body: JSON.stringify({
+        token: 'signed-reset-token',
+        password: 'new-strong-password',
+      }),
+    });
+    expect(
+      await screen.findByRole('heading', { name: 'Password updated' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps mismatched password confirmation on the client', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/reset-password?token=signed-reset-token',
+    );
+    renderPage(<ResetPasswordPage />);
+    const user = userEvent.setup();
+
+    await user.type(
+      screen.getByLabelText('New password'),
+      'new-strong-password',
+    );
+    await user.type(
+      screen.getByLabelText('Confirm new password'),
+      'different-password',
+    );
+    await user.click(screen.getByRole('button', { name: /Update password/ }));
+
+    expect(
+      await screen.findByText('The password confirmation does not match.'),
+    ).toBeInTheDocument();
+    expect(mocks.request).not.toHaveBeenCalled();
   });
 
   it('keeps a clear sign-in recovery path when verification delivery fails', async () => {

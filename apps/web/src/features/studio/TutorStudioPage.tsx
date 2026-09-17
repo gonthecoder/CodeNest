@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, CircleHelp, FileCheck2, ListChecks } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
@@ -15,6 +16,7 @@ type StudioTab = 'courses' | 'questions' | 'quizzes';
 
 export function TutorStudioPage() {
   const { token } = useAuth();
+  const [searchParams] = useSearchParams();
   const [tab, setTab] = useState<StudioTab>('courses');
   const tagsQuery = useQuery({
     queryKey: ['tags'],
@@ -125,6 +127,7 @@ export function TutorStudioPage() {
               courses={courses}
               tags={tagsQuery.data ?? []}
               token={token}
+              initialCourseId={searchParams.get('course') || undefined}
             />
           )}
           {tab === 'questions' && (

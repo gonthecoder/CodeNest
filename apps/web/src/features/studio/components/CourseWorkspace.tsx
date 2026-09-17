@@ -173,13 +173,20 @@ export function CourseWorkspace({
   courses,
   tags,
   token,
+  initialCourseId,
 }: {
   courses: Course[];
   tags: Tag[];
   token: string | null;
+  initialCourseId?: string;
 }) {
   const queryClient = useQueryClient();
-  const [selectedId, setSelectedId] = useState(courses[0]?._id || '');
+  const initialCourseIsAvailable = courses.some(
+    (course) => course._id === initialCourseId,
+  );
+  const [selectedId, setSelectedId] = useState(
+    initialCourseIsAvailable ? initialCourseId || '' : courses[0]?._id || '',
+  );
   const [creating, setCreating] = useState(courses.length === 0);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -203,6 +210,13 @@ export function CourseWorkspace({
   useEffect(() => {
     if (selected) dispatch({ type: 'reset', course: selected });
   }, [selected]);
+  useEffect(() => {
+    if (!initialCourseId || !initialCourseIsAvailable) return;
+    setSelectedId(initialCourseId);
+    setCreating(false);
+    setMessage('');
+    setError('');
+  }, [initialCourseId, initialCourseIsAvailable]);
   const reload = () =>
     queryClient.invalidateQueries({ queryKey: ['my-courses'] });
   const select = (course: Course) => {

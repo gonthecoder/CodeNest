@@ -124,13 +124,22 @@ export class AdminCoursesService {
       course.publishedAt = new Date();
     const saved = await course.save();
 
+    const deliveries: Promise<unknown>[] = [
+      this.notifyTutorOfDecision(id, saved, action, adminId).catch(() =>
+        this.logger.warn(
+          `notification.course-review-decision.failed courseId=${id} action=${action}`,
+        ),
+      ),
+    ];
     if (action === 'approve')
-      await this.notifyApproval(id, course, saved, previouslyPublished).catch(
-        () =>
+      deliveries.push(
+        this.notifyApproval(id, course, saved, previouslyPublished).catch(() =>
           this.logger.warn(
             `notification.course-approval.failed courseId=${id}`,
           ),
+        ),
       );
+    await Promise.all(deliveries);
 
     return saved;
   }
@@ -148,6 +157,44 @@ export class AdminCoursesService {
       throw new BadRequestException(
         'Only a course pending review can be approved or rejected.',
       );
+  }
+
+  private notifyTutorOfDecision(
+    id: string,
+    course: CourseDocument,
+    action: 'approve' | 'reject' | 'hide',
+    adminId: string,
+  ) {
+    const decisions = {
+      approve: {
+        type: NotificationType.COURSE_APPROVED,
+        title: 'Your course was approved',
+      },
+      reject: {
+        type: NotificationType.COURSE_REJECTED,
+        title: 'Your course needs changes',
+      },
+      hide: {
+        type: NotificationType.COURSE_HIDDEN,
+        title: 'Your course was hidden',
+      },
+    } as const;
+    const decision = decisions[action];
+    const reviewedAt = course.reviewedAt?.toISOString() || 'reviewed';
+
+    return this.notifications.createNotification({
+      recipientId: course.tutorId.toString(),
+      actorId: adminId,
+      type: decision.type,
+      title: decision.title,
+      entityType: 'course',
+      entityId: id,
+      metadata: {
+        decision: action,
+        reviewNote: course.reviewNote,
+      },
+      dedupeKey: `course-review-decision:${id}:${reviewedAt}:${action}`,
+    });
   }
 
   private async notifyApproval(

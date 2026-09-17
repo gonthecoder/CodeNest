@@ -18,6 +18,7 @@ Authenticated Playwright journeys require `E2E_STUDENT_*`, `E2E_TUTOR_*`, and `E
 - Production Resend/Google secret-group validation, dedicated verification secret, SMTP delivery failure, indexed refresh-session lookup/rotation, signed Google transaction and nonce rejection.
 - Google Student/pending-Tutor creation, verified-account linking, separate CodeNest verification before session creation, delivery-failure recovery, Admin/deactivated denial, safe callback errors and role-aware frontend registration.
 - Verification-token URL cleanup, valid/expired/wrong-type handling, idempotent completion and resend anti-enumeration.
+- Password-reset anti-enumeration, one-hour token purpose/version checks, refresh-session revocation, URL cleanup, confirmation validation and accessible recovery routes.
 - Stripe amount/metadata validation and shared Mongo transaction for payment/enrolment.
 - Multipart part completion, retry, abort, and accessible upload progress.
 - Profile privacy/data-deletion behaviour, formatting, and semantic progress markup.
@@ -27,6 +28,7 @@ Authenticated Playwright journeys require `E2E_STUDENT_*`, `E2E_TUTOR_*`, and `E
 
 - Google redirect and verified ID token against the External/Testing OAuth client on localhost and staging.
 - Resend domain SPF/DKIM, delivery to two mailbox providers and verification-link completion.
+- Resend password-reset delivery and completion against a real staging mailbox.
 - Stripe CLI/test Checkout success, forged signature, cancellation, and replay.
 - R2 multipart upload, CORS/ETag exposure, HEAD confirmation, replacement, and enrolled playback.
 - Gemini valid/malformed/outage checks plus the 50-item tutor evaluation.

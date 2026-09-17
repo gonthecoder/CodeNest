@@ -89,6 +89,16 @@ const RegisterPage = lazy(() =>
     default: module.RegisterPage,
   })),
 );
+const ForgotPasswordPage = lazy(() =>
+  import('./features/auth/AuthPages').then((module) => ({
+    default: module.ForgotPasswordPage,
+  })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('./features/auth/AuthPages').then((module) => ({
+    default: module.ResetPasswordPage,
+  })),
+);
 const VerifyEmailPage = lazy(() =>
   import('./features/auth/AuthPages').then((module) => ({
     default: module.VerifyEmailPage,
@@ -182,6 +192,8 @@ export default function App() {
         <Route path="/tutors/:id" element={<PublicProfilePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/auth/callback" element={<GoogleCallbackPage />} />
         <Route

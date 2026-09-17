@@ -34,6 +34,12 @@ export type CreateNotificationInput = {
   allowSelf?: boolean;
 };
 
+const TUTOR_COURSE_DECISION_TYPES = new Set<NotificationType>([
+  NotificationType.COURSE_APPROVED,
+  NotificationType.COURSE_REJECTED,
+  NotificationType.COURSE_HIDDEN,
+]);
+
 type StoredNotification = Notification & {
   _id: Types.ObjectId;
   createdAt: Date;
@@ -342,13 +348,13 @@ export class NotificationsService {
           item.entityType === 'course'
             ? courseMap.get(item.entityId.toString())
             : undefined;
-        if (
-          !course ||
-          (item.type === NotificationType.COURSE_REVIEW_PENDING
-            ? course.status === 'pending_review'
-            : course.status === 'published')
-        )
-          available.add(item._id.toString());
+        const courseIsAvailable =
+          item.type === NotificationType.COURSE_REVIEW_PENDING
+            ? course?.status === 'pending_review'
+            : TUTOR_COURSE_DECISION_TYPES.has(item.type)
+              ? Boolean(course)
+              : course?.status === 'published';
+        if (!course || courseIsAvailable) available.add(item._id.toString());
         labels.set(item._id.toString(), label);
       }
     for (const item of records)

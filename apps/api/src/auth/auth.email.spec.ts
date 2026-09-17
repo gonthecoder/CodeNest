@@ -1,4 +1,5 @@
 import { UnauthorizedException } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { Types } from 'mongoose';
 import { AuthService } from './auth.service';
 
@@ -9,8 +10,9 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
       create: jest.fn(),
       findOne: jest.fn(),
       findById: jest.fn(),
+      updateOne: jest.fn(),
     },
-    refreshSessions: {},
+    refreshSessions: { updateMany: jest.fn() },
     tags: {},
     progress: {},
     attempts: {},
@@ -24,7 +26,11 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
       verify: jest.fn(),
     },
     storage: { configured: false },
-    email: { configured: true, sendVerification: jest.fn() },
+    email: {
+      configured: true,
+      sendVerification: jest.fn(),
+      sendPasswordReset: jest.fn(),
+    },
     notifications: {
       activeAdminIds: jest.fn().mockResolvedValue([]),
       createManyNotifications: jest.fn().mockResolvedValue([]),
@@ -232,5 +238,142 @@ describe('AuthService email verification', () => {
     await expect(service.verifyEmail('wrong-type')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
+  });
+
+  it('uses the same forgot-password response without revealing account existence', async () => {
+    const user = {
+      _id: new Types.ObjectId(),
+      email: 'student@example.test',
+      passwordHash: 'current-password-hash',
+    };
+    const users = {
+      findOne: jest
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(user),
+    };
+    const jwt = { sign: jest.fn().mockReturnValue('reset-token') };
+    const email = {
+      configured: true,
+      sendPasswordReset: jest.fn().mockResolvedValue({ status: 'sent' }),
+    };
+    const { service } = serviceWith({ users, jwt, email });
+
+    const missing = await service.forgotPassword({
+      email: 'missing@example.test',
+    });
+    const existing = await service.forgotPassword({
+      email: 'student@example.test',
+    });
+
+    expect(existing).toEqual(missing);
+    expect(jwt.sign).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sub: user._id.toString(),
+        type: 'password-reset',
+      }),
+      { secret: 'v'.repeat(32), expiresIn: '1h' },
+    );
+    expect(email.sendPasswordReset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: user.email,
+        resetUrl: expect.stringContaining('/reset-password?token=reset-token'),
+      }),
+    );
+  });
+
+  it('resets the password once and revokes active refresh sessions', async () => {
+    const oldHash = 'current-password-hash';
+    const user = {
+      _id: new Types.ObjectId(),
+      passwordHash: oldHash,
+      deactivated: false,
+    };
+    const passwordVersion = createHash('sha256')
+      .update(oldHash)
+      .digest('base64url');
+    const users = {
+      findOne: jest.fn().mockResolvedValue(user),
+      updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
+    };
+    const refreshSessions = {
+      updateMany: jest.fn().mockResolvedValue({ modifiedCount: 2 }),
+    };
+    const jwt = {
+      verify: jest.fn().mockReturnValue({
+        sub: user._id.toString(),
+        type: 'password-reset',
+        passwordVersion,
+      }),
+    };
+    const { service } = serviceWith({ users, refreshSessions, jwt });
+
+    await expect(
+      service.resetPassword({
+        token: 'valid-reset-token',
+        password: 'new-strong-password',
+      }),
+    ).resolves.toEqual({
+      message: 'Your password has been reset. You can now sign in.',
+    });
+
+    expect(users.updateOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        _id: user._id,
+        passwordHash: oldHash,
+        deactivated: false,
+      }),
+      { $set: { passwordHash: expect.not.stringMatching(oldHash) } },
+    );
+    expect(refreshSessions.updateMany).toHaveBeenCalledWith(
+      { userId: user._id, revokedAt: { $exists: false } },
+      { $set: { revokedAt: expect.any(Date) } },
+    );
+  });
+
+  it('rejects a reset token issued for an older password', async () => {
+    const users = {
+      findOne: jest.fn().mockResolvedValue({
+        _id: new Types.ObjectId(),
+        passwordHash: 'changed-password-hash',
+        deactivated: false,
+      }),
+      updateOne: jest.fn(),
+    };
+    const jwt = {
+      verify: jest.fn().mockReturnValue({
+        sub: new Types.ObjectId().toString(),
+        type: 'password-reset',
+        passwordVersion: 'version-before-password-change',
+      }),
+    };
+    const { service } = serviceWith({ users, jwt });
+
+    await expect(
+      service.resetPassword({
+        token: 'already-used-token',
+        password: 'another-strong-password',
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(users.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('does not accept an email-verification token as a password reset token', async () => {
+    const users = { findOne: jest.fn(), updateOne: jest.fn() };
+    const jwt = {
+      verify: jest.fn().mockReturnValue({
+        sub: new Types.ObjectId().toString(),
+        type: 'verify-email',
+      }),
+    };
+    const { service } = serviceWith({ users, jwt });
+
+    await expect(
+      service.resetPassword({
+        token: 'verification-token',
+        password: 'new-strong-password',
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(users.findOne).not.toHaveBeenCalled();
   });
 });

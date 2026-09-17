@@ -116,15 +116,13 @@ describe('NotificationsService ownership and read state', () => {
     notifications.countDocuments.mockResolvedValue(1);
     courses.find.mockReturnValue({
       select: jest.fn().mockReturnThis(),
-      lean: jest
-        .fn()
-        .mockResolvedValue([
-          {
-            _id: entityId,
-            title: 'Course awaiting review',
-            status: 'pending_review',
-          },
-        ]),
+      lean: jest.fn().mockResolvedValue([
+        {
+          _id: entityId,
+          title: 'Course awaiting review',
+          status: 'pending_review',
+        },
+      ]),
     });
 
     const result = await service.getNotifications(userId, {
@@ -136,6 +134,43 @@ describe('NotificationsService ownership and read state', () => {
     expect(result.items[0]).toEqual(
       expect.objectContaining({
         entityLabel: 'Course awaiting review',
+        isAvailable: true,
+      }),
+    );
+  });
+
+  it('keeps a rejected course decision available to its tutor', async () => {
+    const userId = new Types.ObjectId().toString();
+    const entityId = new Types.ObjectId();
+    const item = stored({
+      recipientId: new Types.ObjectId(userId),
+      type: NotificationType.COURSE_REJECTED,
+      entityType: 'course',
+      entityId,
+      metadata: { reviewNote: 'Add captions to the lesson video.' },
+    });
+    notifications.find.mockReturnValue(queryResult([item]));
+    notifications.countDocuments.mockResolvedValue(1);
+    courses.find.mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockResolvedValue([
+        {
+          _id: entityId,
+          title: 'Course requiring changes',
+          status: 'rejected',
+        },
+      ]),
+    });
+
+    const result = await service.getNotifications(userId, {
+      filter: 'all',
+      page: 1,
+      limit: 20,
+    });
+
+    expect(result.items[0]).toEqual(
+      expect.objectContaining({
+        entityLabel: 'Course requiring changes',
         isAvailable: true,
       }),
     );
