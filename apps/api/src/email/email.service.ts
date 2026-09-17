@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import nodemailer, { type Transporter } from 'nodemailer';
+import * as nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 import { smtpConfigured } from '../config';
 
 export type EmailDelivery = {
