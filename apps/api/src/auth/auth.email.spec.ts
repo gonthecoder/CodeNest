@@ -35,6 +35,7 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
       activeAdminIds: jest.fn().mockResolvedValue([]),
       createManyNotifications: jest.fn().mockResolvedValue([]),
     },
+    courseProgress: {},
     ...overrides,
   };
   return {
@@ -54,6 +55,7 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
       dependencies.storage as never,
       dependencies.email as never,
       dependencies.notifications as never,
+      dependencies.courseProgress as never,
     ),
   };
 };

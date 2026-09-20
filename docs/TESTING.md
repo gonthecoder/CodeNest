@@ -22,6 +22,7 @@ Authenticated Playwright journeys require `E2E_STUDENT_*`, `E2E_TUTOR_*`, and `E
 - Stripe amount/metadata validation and shared Mongo transaction for payment/enrolment.
 - Multipart part completion, retry, abort, and accessible upload progress.
 - Profile privacy/data-deletion behaviour, formatting, and semantic progress markup.
+- Learning progress first access, manual/automatic completion, idempotency, curriculum changes, Student-only RBAC, resume destinations and optimistic UI rollback.
 - Admin Student/Tutor grouping, escaped search/filter queries, account-status confirmation, Tutor approval and refresh-session revocation.
 
 ## Evidence still requiring external systems

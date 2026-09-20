@@ -1,36 +1,110 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CheckCircle2, PlayCircle } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookOpen, CheckCircle2, Circle, PlayCircle } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
 import { Alert, Loading, Toast } from '../../components/ui/Feedback';
 import { ProgressBar } from '../../components/ui/ProgressBar';
-import type { Course } from '../../types/models';
+import type { Course, CourseProgress } from '../../types/models';
 import { errorText } from '../../utils/format';
 
 type LearningData = {
   course: Course;
-  progress: { lessonId: string; watchedSeconds: number; completed: boolean }[];
+  progress: {
+    lessonId: string;
+    watchedSeconds: number;
+    completed: boolean;
+    completedAt?: string;
+  }[];
 };
 
 export function LearnCoursePage() {
   const { id = '' } = useParams();
-  const { token } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { token, user } = useAuth();
+  const isStudent = user?.role === 'student';
   const queryClient = useQueryClient();
   const [selectedLessonId, setSelectedLessonId] = useState('');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<{
+    text: string;
+    tone: 'success' | 'error';
+  } | null>(null);
   const lastSent = useRef<Record<string, number>>({});
+  const lastCurrentSent = useRef('');
   const { data, isLoading, error } = useQuery({
     queryKey: ['learn', id],
     queryFn: () => request<LearningData>(`/courses/${id}/learn`, token),
     enabled: Boolean(token),
   });
-  const lessons =
-    data?.course.modules?.flatMap((module) => module.lessons) || [];
-  const selected =
-    lessons.find((lesson) => lesson._id === selectedLessonId) || lessons[0];
+  const {
+    data: courseProgress,
+    isLoading: progressLoading,
+    error: progressError,
+  } = useQuery({
+    queryKey: ['course-progress', id],
+    queryFn: () => request<CourseProgress>(`/courses/${id}/progress`, token),
+    enabled: Boolean(token && isStudent),
+    retry: false,
+  });
+  const lessons = useMemo(
+    () => data?.course.modules?.flatMap((module) => module.lessons) || [],
+    [data],
+  );
+  const requestedLessonId = searchParams.get('lesson');
+
+  useEffect(() => {
+    if (!lessons.length || (isStudent && progressLoading)) return;
+    if (lessons.some((lesson) => lesson._id === selectedLessonId)) return;
+    const requested = lessons.find(
+      (lesson) => lesson._id === requestedLessonId,
+    );
+    const current =
+      courseProgress?.status === 'COMPLETED'
+        ? undefined
+        : lessons.find(
+            (lesson) => lesson._id === courseProgress?.currentLessonId,
+          );
+    setSelectedLessonId((requested || current || lessons[0])._id);
+  }, [
+    courseProgress?.currentLessonId,
+    courseProgress?.status,
+    isStudent,
+    lessons,
+    progressLoading,
+    requestedLessonId,
+    selectedLessonId,
+  ]);
+
+  const selected = lessons.find((lesson) => lesson._id === selectedLessonId);
+
+  useEffect(() => {
+    if (
+      !token ||
+      !isStudent ||
+      !selected?._id ||
+      lastCurrentSent.current === selected._id
+    )
+      return;
+    lastCurrentSent.current = selected._id;
+    void request<CourseProgress>(
+      `/courses/${id}/progress/current-lesson`,
+      token,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ lessonId: selected._id }),
+      },
+    )
+      .then((progress) => {
+        queryClient.setQueryData(['course-progress', id], progress);
+      })
+      .catch((caught) => {
+        lastCurrentSent.current = '';
+        setMessage({ text: errorText(caught), tone: 'error' });
+      });
+  }, [id, isStudent, queryClient, selected?._id, token]);
+
   const {
     data: video,
     isLoading: videoLoading,
@@ -46,41 +120,140 @@ export function LearnCoursePage() {
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
-  const completed = data?.progress.filter((item) => item.completed).length || 0;
-  const total = lessons.length;
-  const overall = total ? Math.round((completed / total) * 100) : 0;
+
+  const rawCompleted =
+    data?.progress.filter((item) => item.completed).length || 0;
+  const completed = isStudent
+    ? courseProgress?.completedLessonsCount || 0
+    : rawCompleted;
+  const total = isStudent ? courseProgress?.totalLessons || 0 : lessons.length;
+  const overall = isStudent
+    ? courseProgress?.progressPercentage || 0
+    : total
+      ? Math.round((completed / total) * 100)
+      : 0;
+  const completedLessonIds = new Set(
+    isStudent
+      ? courseProgress?.completedLessons.map((item) => item.lessonId) || []
+      : data?.progress
+          .filter((item) => item.completed)
+          .map((item) => item.lessonId) || [],
+  );
+
+  const completionMutation = useMutation({
+    mutationFn: ({ lessonId, value }: { lessonId: string; value: boolean }) =>
+      request<CourseProgress>(
+        `/courses/${id}/lessons/${lessonId}/progress`,
+        token,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ completed: value }),
+        },
+      ),
+    onMutate: async ({ lessonId, value }) => {
+      await queryClient.cancelQueries({ queryKey: ['course-progress', id] });
+      const previous = queryClient.getQueryData<CourseProgress>([
+        'course-progress',
+        id,
+      ]);
+      if (previous) {
+        const completedLessons = value
+          ? previous.completedLessons.some((item) => item.lessonId === lessonId)
+            ? previous.completedLessons
+            : [
+                ...previous.completedLessons,
+                { lessonId, completedAt: new Date().toISOString() },
+              ]
+          : previous.completedLessons.filter(
+              (item) => item.lessonId !== lessonId,
+            );
+        const completedLessonsCount = completedLessons.length;
+        const courseCompleted =
+          previous.totalLessons > 0 &&
+          completedLessonsCount === previous.totalLessons;
+        queryClient.setQueryData<CourseProgress>(['course-progress', id], {
+          ...previous,
+          completedLessons,
+          completedLessonsCount,
+          progressPercentage: previous.totalLessons
+            ? Math.round((completedLessonsCount / previous.totalLessons) * 100)
+            : 0,
+          status: courseCompleted ? 'COMPLETED' : 'IN_PROGRESS',
+          currentLessonId: lessonId,
+          lastAccessedAt: new Date().toISOString(),
+          completedAt: courseCompleted ? new Date().toISOString() : null,
+        });
+      }
+      return { previous };
+    },
+    onError: (caught, _variables, context) => {
+      if (context?.previous)
+        queryClient.setQueryData(['course-progress', id], context.previous);
+      setMessage({ text: errorText(caught), tone: 'error' });
+    },
+    onSuccess: (progress, variables) => {
+      queryClient.setQueryData(['course-progress', id], progress);
+      setMessage({
+        text: variables.value
+          ? 'Lesson marked as completed.'
+          : 'Lesson marked as incomplete.',
+        tone: 'success',
+      });
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
+        queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
+        queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
+      ]);
+    },
+  });
 
   const saveProgress = async (
     lessonId: string,
     seconds: number,
     force = false,
   ) => {
+    if (!isStudent) return;
     const watchedSeconds = Math.max(0, Math.floor(seconds));
     if (!force && watchedSeconds - (lastSent.current[lessonId] || 0) < 10)
       return;
     lastSent.current[lessonId] = watchedSeconds;
     try {
-      await request(`/courses/${id}/lessons/${lessonId}/progress`, token, {
-        method: 'POST',
-        body: JSON.stringify({ watchedSeconds }),
-      });
-      await queryClient.invalidateQueries({ queryKey: ['learn', id] });
-      await queryClient.invalidateQueries({ queryKey: ['enrolments'] });
+      const progress = await request<CourseProgress>(
+        `/courses/${id}/lessons/${lessonId}/progress`,
+        token,
+        {
+          method: 'POST',
+          body: JSON.stringify({ watchedSeconds }),
+        },
+      );
+      queryClient.setQueryData(['course-progress', id], progress);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
+        queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
+      ]);
     } catch (caught) {
-      setMessage(errorText(caught));
+      setMessage({ text: errorText(caught), tone: 'error' });
     }
   };
 
-  if (isLoading)
+  const chooseLesson = (lessonId: string) => {
+    setSelectedLessonId(lessonId);
+    setSearchParams({ lesson: lessonId });
+    setMessage(null);
+  };
+
+  if (isLoading || (isStudent && progressLoading))
     return (
       <Page>
         <Loading />
       </Page>
     );
-  if (error || !data)
+  if (error || !data || (isStudent && progressError))
     return (
       <Page>
-        <Alert>{errorText(error)}</Alert>
+        <Alert>{errorText(error || progressError)}</Alert>
         <Link className="button secondary" to={`/courses/${id}`}>
           Back to course
         </Link>
@@ -93,41 +266,57 @@ export function LearnCoursePage() {
           <p className="eyebrow">Learning space</p>
           <h1>{data.course.title}</h1>
           <p>
-            Completion starts at 80% viewed time. Watch time is engagement
-            evidence, not proof of mastery.
+            {isStudent
+              ? 'Lessons complete automatically at 80% watched, or you can update them manually.'
+              : 'Tutor preview does not change student learning progress.'}
           </p>
         </div>
         <div className="learning-progress">
-          <ProgressBar value={overall} label="Course progress" />
+          <ProgressBar
+            value={overall}
+            label={`Course progress: ${completed} of ${total} lessons completed`}
+          />
         </div>
       </div>
-      <Toast message={message} tone="error" onDismiss={() => setMessage('')} />
+      <Toast
+        message={message?.text || ''}
+        tone={message?.tone || 'success'}
+        onDismiss={() => setMessage(null)}
+      />
       <div className="lesson-layout">
         <aside className="lesson-nav" aria-label="Course lessons">
           {data.course.modules?.map((module) => (
             <div key={module._id}>
               <h3>{module.title}</h3>
               {module.lessons.map((lesson) => {
-                const progress = data.progress.find(
-                  (item) => item.lessonId === lesson._id,
-                );
+                const lessonCompleted = completedLessonIds.has(lesson._id);
                 const active = selected?._id === lesson._id;
                 return (
                   <button
                     className={active ? 'active' : ''}
                     key={lesson._id}
                     aria-current={active ? 'true' : undefined}
-                    onClick={() => {
-                      setSelectedLessonId(lesson._id);
-                      setMessage('');
-                    }}
+                    onClick={() => chooseLesson(lesson._id)}
                   >
-                    {progress?.completed ? (
+                    {lessonCompleted ? (
                       <CheckCircle2 size={17} aria-hidden="true" />
-                    ) : (
+                    ) : active ? (
                       <PlayCircle size={17} aria-hidden="true" />
+                    ) : (
+                      <Circle size={17} aria-hidden="true" />
                     )}
-                    <span>{lesson.title}</span>
+                    <span>
+                      <strong>{lesson.title}</strong>
+                      <small>
+                        {lessonCompleted
+                          ? active
+                            ? 'Completed · Current lesson'
+                            : 'Completed'
+                          : active
+                            ? 'Current lesson'
+                            : 'Not completed'}
+                      </small>
+                    </span>
                   </button>
                 );
               })}
@@ -189,6 +378,30 @@ export function LearnCoursePage() {
                 <p className="eyebrow">Current lesson</p>
                 <h2>{selected.title}</h2>
                 <p>{selected.description}</p>
+                {isStudent && (
+                  <button
+                    className="button secondary lesson-completion-button"
+                    type="button"
+                    disabled={completionMutation.isPending}
+                    onClick={() =>
+                      completionMutation.mutate({
+                        lessonId: selected._id,
+                        value: !completedLessonIds.has(selected._id),
+                      })
+                    }
+                  >
+                    {completedLessonIds.has(selected._id) ? (
+                      <Circle size={18} aria-hidden="true" />
+                    ) : (
+                      <CheckCircle2 size={18} aria-hidden="true" />
+                    )}
+                    {completionMutation.isPending
+                      ? 'Updating…'
+                      : completedLessonIds.has(selected._id)
+                        ? 'Mark as incomplete'
+                        : 'Mark as completed'}
+                  </button>
+                )}
                 <details open>
                   <summary>Lesson transcript</summary>
                   <p>

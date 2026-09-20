@@ -40,6 +40,7 @@ import {
 import { NotificationsService } from '../notifications/notifications.service';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { summarizeLessonProgress } from './learning-progress';
+import { LearningProgressService } from './learning-progress.service';
 
 export class LessonDto {
   @IsOptional() @IsMongoId() _id?: string;
@@ -121,6 +122,7 @@ export class LearningService {
     @InjectConnection() private readonly connection: Connection,
     private readonly storage: ObjectStorageService,
     private readonly notifications: NotificationsService,
+    private readonly progressTracking: LearningProgressService,
   ) {}
 
   private async validTags(tagIds: string[]) {
@@ -208,6 +210,9 @@ export class LearningService {
     const removedLessons = [...storedPaths.entries()].filter(
       ([lessonId]) => lessonId && !retainedLessonIds.has(lessonId),
     );
+    const removedLessonIds = removedLessons
+      .map(([lessonId]) => lessonId)
+      .filter((lessonId): lessonId is string => Boolean(lessonId));
     const wasPublished = course.status === 'published';
     const wasPendingReview = course.status === 'pending_review';
     Object.assign(course, dto, { modules, currency: 'USD' });
@@ -220,16 +225,24 @@ export class LearningService {
       course.reviewedBy = undefined;
     }
     const saved = await course.save();
+    const savedLessonIds = saved.modules
+      .flatMap((module) => module.lessons)
+      .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : []));
+    const lessonStructureChanged =
+      savedLessonIds.length !== storedPaths.size ||
+      savedLessonIds.some((lessonId) => !storedPaths.has(lessonId));
+    if (lessonStructureChanged)
+      await this.progressTracking.handleCurriculumChange(
+        saved._id.toString(),
+        savedLessonIds,
+        removedLessonIds,
+      );
     if (removedLessons.length) {
-      const cleanup = await Promise.allSettled([
-        this.progress.deleteMany({
-          courseId: course._id,
-          lessonId: { $in: removedLessons.map(([lessonId]) => lessonId) },
-        }),
-        ...removedLessons.flatMap(([, path]) =>
+      const cleanup = await Promise.allSettled(
+        removedLessons.flatMap(([, path]) =>
           path ? [this.storage.delete(path)] : [],
         ),
-      ]);
+      );
       if (cleanup.some((result) => result.status === 'rejected'))
         this.logger.warn(
           `media.cleanup.incomplete courseId=${course._id.toString()}`,
@@ -435,40 +448,11 @@ export class LearningService {
     user: AuthUser,
     dto: ProgressDto,
   ) {
-    const course = await this.courses.findById(courseId);
-    if (!course) throw new NotFoundException('Course not found.');
-    if (!(await this.hasCourseAccess(course, user)))
-      throw new BadRequestException('You are not enrolled in this course.');
-    const lesson = course.modules
-      .flatMap((module) => module.lessons)
-      .find((item) => item._id?.toString() === lessonId);
-    if (!lesson) throw new NotFoundException('Lesson not found.');
-    const current = await this.progress.findOne({ userId: user.id, lessonId });
-    const watchedSeconds = Math.max(
-      current?.watchedSeconds || 0,
-      Math.min(
-        dto.watchedSeconds,
-        lesson.durationSeconds || dto.watchedSeconds,
-      ),
-    );
-    const completed =
-      lesson.durationSeconds > 0 &&
-      watchedSeconds / lesson.durationSeconds >= 0.8;
-    const userObjectId = new Types.ObjectId(user.id);
-    const courseObjectId = new Types.ObjectId(courseId);
-    const lessonObjectId = new Types.ObjectId(lessonId);
-    return this.progress.findOneAndUpdate(
-      { userId: userObjectId, lessonId: lessonObjectId },
-      {
-        $set: {
-          userId: userObjectId,
-          courseId: courseObjectId,
-          lessonId: lessonObjectId,
-          watchedSeconds,
-          completed,
-        },
-      },
-      { upsert: true, new: true },
+    return this.progressTracking.updateWatchTime(
+      courseId,
+      lessonId,
+      user,
+      dto.watchedSeconds,
     );
   }
 

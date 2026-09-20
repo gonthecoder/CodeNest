@@ -89,6 +89,31 @@ export type Enrolment = {
   progressPercent: number;
 };
 
+export type LearningProgressStatus =
+  'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+
+export type CourseProgress = {
+  courseId: string;
+  status: LearningProgressStatus;
+  progressPercentage: number;
+  completedLessons: { lessonId: string; completedAt?: string }[];
+  currentLessonId: string | null;
+  totalLessons: number;
+  completedLessonsCount: number;
+  lastAccessedAt: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+};
+
+export type MyLearningProgress = CourseProgress & {
+  title: string;
+  summary: string;
+  thumbnail: string | null;
+  difficulty: string;
+  source: 'free' | 'paid';
+  enrolledAt: string | null;
+};
+
 export type Quiz = { _id: string; title: string; tagIds: Tag[] };
 
 export type BankItem = {

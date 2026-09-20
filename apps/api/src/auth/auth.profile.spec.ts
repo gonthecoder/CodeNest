@@ -24,6 +24,7 @@ describe('AuthService profile data', () => {
   const storage = { signedGet: jest.fn() };
   const email = { configured: false };
   const notifications = {};
+  const courseProgress = { deleteMany: jest.fn() };
 
   const service = new AuthService(
     users as never,
@@ -40,12 +41,14 @@ describe('AuthService profile data', () => {
     storage as never,
     email as never,
     notifications as never,
+    courseProgress as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
 
   it('resets progress without removing enrolments', async () => {
     progress.deleteMany.mockResolvedValue({ deletedCount: 3 });
+    courseProgress.deleteMany.mockResolvedValue({ deletedCount: 1 });
 
     await expect(
       service.clearLearningData('student-1', 'progress'),
@@ -54,12 +57,16 @@ describe('AuthService profile data', () => {
     });
 
     expect(progress.deleteMany).toHaveBeenCalledWith({ userId: 'student-1' });
+    expect(courseProgress.deleteMany).toHaveBeenCalledWith({
+      userId: 'student-1',
+    });
     expect(attempts.deleteMany).not.toHaveBeenCalled();
     expect(users.findByIdAndUpdate).not.toHaveBeenCalled();
   });
 
   it('clears each learning signal while preserving enrolments', async () => {
     progress.deleteMany.mockResolvedValue({ deletedCount: 3 });
+    courseProgress.deleteMany.mockResolvedValue({ deletedCount: 1 });
     attempts.deleteMany.mockResolvedValue({ deletedCount: 2 });
     users.findByIdAndUpdate.mockResolvedValue({});
 

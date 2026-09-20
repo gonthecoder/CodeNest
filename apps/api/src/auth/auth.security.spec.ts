@@ -24,6 +24,7 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
     storage: {},
     email: { configured: false, sendVerification: jest.fn() },
     notifications: {},
+    courseProgress: {},
     ...overrides,
   };
   return {
@@ -43,6 +44,7 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
       dependencies.storage as never,
       dependencies.email as never,
       dependencies.notifications as never,
+      dependencies.courseProgress as never,
     ),
   };
 };

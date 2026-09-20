@@ -12,7 +12,7 @@ import {
   Loading,
   Toast,
 } from '../../components/ui/Feedback';
-import type { Course, Enrolment, Tag } from '../../types/models';
+import type { Course, MyLearningProgress, Tag } from '../../types/models';
 import { errorText, formatPrice } from '../../utils/format';
 
 export function CoursesPage() {
@@ -159,12 +159,13 @@ export function CourseDetailPage() {
     queryKey: ['course', id],
     queryFn: () => request<Course>(`/courses/${id}`),
   });
-  const { data: enrolments = [] } = useQuery({
-    queryKey: ['enrolments'],
-    queryFn: () => request<Enrolment[]>('/enrolments', token),
-    enabled: Boolean(token),
+  const { data: learningProgress = [], isLoading: progressLoading } = useQuery({
+    queryKey: ['learning-progress'],
+    queryFn: () =>
+      request<MyLearningProgress[]>('/me/learning-progress', token),
+    enabled: Boolean(token && user?.role === 'student'),
   });
-  const enrolment = enrolments.find((item) => item.course._id === id);
+  const enrolment = learningProgress.find((item) => item.courseId === id);
   const ownsCourse = Boolean(user && course?.tutorId?._id === user.id);
 
   const enrol = async () => {
@@ -182,7 +183,9 @@ export function CourseDetailPage() {
           token,
           { method: 'POST' },
         );
-        await queryClient.invalidateQueries({ queryKey: ['enrolments'] });
+        await queryClient.invalidateQueries({
+          queryKey: ['learning-progress'],
+        });
         setFeedback({ message: result.message, tone: 'success' });
       } else {
         const result = await request<{
@@ -247,7 +250,7 @@ export function CourseDetailPage() {
             tone={feedback?.tone || 'success'}
             onDismiss={() => setFeedback(null)}
           />
-          {authLoading ? (
+          {authLoading || (user?.role === 'student' && progressLoading) ? (
             <button className="button" type="button" disabled>
               Checking your enrolment…
             </button>
@@ -256,11 +259,22 @@ export function CourseDetailPage() {
               Sign in to enrol <ArrowRight size={18} aria-hidden="true" />
             </Link>
           ) : enrolment || ownsCourse ? (
-            <Link className="button" to={`/courses/${course._id}/learn`}>
+            <Link
+              className="button"
+              to={
+                enrolment?.status === 'IN_PROGRESS' && enrolment.currentLessonId
+                  ? `/courses/${course._id}/learn?lesson=${enrolment.currentLessonId}`
+                  : `/courses/${course._id}/learn`
+              }
+            >
               <CheckCircle2 size={18} aria-hidden="true" />{' '}
               {ownsCourse
                 ? 'Preview learning space'
-                : `Continue learning · ${enrolment?.progressPercent || 0}%`}
+                : enrolment?.status === 'COMPLETED'
+                  ? 'Review course'
+                  : enrolment?.status === 'IN_PROGRESS'
+                    ? `Continue learning · ${enrolment.progressPercentage}%`
+                    : 'Start learning'}
             </Link>
           ) : (
             <button className="button" disabled={busy} onClick={enrol}>

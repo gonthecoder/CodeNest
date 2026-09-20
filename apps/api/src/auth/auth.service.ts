@@ -33,6 +33,7 @@ import { EmailService } from '../email/email.service';
 import {
   Answer,
   Course,
+  CourseProgress,
   DIFFICULTIES,
   Enrolment,
   LessonProgress,
@@ -140,6 +141,8 @@ export class AuthService {
     private readonly storage: ObjectStorageService,
     private readonly email: EmailService,
     private readonly notifications: NotificationsService,
+    @InjectModel(CourseProgress.name)
+    private readonly courseProgress: Model<CourseProgress>,
   ) {}
 
   private publicUser(user: User & { _id: Types.ObjectId }) {
@@ -543,29 +546,34 @@ export class AuthService {
   async profileOverview(userId: string) {
     const user = await this.users.findById(userId);
     if (!user) throw new UnauthorizedException();
-    const [enrolments, progress, attempts, tags] = await Promise.all([
-      this.enrolments
-        .find({ userId })
-        .populate({
-          path: 'courseId',
-          populate: [
-            { path: 'tutorId', select: 'displayName' },
-            { path: 'tagIds', select: 'name slug description' },
-          ],
-        })
-        .sort({ createdAt: -1 }),
-      this.progress.find({ userId }).sort({ updatedAt: -1 }),
-      this.attempts
-        .find({ studentId: userId })
-        .sort({ createdAt: -1 })
-        .limit(12),
-      this.tags.find({ active: true }).sort({ name: 1 }),
-    ]);
+    const [enrolments, progress, courseProgress, attempts, tags] =
+      await Promise.all([
+        this.enrolments
+          .find({ userId })
+          .populate({
+            path: 'courseId',
+            populate: [
+              { path: 'tutorId', select: 'displayName' },
+              { path: 'tagIds', select: 'name slug description' },
+            ],
+          })
+          .sort({ createdAt: -1 }),
+        this.progress.find({ userId }).sort({ updatedAt: -1 }),
+        this.courseProgress.find({ userId }),
+        this.attempts
+          .find({ studentId: userId })
+          .sort({ createdAt: -1 })
+          .limit(12),
+        this.tags.find({ active: true }).sort({ name: 1 }),
+      ]);
     const progressByCourse = new Map<string, typeof progress>();
     for (const entry of progress) {
       const key = entry.courseId.toString();
       progressByCourse.set(key, [...(progressByCourse.get(key) || []), entry]);
     }
+    const courseProgressByCourse = new Map(
+      courseProgress.map((entry) => [entry.courseId.toString(), entry]),
+    );
     const currentStudies = enrolments
       .flatMap((item) => {
         const course = item.courseId as unknown as Course & {
@@ -586,6 +594,7 @@ export class AuthService {
         const summary = summarizeLessonProgress(
           lessonIds,
           progressByCourse.get(course._id.toString()) || [],
+          courseProgressByCourse.get(course._id.toString()),
         );
         const courseProgress = summary.currentEntries;
         const latestProgress = courseProgress[0] as unknown as
@@ -610,8 +619,13 @@ export class AuthService {
             completedLessons: summary.completedLessons,
             lessonCount: summary.lessonCount,
             progressPercent: summary.progressPercent,
+            status: summary.status,
+            currentLessonId: summary.currentLessonId,
             lastActivityAt:
-              latestProgress?.updatedAt || enrolmentDates.createdAt,
+              courseProgressByCourse.get(course._id.toString())
+                ?.lastAccessedAt ||
+              latestProgress?.updatedAt ||
+              enrolmentDates.createdAt,
           },
         ];
       })
@@ -810,7 +824,10 @@ export class AuthService {
       throw new BadRequestException('Choose a valid learning-data category.');
     const tasks: Promise<unknown>[] = [];
     if (scope === 'progress' || scope === 'all')
-      tasks.push(this.progress.deleteMany({ userId }));
+      tasks.push(
+        this.progress.deleteMany({ userId }),
+        this.courseProgress.deleteMany({ userId }),
+      );
     if (scope === 'assessments' || scope === 'all')
       tasks.push(this.attempts.deleteMany({ studentId: userId }));
     if (scope === 'subjects' || scope === 'all')

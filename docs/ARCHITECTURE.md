@@ -6,7 +6,7 @@ CodeNest is a modular monolith. `apps/web` is a Vite React SPA and `apps/api` is
 
 - **Auth**: Argon2id local accounts, dedicated EmailModule with Resend SMTP verification, Student/Tutor Google OIDC, opaque refresh sessions, RBAC.
 - **Community**: controlled tags, Q&A, voting, accepted answers, comments, reports and moderation.
-- **Learning**: tutor courses, private R2 multipart upload/signed playback, free enrolment, transactional Stripe webhook fulfilment, progress.
+- **Learning**: tutor courses, private R2 multipart upload/signed playback, free enrolment, transactional Stripe webhook fulfilment, per-lesson watch/completion facts and course-level resume sessions.
 - **Assessment**: Gemini JSON drafts plus server validation, tutor review, approved question bank, deterministic quiz scoring.
 - **Recommendations**: live calculation from selected tags, recent tag-level quiz results, skill-level fit and related progress; Gemini may phrase evidence but cannot rank courses.
 
@@ -33,6 +33,6 @@ apps/api/src/
 
 ## Data safety
 
-MongoDB unique indexes enforce one vote per target/user, one enrolment per course/user, and one Stripe checkout session/event. Payment and enrolment updates share a MongoDB transaction. `mediaUploads` binds each temporary upload to its owner, course, lesson, expected MIME/size, provider upload ID and TTL. Course videos are never public; the API grants temporary signed URLs only after ownership or enrolment checks.
+MongoDB unique indexes enforce one vote per target/user, one enrolment and one course-progress session per course/user, one lesson-progress fact per course/user/lesson, and one Stripe checkout session/event. Progress percentage and status are derived from the current curriculum so tutor lesson changes cannot leave stale completion percentages. Payment and enrolment updates share a MongoDB transaction. `mediaUploads` binds each temporary upload to its owner, course, lesson, expected MIME/size, provider upload ID and TTL. Course videos are never public; the API grants temporary signed URLs only after ownership or enrolment checks.
 
 Refresh cookies use `sessionId.secret`: MongoDB performs an indexed session lookup and Argon2id verifies only that session's secret. Rotation revokes the old session atomically before issuing a replacement.

@@ -15,6 +15,9 @@ describe('LearningService course media cleanup', () => {
   const progress = {
     deleteMany: jest.fn().mockResolvedValue({ deletedCount: 1 }),
   };
+  const progressTracking = {
+    handleCurriculumChange: jest.fn().mockResolvedValue(undefined),
+  };
   const storage = {
     delete: jest.fn().mockResolvedValue(undefined),
     completeVideoUpload: jest.fn(),
@@ -28,6 +31,7 @@ describe('LearningService course media cleanup', () => {
     {} as never,
     storage as never,
     {} as never,
+    progressTracking as never,
   );
   const dto = {
     title: 'Secure course',
@@ -43,6 +47,7 @@ describe('LearningService course media cleanup', () => {
     jest.clearAllMocks();
     tags.countDocuments.mockResolvedValue(1);
     storage.delete.mockResolvedValue(undefined);
+    progressTracking.handleCurriculumChange.mockResolvedValue(undefined);
   });
 
   it('removes stale progress and the owned object after a lesson is removed', async () => {
@@ -61,16 +66,19 @@ describe('LearningService course media cleanup', () => {
         },
       ],
       isModified: jest.fn().mockReturnValue(true),
-      save: jest.fn().mockResolvedValue({ saved: true }),
+      save: jest.fn().mockImplementation(function (this: unknown) {
+        return Promise.resolve(this);
+      }),
     };
     courses.findById.mockResolvedValue(course);
 
     await service.update(courseId.toString(), user, dto);
 
-    expect(progress.deleteMany).toHaveBeenCalledWith({
-      courseId,
-      lessonId: { $in: [lessonId.toString()] },
-    });
+    expect(progressTracking.handleCurriculumChange).toHaveBeenCalledWith(
+      courseId.toString(),
+      [],
+      [lessonId.toString()],
+    );
     expect(storage.delete).toHaveBeenCalledWith(
       `courses/${courseId}/lessons/${lessonId}/video.mp4`,
     );

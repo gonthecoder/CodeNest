@@ -6,18 +6,19 @@ import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
 import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
 import { ProgressBar } from '../../components/ui/ProgressBar';
-import type { Enrolment } from '../../types/models';
+import type { MyLearningProgress } from '../../types/models';
 import { errorText } from '../../utils/format';
 
 export function MyLearningPage() {
   const { token } = useAuth();
   const {
-    data: enrolments = [],
+    data: courses = [],
     isLoading,
     error,
   } = useQuery({
-    queryKey: ['enrolments'],
-    queryFn: () => request<Enrolment[]>('/enrolments', token),
+    queryKey: ['learning-progress'],
+    queryFn: () =>
+      request<MyLearningProgress[]>('/me/learning-progress', token),
     enabled: Boolean(token),
   });
   return (
@@ -38,24 +39,36 @@ export function MyLearningPage() {
       {error && <Alert>{errorText(error)}</Alert>}
       {isLoading ? (
         <Loading />
-      ) : enrolments.length ? (
+      ) : courses.length ? (
         <div className="learning-grid">
-          {enrolments.map((item) => (
-            <article className="learning-card" key={item.id}>
-              <div>
-                <span className="level-pill">{item.source} enrolment</span>
-                <h2>{item.course.title}</h2>
-                <p>{item.course.summary}</p>
-              </div>
-              <ProgressBar
-                value={item.progressPercent}
-                label={`${item.completedLessons} of ${item.lessonCount} lessons complete`}
-              />
-              <Link className="button" to={`/courses/${item.course._id}/learn`}>
-                Continue course
-              </Link>
-            </article>
-          ))}
+          {courses.map((item) => {
+            const learningUrl =
+              item.status === 'IN_PROGRESS' && item.currentLessonId
+                ? `/courses/${item.courseId}/learn?lesson=${item.currentLessonId}`
+                : `/courses/${item.courseId}/learn`;
+            const action =
+              item.status === 'COMPLETED'
+                ? 'Review course'
+                : item.status === 'IN_PROGRESS'
+                  ? 'Continue learning'
+                  : 'Start learning';
+            return (
+              <article className="learning-card" key={item.courseId}>
+                <div>
+                  <span className="level-pill">{item.source} enrolment</span>
+                  <h2>{item.title}</h2>
+                  <p>{item.summary}</p>
+                </div>
+                <ProgressBar
+                  value={item.progressPercentage}
+                  label={`${item.completedLessonsCount} of ${item.totalLessons} lessons complete`}
+                />
+                <Link className="button" to={learningUrl}>
+                  {action}
+                </Link>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <EmptyState

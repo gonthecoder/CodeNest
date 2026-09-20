@@ -28,4 +28,29 @@ describe('course progress summary', () => {
     );
     expect(summary.progressPercent).toBe(100);
   });
+
+  it('treats a newly added lesson as in progress instead of retaining completion', () => {
+    const summary = summarizeLessonProgress(
+      ['lesson-1', 'lesson-2'],
+      [{ lessonId: 'lesson-1', completed: true }],
+      { currentLessonId: 'lesson-1', completedAt: new Date() },
+    );
+
+    expect(summary).toMatchObject({
+      status: 'IN_PROGRESS',
+      completedLessons: 1,
+      lessonCount: 2,
+      progressPercent: 50,
+      completedAt: undefined,
+    });
+  });
+
+  it('keeps a course with no lessons at NOT_STARTED and zero percent', () => {
+    expect(summarizeLessonProgress([], [], null)).toMatchObject({
+      status: 'NOT_STARTED',
+      completedLessons: 0,
+      lessonCount: 0,
+      progressPercent: 0,
+    });
+  });
 });

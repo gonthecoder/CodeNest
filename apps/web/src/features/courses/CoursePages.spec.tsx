@@ -17,7 +17,7 @@ vi.mock('../../api', () => ({
 vi.mock('../../auth', () => ({
   useAuth: () => ({
     token: 'access-token',
-    user: { id: 'student-1', displayName: 'Student' },
+    user: { id: 'student-1', displayName: 'Student', role: 'student' },
     loading: false,
   }),
 }));
@@ -60,7 +60,7 @@ describe('CourseDetailPage feedback', () => {
     mocks.request.mockReset();
     mocks.request.mockImplementation((path: string) => {
       if (path === '/courses/course-1') return Promise.resolve(course);
-      if (path === '/enrolments') return Promise.resolve([]);
+      if (path === '/me/learning-progress') return Promise.resolve([]);
       if (path === '/courses/course-1/enrol')
         return mocks.enrolmentError
           ? Promise.reject(new Error('Enrolment failed.'))

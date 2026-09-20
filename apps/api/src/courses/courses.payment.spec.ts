@@ -56,6 +56,7 @@ describe('Stripe webhook fulfilment', () => {
     connection as never,
     {} as never,
     notifications as never,
+    {} as never,
   );
 
   beforeEach(() => {
