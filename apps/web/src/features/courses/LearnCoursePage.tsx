@@ -12,6 +12,7 @@ import { errorText } from '../../utils/format';
 
 type LearningData = {
   course: Course;
+  preview: boolean;
   progress: {
     lessonId: string;
     watchedSeconds: number;
@@ -24,7 +25,6 @@ export function LearnCoursePage() {
   const { id = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { token, user } = useAuth();
-  const isStudent = user?.role === 'student';
   const queryClient = useQueryClient();
   const [selectedLessonId, setSelectedLessonId] = useState('');
   const [message, setMessage] = useState<{
@@ -38,6 +38,8 @@ export function LearnCoursePage() {
     queryFn: () => request<LearningData>(`/courses/${id}/learn`, token),
     enabled: Boolean(token),
   });
+  const isPreview = Boolean(data?.preview);
+  const tracksProgress = Boolean(user && data && !isPreview);
   const {
     data: courseProgress,
     isLoading: progressLoading,
@@ -45,7 +47,7 @@ export function LearnCoursePage() {
   } = useQuery({
     queryKey: ['course-progress', id],
     queryFn: () => request<CourseProgress>(`/courses/${id}/progress`, token),
-    enabled: Boolean(token && isStudent),
+    enabled: Boolean(token && tracksProgress),
     retry: false,
   });
   const lessons = useMemo(
@@ -55,7 +57,7 @@ export function LearnCoursePage() {
   const requestedLessonId = searchParams.get('lesson');
 
   useEffect(() => {
-    if (!lessons.length || (isStudent && progressLoading)) return;
+    if (!lessons.length || (tracksProgress && progressLoading)) return;
     if (lessons.some((lesson) => lesson._id === selectedLessonId)) return;
     const requested = lessons.find(
       (lesson) => lesson._id === requestedLessonId,
@@ -70,11 +72,11 @@ export function LearnCoursePage() {
   }, [
     courseProgress?.currentLessonId,
     courseProgress?.status,
-    isStudent,
     lessons,
     progressLoading,
     requestedLessonId,
     selectedLessonId,
+    tracksProgress,
   ]);
 
   const selected = lessons.find((lesson) => lesson._id === selectedLessonId);
@@ -82,7 +84,7 @@ export function LearnCoursePage() {
   useEffect(() => {
     if (
       !token ||
-      !isStudent ||
+      !tracksProgress ||
       !selected?._id ||
       lastCurrentSent.current === selected._id
     )
@@ -103,7 +105,7 @@ export function LearnCoursePage() {
         lastCurrentSent.current = '';
         setMessage({ text: errorText(caught), tone: 'error' });
       });
-  }, [id, isStudent, queryClient, selected?._id, token]);
+  }, [id, queryClient, selected?._id, token, tracksProgress]);
 
   const {
     data: video,
@@ -121,23 +123,17 @@ export function LearnCoursePage() {
     retry: false,
   });
 
-  const rawCompleted =
-    data?.progress.filter((item) => item.completed).length || 0;
-  const completed = isStudent
+  const completed = tracksProgress
     ? courseProgress?.completedLessonsCount || 0
-    : rawCompleted;
-  const total = isStudent ? courseProgress?.totalLessons || 0 : lessons.length;
-  const overall = isStudent
-    ? courseProgress?.progressPercentage || 0
-    : total
-      ? Math.round((completed / total) * 100)
-      : 0;
+    : 0;
+  const total = tracksProgress
+    ? courseProgress?.totalLessons || 0
+    : lessons.length;
+  const overall = tracksProgress ? courseProgress?.progressPercentage || 0 : 0;
   const completedLessonIds = new Set(
-    isStudent
+    tracksProgress
       ? courseProgress?.completedLessons.map((item) => item.lessonId) || []
-      : data?.progress
-          .filter((item) => item.completed)
-          .map((item) => item.lessonId) || [],
+      : [],
   );
 
   const completionMutation = useMutation({
@@ -214,7 +210,7 @@ export function LearnCoursePage() {
     seconds: number,
     force = false,
   ) => {
-    if (!isStudent) return;
+    if (!tracksProgress) return;
     const watchedSeconds = Math.max(0, Math.floor(seconds));
     if (!force && watchedSeconds - (lastSent.current[lessonId] || 0) < 10)
       return;
@@ -244,13 +240,13 @@ export function LearnCoursePage() {
     setMessage(null);
   };
 
-  if (isLoading || (isStudent && progressLoading))
+  if (isLoading || (tracksProgress && progressLoading))
     return (
       <Page>
         <Loading />
       </Page>
     );
-  if (error || !data || (isStudent && progressError))
+  if (error || !data || (tracksProgress && progressError))
     return (
       <Page>
         <Alert>{errorText(error || progressError)}</Alert>
@@ -266,17 +262,19 @@ export function LearnCoursePage() {
           <p className="eyebrow">Learning space</p>
           <h1>{data.course.title}</h1>
           <p>
-            {isStudent
-              ? 'Lessons complete automatically at 80% watched, or you can update them manually.'
-              : 'Tutor preview does not change student learning progress.'}
+            {isPreview
+              ? 'Tutor preview does not change your learning progress.'
+              : 'Lessons complete automatically at 80% watched, or you can update them manually.'}
           </p>
         </div>
-        <div className="learning-progress">
-          <ProgressBar
-            value={overall}
-            label={`Course progress: ${completed} of ${total} lessons completed`}
-          />
-        </div>
+        {tracksProgress && (
+          <div className="learning-progress">
+            <ProgressBar
+              value={overall}
+              label={`Course progress: ${completed} of ${total} lessons completed`}
+            />
+          </div>
+        )}
       </div>
       <Toast
         message={message?.text || ''}
@@ -378,7 +376,7 @@ export function LearnCoursePage() {
                 <p className="eyebrow">Current lesson</p>
                 <h2>{selected.title}</h2>
                 <p>{selected.description}</p>
-                {isStudent && (
+                {tracksProgress && (
                   <button
                     className="button secondary lesson-completion-button"
                     type="button"

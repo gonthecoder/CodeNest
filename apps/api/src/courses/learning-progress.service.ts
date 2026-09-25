@@ -44,15 +44,7 @@ export class LearningProgressService {
     private readonly courseProgress: Model<CourseProgress>,
   ) {}
 
-  private assertStudent(user: AuthUser) {
-    if (user.role !== 'student')
-      throw new ForbiddenException(
-        'Only students can manage learning progress.',
-      );
-  }
-
   private async accessibleCourse(courseId: string, user: AuthUser) {
-    this.assertStudent(user);
     const course = await this.courses.findOne({
       _id: courseId,
       status: 'published',
@@ -304,7 +296,6 @@ export class LearningProgressService {
   }
 
   async listMyLearningProgress(user: AuthUser) {
-    this.assertStudent(user);
     const [items, lessonEntries, sessions] = await Promise.all([
       this.enrolments
         .find({ userId: user.id })

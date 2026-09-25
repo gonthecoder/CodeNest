@@ -185,7 +185,7 @@ export class LearningController {
 @ApiTags('learning-progress')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('student')
+@Roles('student', 'tutor', 'admin')
 @Controller('courses')
 export class LearningProgressController {
   constructor(private readonly progress: LearningProgressService) {}
@@ -226,7 +226,7 @@ export class LearningProgressController {
 @ApiTags('learning-progress')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('student')
+@Roles('student', 'tutor', 'admin')
 @Controller('me/learning-progress')
 export class MyLearningProgressController {
   constructor(private readonly progress: LearningProgressService) {}

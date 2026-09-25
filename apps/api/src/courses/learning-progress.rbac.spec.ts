@@ -6,9 +6,13 @@ import {
 
 describe('Learning progress RBAC contract', () => {
   it.each([LearningProgressController, MyLearningProgressController])(
-    'allows only students on %s',
+    'allows learners with any account role on %s',
     (controller) => {
-      expect(Reflect.getMetadata(ROLES_KEY, controller)).toEqual(['student']);
+      expect(Reflect.getMetadata(ROLES_KEY, controller)).toEqual([
+        'student',
+        'tutor',
+        'admin',
+      ]);
     },
   );
 });

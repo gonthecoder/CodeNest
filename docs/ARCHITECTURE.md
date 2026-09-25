@@ -6,7 +6,7 @@ CodeNest is a modular monolith. `apps/web` is a Vite React SPA and `apps/api` is
 
 - **Auth**: Argon2id local accounts, dedicated EmailModule with Resend SMTP verification, Student/Tutor Google OIDC, opaque refresh sessions, RBAC.
 - **Community**: controlled tags, Q&A, voting, accepted answers, comments, reports and moderation.
-- **Learning**: tutor courses, private R2 multipart upload/signed playback, free enrolment, transactional Stripe webhook fulfilment, per-lesson watch/completion facts and course-level resume sessions.
+- **Learning**: tutor courses, private R2 multipart upload/signed playback, free enrolment, transactional Stripe webhook fulfilment, per-lesson watch/completion facts and course-level resume sessions. Student, Tutor and Admin accounts can enrol in other users' courses and track only their own progress; a Tutor's own course uses a read-only preview without progress writes.
 - **Assessment**: Gemini JSON drafts plus server validation, tutor review, approved question bank, deterministic quiz scoring.
 - **Recommendations**: live calculation from selected tags, recent tag-level quiz results, skill-level fit and related progress; Gemini may phrase evidence but cannot rank courses.
 

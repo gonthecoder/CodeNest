@@ -11,11 +11,11 @@ vi.mock('../../auth', () => ({
   useAuth: () => ({ user: { role: mocks.role }, loading: false }),
 }));
 
-describe('student learning route', () => {
+describe('learning route', () => {
   afterEach(cleanup);
 
-  it('redirects admin and tutor accounts before rendering student content', () => {
-    for (const role of ['admin', 'tutor'] as const) {
+  it('renders My Learning for all authenticated account roles', () => {
+    for (const role of ['student', 'tutor', 'admin'] as const) {
       mocks.role = role;
       const view = render(
         <MemoryRouter initialEntries={['/learning']}>
@@ -23,8 +23,8 @@ describe('student learning route', () => {
             <Route
               path="/learning"
               element={
-                <ProtectedRoute roles={['student']}>
-                  <div>Student progress</div>
+                <ProtectedRoute>
+                  <div>My learning</div>
                 </ProtectedRoute>
               }
             />
@@ -33,30 +33,9 @@ describe('student learning route', () => {
         </MemoryRouter>,
       );
 
-      expect(screen.getByText('Dashboard')).toBeInTheDocument();
-      expect(screen.queryByText('Student progress')).not.toBeInTheDocument();
+      expect(screen.getByText('My learning')).toBeInTheDocument();
+      expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
       view.unmount();
     }
-  });
-
-  it('renders the page for a student', () => {
-    mocks.role = 'student';
-    render(
-      <MemoryRouter initialEntries={['/learning']}>
-        <Routes>
-          <Route
-            path="/learning"
-            element={
-              <ProtectedRoute roles={['student']}>
-                <div>Student progress</div>
-              </ProtectedRoute>
-            }
-          />
-          <Route path="/dashboard" element={<div>Dashboard</div>} />
-        </Routes>
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByText('Student progress')).toBeInTheDocument();
   });
 });

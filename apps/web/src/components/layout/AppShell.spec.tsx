@@ -52,7 +52,7 @@ describe('AppShell account actions', () => {
     expect(mocks.signOut).toHaveBeenCalledOnce();
   });
 
-  it('only offers My learning to students', () => {
+  it('offers My learning to student, tutor and admin accounts', () => {
     for (const role of ['admin', 'tutor', 'student'] as const) {
       mocks.role = role;
       const view = render(
@@ -60,8 +60,9 @@ describe('AppShell account actions', () => {
           <AppShell>Page content</AppShell>
         </MemoryRouter>,
       );
-      expect(Boolean(screen.queryByRole('link', { name: 'My learning' }))).toBe(
-        role === 'student',
+      expect(screen.getByRole('link', { name: 'My learning' })).toHaveAttribute(
+        'href',
+        '/learning',
       );
       view.unmount();
     }

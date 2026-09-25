@@ -163,7 +163,7 @@ export function CourseDetailPage() {
     queryKey: ['learning-progress'],
     queryFn: () =>
       request<MyLearningProgress[]>('/me/learning-progress', token),
-    enabled: Boolean(token && user?.role === 'student'),
+    enabled: Boolean(token && user),
   });
   const enrolment = learningProgress.find((item) => item.courseId === id);
   const ownsCourse = Boolean(user && course?.tutorId?._id === user.id);
@@ -250,7 +250,7 @@ export function CourseDetailPage() {
             tone={feedback?.tone || 'success'}
             onDismiss={() => setFeedback(null)}
           />
-          {authLoading || (user?.role === 'student' && progressLoading) ? (
+          {authLoading || (user && progressLoading) ? (
             <button className="button" type="button" disabled>
               Checking your enrolment…
             </button>

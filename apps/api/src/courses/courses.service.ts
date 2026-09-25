@@ -343,15 +343,17 @@ export class LearningService {
       throw new BadRequestException(
         'Enrol in this course to access its lessons.',
       );
-    const progress = await this.progress.find({
-      userId: user.id,
-      courseId: id,
-    });
+    const preview =
+      user.role === 'tutor' && course.tutorId.toString() === user.id;
+    const progress = preview
+      ? []
+      : await this.progress.find({ userId: user.id, courseId: id });
     const lessonIds = course.modules
       .flatMap((module) => module.lessons)
       .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : []));
     return {
       course,
+      preview,
       progress: summarizeLessonProgress(lessonIds, progress).currentEntries,
     };
   }
@@ -427,18 +429,18 @@ export class LearningService {
   private notifyTutorOfEnrolment(
     courseId: string,
     tutorId: string,
-    studentId: string,
+    learnerId: string,
     source: 'free' | 'paid',
   ) {
     return this.notifications.createNotification({
       recipientId: tutorId,
-      actorId: studentId,
+      actorId: learnerId,
       type: NotificationType.COURSE_ENROLLED,
-      title: 'A student enrolled in your course',
+      title: 'A learner enrolled in your course',
       entityType: 'course',
       entityId: courseId,
       metadata: { source },
-      dedupeKey: `course-enrolled:${courseId}:${studentId}`,
+      dedupeKey: `course-enrolled:${courseId}:${learnerId}`,
     });
   }
 

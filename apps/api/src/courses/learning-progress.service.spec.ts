@@ -315,15 +315,41 @@ describe('LearningProgressService', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('does not let non-students write student progress', async () => {
+  it.each(['student', 'tutor', 'admin'] as const)(
+    'lets an enrolled %s update only their own learning progress',
+    async (role) => {
+      const learner = { ...student, role };
+      const result = await service.updateWatchTime(
+        courseId.toString(),
+        lessonIds[0].toString(),
+        learner,
+        80,
+      );
+
+      expect(result.completedLessonsCount).toBe(1);
+      expect(enrolments.exists).toHaveBeenCalledWith({
+        userId: learner.id,
+        courseId,
+      });
+      expect(lessonProgress.updateOne.mock.calls[0][0]).toEqual({
+        userId,
+        courseId,
+        lessonId: lessonIds[0],
+      });
+    },
+  );
+
+  it('does not write progress during tutor preview without enrolment', async () => {
+    enrolled = false;
     await expect(
-      service.updateWatchTime(
+      service.updateCurrentLesson(
         courseId.toString(),
         lessonIds[0].toString(),
         { ...student, role: 'tutor' },
-        80,
       ),
     ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(lessonProgress.updateOne).not.toHaveBeenCalled();
+    expect(courseProgress.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   it('cleans removed lessons and repairs current lesson references', async () => {
@@ -344,35 +370,42 @@ describe('LearningProgressService', () => {
     );
   });
 
-  it('returns a compact My Learning projection without N+1 course queries', async () => {
-    const enrolmentQuery = {
-      populate: jest.fn().mockReturnThis(),
-      sort: jest.fn().mockResolvedValue([
-        {
-          _id: new Types.ObjectId(),
-          courseId: course,
-          source: 'free',
-          createdAt: new Date('2026-09-19T00:00:00.000Z'),
-        },
-      ]),
-    };
-    enrolments.find.mockReturnValue(enrolmentQuery);
-    lessonProgress.find.mockResolvedValue([]);
-    courseProgress.find.mockResolvedValue([]);
+  it.each(['student', 'tutor', 'admin'] as const)(
+    'returns the %s own compact My Learning projection without N+1 queries',
+    async (role) => {
+      const learner = { ...student, id: new Types.ObjectId().toString(), role };
+      const enrolmentQuery = {
+        populate: jest.fn().mockReturnThis(),
+        sort: jest.fn().mockResolvedValue([
+          {
+            _id: new Types.ObjectId(),
+            courseId: course,
+            source: 'free',
+            createdAt: new Date('2026-09-19T00:00:00.000Z'),
+          },
+        ]),
+      };
+      enrolments.find.mockReturnValue(enrolmentQuery);
+      lessonProgress.find.mockResolvedValue([]);
+      courseProgress.find.mockResolvedValue([]);
 
-    await expect(service.listMyLearningProgress(student)).resolves.toEqual([
-      expect.objectContaining({
-        courseId: courseId.toString(),
-        title: 'Course',
-        thumbnail: null,
-        status: 'NOT_STARTED',
-        progressPercentage: 0,
-      }),
-    ]);
-    expect(courses.findOne).not.toHaveBeenCalled();
-    expect(enrolmentQuery.populate).toHaveBeenCalledWith({
-      path: 'courseId',
-      match: { status: 'published' },
-    });
-  });
+      await expect(service.listMyLearningProgress(learner)).resolves.toEqual([
+        expect.objectContaining({
+          courseId: courseId.toString(),
+          title: 'Course',
+          thumbnail: null,
+          status: 'NOT_STARTED',
+          progressPercentage: 0,
+        }),
+      ]);
+      expect(courses.findOne).not.toHaveBeenCalled();
+      expect(enrolments.find).toHaveBeenCalledWith({ userId: learner.id });
+      expect(lessonProgress.find).toHaveBeenCalledWith({ userId: learner.id });
+      expect(courseProgress.find).toHaveBeenCalledWith({ userId: learner.id });
+      expect(enrolmentQuery.populate).toHaveBeenCalledWith({
+        path: 'courseId',
+        match: { status: 'published' },
+      });
+    },
+  );
 });

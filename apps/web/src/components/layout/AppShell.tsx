@@ -85,11 +85,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <NavLink className={navClass} to="/dashboard">
                   <LayoutDashboard size={18} aria-hidden="true" /> Dashboard
                 </NavLink>
-                {user.role === 'student' && (
-                  <NavLink className={navClass} to="/learning">
-                    <BookOpenCheck size={18} aria-hidden="true" /> My learning
-                  </NavLink>
-                )}
+                <NavLink className={navClass} to="/learning">
+                  <BookOpenCheck size={18} aria-hidden="true" /> My learning
+                </NavLink>
                 {user.role === 'tutor' && (
                   <NavLink className={navClass} to="/studio">
                     <Sparkles size={18} aria-hidden="true" /> Tutor studio

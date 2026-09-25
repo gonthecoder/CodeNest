@@ -8,6 +8,8 @@ import { LearnCoursePage } from './LearnCoursePage';
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   completionFails: false,
+  role: 'student' as 'student' | 'tutor' | 'admin',
+  userId: 'student-1',
 }));
 
 vi.mock('../../api', () => ({
@@ -18,8 +20,8 @@ vi.mock('../../auth', () => ({
   useAuth: () => ({
     token: 'access-token',
     user: {
-      id: 'student-1',
-      role: 'student',
+      id: mocks.userId,
+      role: mocks.role,
       displayName: 'Student One',
       email: 'student@example.test',
     },
@@ -98,11 +100,17 @@ describe('LearnCoursePage progress controls', () => {
 
   beforeEach(() => {
     mocks.completionFails = false;
+    mocks.role = 'student';
+    mocks.userId = 'student-1';
     mocks.request.mockReset();
     mocks.request.mockImplementation(
       (path: string, _token: string, init?: RequestInit) => {
         if (path === '/courses/course-1/learn')
-          return Promise.resolve({ course, progress: [] });
+          return Promise.resolve({
+            course,
+            preview: mocks.role === 'tutor' && mocks.userId === 'tutor-1',
+            progress: [],
+          });
         if (path === '/courses/course-1/progress')
           return Promise.resolve(initialProgress);
         if (path === '/courses/course-1/progress/current-lesson')
@@ -182,5 +190,49 @@ describe('LearnCoursePage progress controls', () => {
         screen.getByRole('button', { name: 'Mark as completed' }),
       ).toBeInTheDocument(),
     );
+  });
+
+  it.each([
+    ['tutor', 'tutor-2'],
+    ['admin', 'admin-1'],
+  ] as const)(
+    '%s can complete lessons in an enrolled course',
+    async (role, id) => {
+      mocks.role = role;
+      mocks.userId = id;
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Mark as completed' }),
+      );
+
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/courses/course-1/lessons/lesson-2/progress',
+        'access-token',
+        expect.objectContaining({ method: 'PATCH' }),
+      );
+    },
+  );
+
+  it('does not request or write progress when the owner tutors previews a course', async () => {
+    mocks.role = 'tutor';
+    mocks.userId = 'tutor-1';
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        'Tutor preview does not change your learning progress.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Functions/ }));
+
+    expect(
+      screen.queryByRole('button', { name: 'Mark as completed' }),
+    ).not.toBeInTheDocument();
+    expect(
+      mocks.request.mock.calls.some(([path]) => path.includes('/progress')),
+    ).toBe(false);
   });
 });

@@ -8,6 +8,8 @@ import { CourseDetailPage } from './CoursePages';
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   enrolmentError: false,
+  role: 'student' as 'student' | 'tutor' | 'admin',
+  userId: 'student-1',
 }));
 
 vi.mock('../../api', () => ({
@@ -17,7 +19,7 @@ vi.mock('../../api', () => ({
 vi.mock('../../auth', () => ({
   useAuth: () => ({
     token: 'access-token',
-    user: { id: 'student-1', displayName: 'Student', role: 'student' },
+    user: { id: mocks.userId, displayName: 'Learner', role: mocks.role },
     loading: false,
   }),
 }));
@@ -57,6 +59,8 @@ describe('CourseDetailPage feedback', () => {
   afterEach(cleanup);
   beforeEach(() => {
     mocks.enrolmentError = false;
+    mocks.role = 'student';
+    mocks.userId = 'student-1';
     mocks.request.mockReset();
     mocks.request.mockImplementation((path: string) => {
       if (path === '/courses/course-1') return Promise.resolve(course);
@@ -96,5 +100,35 @@ describe('CourseDetailPage feedback', () => {
     const toast = await screen.findByRole('alert');
     expect(toast).toHaveClass('feedback-toast', 'error');
     expect(toast).toHaveTextContent('Enrolment failed.');
+  });
+
+  it.each([
+    ['tutor', 'tutor-2'],
+    ['admin', 'admin-1'],
+  ] as const)('%s can enrol in another tutor’s course', async (role, id) => {
+    mocks.role = role;
+    mocks.userId = id;
+    renderCourse();
+
+    expect(
+      await screen.findByRole('button', { name: /enrol free/i }),
+    ).toBeInTheDocument();
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/me/learning-progress',
+      'access-token',
+    );
+  });
+
+  it('keeps the tutor’s own course as Preview', async () => {
+    mocks.role = 'tutor';
+    mocks.userId = 'tutor-1';
+    renderCourse();
+
+    expect(
+      await screen.findByRole('link', { name: /preview learning space/i }),
+    ).toHaveAttribute('href', '/courses/course-1/learn');
+    expect(
+      screen.queryByRole('button', { name: /enrol free/i }),
+    ).not.toBeInTheDocument();
   });
 });
