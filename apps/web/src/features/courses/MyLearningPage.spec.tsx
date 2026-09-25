@@ -86,4 +86,16 @@ describe('MyLearningPage actions', () => {
       '/courses/completed/learn',
     );
   });
+
+  it('shows an API error without an unrelated empty enrolment state', async () => {
+    mocks.request.mockRejectedValueOnce(new Error('Progress unavailable'));
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Progress unavailable',
+    );
+    expect(
+      screen.queryByText('No enrolled courses yet'),
+    ).not.toBeInTheDocument();
+  });
 });

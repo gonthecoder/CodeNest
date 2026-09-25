@@ -36,9 +36,10 @@ export function MyLearningPage() {
           Browse courses
         </Link>
       </div>
-      {error && <Alert>{errorText(error)}</Alert>}
       {isLoading ? (
         <Loading />
+      ) : error ? (
+        <Alert>{errorText(error)}</Alert>
       ) : courses.length ? (
         <div className="learning-grid">
           {courses.map((item) => {

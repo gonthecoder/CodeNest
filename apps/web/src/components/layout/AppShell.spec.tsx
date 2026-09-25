@@ -6,6 +6,7 @@ import { AppShell } from './AppShell';
 
 const mocks = vi.hoisted(() => ({
   signOut: vi.fn().mockResolvedValue(undefined),
+  role: 'tutor' as 'student' | 'tutor' | 'admin',
 }));
 
 vi.mock('../../auth', () => ({
@@ -13,7 +14,7 @@ vi.mock('../../auth', () => ({
     user: {
       id: 'tutor-1',
       displayName: 'Daniel Tutor',
-      role: 'tutor',
+      role: mocks.role,
     },
     signOut: mocks.signOut,
   }),
@@ -27,6 +28,7 @@ describe('AppShell account actions', () => {
   afterEach(() => {
     cleanup();
     mocks.signOut.mockClear();
+    mocks.role = 'tutor';
   });
 
   it('renders a compact, accessible sign-out action', async () => {
@@ -48,5 +50,20 @@ describe('AppShell account actions', () => {
 
     await user.click(button);
     expect(mocks.signOut).toHaveBeenCalledOnce();
+  });
+
+  it('only offers My learning to students', () => {
+    for (const role of ['admin', 'tutor', 'student'] as const) {
+      mocks.role = role;
+      const view = render(
+        <MemoryRouter>
+          <AppShell>Page content</AppShell>
+        </MemoryRouter>,
+      );
+      expect(Boolean(screen.queryByRole('link', { name: 'My learning' }))).toBe(
+        role === 'student',
+      );
+      view.unmount();
+    }
   });
 });

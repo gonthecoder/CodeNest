@@ -142,7 +142,7 @@ export default function App() {
         <Route
           path="/learning"
           element={
-            <ProtectedRoute>
+            <ProtectedRoute roles={['student']}>
               <MyLearningPage />
             </ProtectedRoute>
           }
