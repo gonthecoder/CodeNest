@@ -1,8 +1,9 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User } from '../schemas';
 import { ObjectStorageService } from '../storage/object-storage.service';
+import { AccountUnavailableException } from '../common/exceptions';
 import { AuthService } from './auth.service';
 
 @Injectable()
@@ -17,7 +18,7 @@ export class AvatarService {
 
   async remove(userId: string) {
     const user = await this.users.findById(userId);
-    if (!user) throw new UnauthorizedException();
+    if (!user) throw new AccountUnavailableException();
 
     const previousPath = user.avatarPath;
     if (!previousPath) return this.auth.profile(userId);
@@ -25,11 +26,13 @@ export class AvatarService {
     user.avatarPath = '';
     await user.save();
 
-    await this.storage.delete(previousPath).catch(() =>
-      this.logger.warn(
-        `media.cleanup.incomplete kind=avatar userId=${userId}`,
-      ),
-    );
+    await this.storage
+      .delete(previousPath)
+      .catch(() =>
+        this.logger.warn(
+          `media.cleanup.incomplete kind=avatar userId=${userId}`,
+        ),
+      );
 
     return this.auth.profile(userId);
   }

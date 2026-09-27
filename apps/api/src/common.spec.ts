@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
   assertOwner,
   assertOwnerOrAdmin,
@@ -10,6 +6,11 @@ import {
   JwtAuthGuard,
   ParseMongoIdPipe,
 } from './common';
+import {
+  AccountUnavailableException,
+  InvalidAccessTokenException,
+  SessionExpiredException,
+} from './common/exceptions';
 
 const admin: AuthUser = {
   id: 'admin-id',
@@ -68,6 +69,11 @@ describe('JwtAuthGuard account state', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jwt.verify.mockReturnValue({
+      id: '507f1f77bcf86cd799439011',
+      role: 'tutor',
+      email: 'old@example.com',
+    });
     users.findOne.mockReturnValue(query);
   });
 
@@ -94,7 +100,34 @@ describe('JwtAuthGuard account state', () => {
   it('rejects a token when its account is no longer active', async () => {
     query.lean.mockResolvedValue(null);
     await expect(guard.canActivate(context as never)).rejects.toBeInstanceOf(
-      UnauthorizedException,
+      AccountUnavailableException,
+    );
+  });
+
+  it('distinguishes expired and invalid access tokens', async () => {
+    jwt.verify.mockImplementationOnce(() => {
+      const error = new Error('expired');
+      error.name = 'TokenExpiredError';
+      throw error;
+    });
+    await expect(guard.canActivate(context as never)).rejects.toBeInstanceOf(
+      SessionExpiredException,
+    );
+
+    jwt.verify.mockImplementationOnce(() => {
+      throw new Error('malformed');
+    });
+    await expect(guard.canActivate(context as never)).rejects.toBeInstanceOf(
+      InvalidAccessTokenException,
+    );
+  });
+
+  it('does not translate a database failure into a 401', async () => {
+    const databaseError = new Error('database unavailable');
+    query.lean.mockRejectedValue(databaseError);
+
+    await expect(guard.canActivate(context as never)).rejects.toBe(
+      databaseError,
     );
   });
 });

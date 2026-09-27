@@ -3,7 +3,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
@@ -40,6 +39,11 @@ import {
   NotificationType,
   Tag,
 } from '../schemas';
+import {
+  CourseNotFoundException,
+  GeminiInvalidResponseException,
+  GeminiUnavailableException,
+} from '../common/exceptions';
 
 export class GenerateDto {
   @IsMongoId() tagId!: string;
@@ -127,15 +131,13 @@ export class AssessmentService {
     if (dto.courseId) {
       const course = await this.courses.findById(dto.courseId);
       if (!course || course.tutorId.toString() !== user.id)
-        throw new NotFoundException('Course not found.');
+        throw new CourseNotFoundException(dto.courseId);
     }
     if (!process.env.GEMINI_API_KEY) {
       this.logger.warn(
         'ai.generation.unavailable reason=missing_configuration',
       );
-      throw new ServiceUnavailableException(
-        'Gemini is not configured. Use an approved question from the seed bank instead.',
-      );
+      throw new GeminiUnavailableException();
     }
     const schema = {
       type: 'array',
@@ -173,17 +175,13 @@ export class AssessmentService {
         }),
         signal: AbortSignal.timeout(15_000),
       });
-    } catch {
+    } catch (error) {
       this.logger.warn('ai.generation.failed reason=network_or_timeout');
-      throw new ServiceUnavailableException(
-        'Gemini could not create questions. Use an approved question from the seed bank instead.',
-      );
+      throw new GeminiUnavailableException(error);
     }
     if (!response.ok) {
       this.logger.warn(`ai.generation.failed status=${response.status}`);
-      throw new ServiceUnavailableException(
-        'Gemini could not create questions. Use an approved question from the seed bank instead.',
-      );
+      throw new GeminiUnavailableException();
     }
     const payload = (await response.json()) as {
       candidates?: { content?: { parts?: { text?: string }[] } }[];
@@ -195,16 +193,12 @@ export class AssessmentService {
     let generated: z.infer<typeof generatedItemsSchema>;
     try {
       generated = generatedItemsSchema.parse(JSON.parse(text));
-    } catch {
+    } catch (error) {
       this.logger.warn('ai.generation.invalid_payload');
-      throw new BadRequestException(
-        'Gemini returned an invalid question set. Nothing was saved.',
-      );
+      throw new GeminiInvalidResponseException(error);
     }
     if (generated.length !== dto.count)
-      throw new BadRequestException(
-        'Gemini returned the wrong number of questions. Nothing was saved.',
-      );
+      throw new GeminiInvalidResponseException();
     const distinct = generated.every(
       (item) =>
         item.options.every((option) => option.trim().length > 0) &&
@@ -212,10 +206,7 @@ export class AssessmentService {
           .size === 4 &&
         item.options[item.answerIndex],
     );
-    if (!distinct)
-      throw new BadRequestException(
-        'Gemini returned invalid options. Nothing was saved.',
-      );
+    if (!distinct) throw new GeminiInvalidResponseException();
     return this.questions.insertMany(
       generated.map((item) => ({
         ...item,
@@ -261,7 +252,7 @@ export class AssessmentService {
     if (dto.courseId) {
       const course = await this.courses.findById(dto.courseId);
       if (!course || course.tutorId.toString() !== user.id)
-        throw new NotFoundException('Course not found.');
+        throw new CourseNotFoundException(dto.courseId);
     }
     const [tagCount, questions] = await Promise.all([
       this.tags.countDocuments({ _id: { $in: dto.tagIds }, active: true }),

@@ -1,14 +1,15 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { IsBoolean, IsMongoId } from 'class-validator';
 import { Model, Types, UpdateQuery } from 'mongoose';
 import { AuthUser } from '../common';
 import { Course, CourseProgress, Enrolment, LessonProgress } from '../schemas';
 import { summarizeLessonProgress } from './learning-progress';
+import {
+  CourseAccessDeniedException,
+  CourseNotFoundException,
+  LessonNotFoundException,
+} from '../common/exceptions';
 
 type CourseRecord = Course & { _id: Types.ObjectId };
 type TimestampedLessonProgress = LessonProgress & {
@@ -49,13 +50,12 @@ export class LearningProgressService {
       _id: courseId,
       status: 'published',
     });
-    if (!course) throw new NotFoundException('Course not found.');
+    if (!course) throw new CourseNotFoundException(courseId);
     const enrolled = await this.enrolments.exists({
       userId: user.id,
       courseId: course._id,
     });
-    if (!enrolled)
-      throw new ForbiddenException('Enrol in this course to track progress.');
+    if (!enrolled) throw new CourseAccessDeniedException(courseId);
     return course;
   }
 
@@ -69,7 +69,7 @@ export class LearningProgressService {
     const lesson = course.modules
       .flatMap((module) => module.lessons)
       .find((item) => item._id?.toString() === lessonId);
-    if (!lesson) throw new NotFoundException('Lesson not found.');
+    if (!lesson) throw new LessonNotFoundException(lessonId);
     return lesson;
   }
 

@@ -36,6 +36,16 @@ function SessionProbe({ nextUser }: { nextUser: User }) {
   );
 }
 
+function RefreshProbe() {
+  const { user, refresh } = useAuth();
+  return (
+    <>
+      <span>{user?.displayName || 'signed-out'}</span>
+      <button onClick={() => refresh().catch(() => undefined)}>refresh</button>
+    </>
+  );
+}
+
 describe('AuthProvider session isolation', () => {
   const mockedRequest = vi.mocked(request);
 
@@ -126,5 +136,66 @@ describe('AuthProvider session isolation', () => {
 
     await waitFor(() => expect(screen.getByText('Second User')).toBeTruthy());
     expect(client.getQueryData(['profile-overview'])).toBeUndefined();
+  });
+
+  it('clears the session when refresh is rejected with 401', async () => {
+    const client = new QueryClient();
+    let refreshCount = 0;
+    mockedRequest.mockImplementation(async (path) => {
+      if (path === '/auth/refresh') {
+        refreshCount += 1;
+        if (refreshCount === 1)
+          return { accessToken: 'token', user: firstUser };
+        throw Object.assign(new Error('invalid refresh'), {
+          status: 401,
+          code: 'REFRESH_SESSION_INVALID',
+        });
+      }
+      if (path === '/me') return firstUser;
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <RefreshProbe />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('First User');
+
+    await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
+
+    await screen.findByText('signed-out');
+  });
+
+  it('keeps the current session during a transient refresh failure', async () => {
+    const client = new QueryClient();
+    let refreshCount = 0;
+    mockedRequest.mockImplementation(async (path) => {
+      if (path === '/auth/refresh') {
+        refreshCount += 1;
+        if (refreshCount === 1)
+          return { accessToken: 'token', user: firstUser };
+        throw Object.assign(new Error('service unavailable'), {
+          status: 503,
+          code: 'SERVICE_UNAVAILABLE',
+        });
+      }
+      if (path === '/me') return firstUser;
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <RefreshProbe />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('First User');
+
+    await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
+
+    await waitFor(() => expect(refreshCount).toBe(2));
+    expect(screen.getByText('First User')).toBeTruthy();
   });
 });

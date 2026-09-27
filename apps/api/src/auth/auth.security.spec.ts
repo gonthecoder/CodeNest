@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { InvalidRefreshSessionException } from '../common/exceptions';
 import * as argon2 from 'argon2';
 import { OAuth2Client } from 'google-auth-library';
 import { Types } from 'mongoose';
@@ -112,7 +112,7 @@ describe('AuthService security', () => {
     const { service, dependencies } = serviceWith();
     await expect(
       service.refresh('not-a-session', {} as never),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(InvalidRefreshSessionException);
     expect(dependencies.refreshSessions.findOne).not.toHaveBeenCalled();
   });
 

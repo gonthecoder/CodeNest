@@ -2,9 +2,7 @@ import {
   BadRequestException,
   Injectable,
   Logger,
-  NotFoundException,
   ServiceUnavailableException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
@@ -49,6 +47,18 @@ import {
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { summarizeLessonProgress } from '../courses/learning-progress';
 import { NotificationsService } from '../notifications/notifications.service';
+import {
+  AccountUnavailableException,
+  EmailAlreadyExistsException,
+  EmailVerificationRequiredException,
+  EmailVerificationUnavailableException,
+  InvalidCredentialsException,
+  InvalidEmailVerificationTokenException,
+  InvalidPasswordResetTokenException,
+  InvalidRefreshSessionException,
+  MemberProfileNotFoundException,
+  TutorProfileNotFoundException,
+} from '../common/exceptions';
 
 export class RegisterDto {
   @IsString() @Length(2, 80) displayName!: string;
@@ -168,10 +178,7 @@ export class AuthService {
     const existing = await this.users.exists({
       email: dto.email.toLowerCase(),
     });
-    if (existing)
-      throw new UnauthorizedException(
-        'An account already exists for this email.',
-      );
+    if (existing) throw new EmailAlreadyExistsException();
     const passwordHash = await argon2.hash(dto.password, {
       type: argon2.argon2id,
     });
@@ -184,10 +191,7 @@ export class AuthService {
         tutorApproval: dto.requestedRole === 'tutor' ? 'pending' : 'none',
       });
     } catch (error) {
-      if (this.isDuplicateKey(error))
-        throw new UnauthorizedException(
-          'An account already exists for this email.',
-        );
+      if (this.isDuplicateKey(error)) throw new EmailAlreadyExistsException();
       throw error;
     }
     const delivery = await this.sendVerificationEmail(user);
@@ -230,9 +234,7 @@ export class AuthService {
     const secret = process.env.EMAIL_VERIFICATION_SECRET;
     if (secret) return secret;
     if (process.env.NODE_ENV === 'production')
-      throw new ServiceUnavailableException(
-        'Email verification is not configured.',
-      );
+      throw new EmailVerificationUnavailableException();
     return (
       process.env.JWT_ACCESS_SECRET || 'development-email-verification-secret'
     );
@@ -265,26 +267,27 @@ export class AuthService {
   }
 
   async verifyEmail(token: string) {
+    let payload: { sub: string; type: string };
     try {
-      const payload = this.jwt.verify<{ sub: string; type: string }>(token, {
+      payload = this.jwt.verify<{ sub: string; type: string }>(token, {
         secret: this.emailVerificationSecret(),
       });
-      if (payload.type !== 'verify-email')
-        throw new Error('Invalid verification token');
-      const user = await this.users.findById(payload.sub);
-      if (!user || user.deactivated) throw new Error('Account unavailable');
-      if (!user.emailVerified) {
-        user.emailVerified = true;
-        await user.save();
-        if (user.requestedRole === 'tutor' && user.tutorApproval === 'pending')
-          await this.notifyAdminsOfTutorApplication(user);
-      }
-      return { message: 'Your email is verified. You can now sign in.' };
-    } catch {
-      throw new UnauthorizedException(
-        'This verification link is invalid or expired.',
-      );
+    } catch (error) {
+      throw new InvalidEmailVerificationTokenException(error);
     }
+    if (payload.type !== 'verify-email' || !payload.sub)
+      throw new InvalidEmailVerificationTokenException();
+
+    const user = await this.users.findById(payload.sub);
+    if (!user || user.deactivated)
+      throw new InvalidEmailVerificationTokenException();
+    if (!user.emailVerified) {
+      user.emailVerified = true;
+      await user.save();
+      if (user.requestedRole === 'tutor' && user.tutorApproval === 'pending')
+        await this.notifyAdminsOfTutorApplication(user);
+    }
+    return { message: 'Your email is verified. You can now sign in.' };
   }
 
   async forgotPassword(dto: EmailDto) {
@@ -330,19 +333,15 @@ export class AuthService {
       payload = this.jwt.verify(dto.token, {
         secret: this.emailVerificationSecret(),
       });
-    } catch {
-      throw new UnauthorizedException(
-        'This password reset link is invalid or expired.',
-      );
+    } catch (error) {
+      throw new InvalidPasswordResetTokenException(error);
     }
     if (
       payload.type !== 'password-reset' ||
       !payload.sub ||
       !payload.passwordVersion
     )
-      throw new UnauthorizedException(
-        'This password reset link is invalid or expired.',
-      );
+      throw new InvalidPasswordResetTokenException();
 
     const user = await this.users.findOne({
       _id: payload.sub,
@@ -352,9 +351,7 @@ export class AuthService {
       !user?.passwordHash ||
       this.passwordVersion(user.passwordHash) !== payload.passwordVersion
     )
-      throw new UnauthorizedException(
-        'This password reset link is invalid or expired.',
-      );
+      throw new InvalidPasswordResetTokenException();
 
     const passwordHash = await argon2.hash(dto.password, {
       type: argon2.argon2id,
@@ -372,9 +369,7 @@ export class AuthService {
       { $set: { passwordHash } },
     );
     if (updated.modifiedCount !== 1)
-      throw new UnauthorizedException(
-        'This password reset link is invalid or expired.',
-      );
+      throw new InvalidPasswordResetTokenException();
     return { message: 'Your password has been reset. You can now sign in.' };
   }
 
@@ -449,31 +444,28 @@ export class AuthService {
       !user?.passwordHash ||
       !(await argon2.verify(user.passwordHash, dto.password))
     )
-      throw new UnauthorizedException('Invalid email or password.');
-    if (!user.emailVerified)
-      throw new UnauthorizedException('Verify your email before signing in.');
+      throw new InvalidCredentialsException();
+    if (!user.emailVerified) throw new EmailVerificationRequiredException();
     return this.createSession(user, response);
   }
 
   async refresh(rawRefresh: string | undefined, response: Response) {
     const parsed = this.parseRefreshCookie(rawRefresh);
-    if (!parsed) throw new UnauthorizedException('Refresh session is missing.');
+    if (!parsed) throw new InvalidRefreshSessionException();
     const session = await this.refreshSessions.findOne({
       _id: parsed.id,
       revokedAt: { $exists: false },
       expiresAt: { $gt: new Date() },
     });
     if (!session || !(await argon2.verify(session.tokenHash, parsed.secret)))
-      throw new UnauthorizedException('Refresh session is invalid.');
+      throw new InvalidRefreshSessionException();
     const revoked = await this.refreshSessions.updateOne(
       { _id: session._id, revokedAt: { $exists: false } },
       { $set: { revokedAt: new Date() } },
     );
-    if (revoked.modifiedCount !== 1)
-      throw new UnauthorizedException('Refresh session is invalid.');
+    if (revoked.modifiedCount !== 1) throw new InvalidRefreshSessionException();
     const user = await this.users.findById(session.userId);
-    if (!user || user.deactivated)
-      throw new UnauthorizedException('Account is unavailable.');
+    if (!user || user.deactivated) throw new AccountUnavailableException();
     return this.createSession(user, response);
   }
 
@@ -507,7 +499,7 @@ export class AuthService {
 
   async profile(userId: string) {
     const user = await this.users.findById(userId);
-    if (!user) throw new UnauthorizedException();
+    if (!user) throw new AccountUnavailableException();
     return {
       ...this.publicUser(user),
       avatarUrl: await this.signedAvatarUrl(user.avatarPath),
@@ -539,13 +531,13 @@ export class AuthService {
     const user = await this.users.findByIdAndUpdate(userId, update, {
       new: true,
     });
-    if (!user) throw new UnauthorizedException();
+    if (!user) throw new AccountUnavailableException();
     return this.profile(userId);
   }
 
   async profileOverview(userId: string) {
     const user = await this.users.findById(userId);
-    if (!user) throw new UnauthorizedException();
+    if (!user) throw new AccountUnavailableException();
     const [enrolments, progress, courseProgress, attempts, tags] =
       await Promise.all([
         this.enrolments
@@ -872,7 +864,7 @@ export class AuthService {
   async confirmAvatar(userId: string, dto: AvatarConfirmDto) {
     const upload = await this.storage.confirmAvatarUpload(dto.uploadId, userId);
     const user = await this.users.findById(userId);
-    if (!user) throw new UnauthorizedException();
+    if (!user) throw new AccountUnavailableException();
     const previousPath = user.avatarPath;
     user.avatarPath = upload.objectPath;
     try {
@@ -901,13 +893,13 @@ export class AuthService {
 
   async publicUserProfile(userId: string) {
     if (!Types.ObjectId.isValid(userId))
-      throw new NotFoundException('Member profile not found.');
+      throw new MemberProfileNotFoundException(userId);
     const user = await this.users.findOne({
       _id: userId,
       deactivated: false,
     });
     if (!user || (user.role === 'tutor' && user.tutorApproval !== 'approved'))
-      throw new NotFoundException('Member profile not found.');
+      throw new MemberProfileNotFoundException(userId);
 
     const [courses, contributions] = await Promise.all([
       user.role === 'tutor'
@@ -936,7 +928,7 @@ export class AuthService {
   async publicTutorProfile(tutorId: string) {
     const profile = await this.publicUserProfile(tutorId);
     if (profile.role !== 'tutor')
-      throw new NotFoundException('Tutor profile not found.');
+      throw new TutorProfileNotFoundException(tutorId);
     return profile;
   }
 
