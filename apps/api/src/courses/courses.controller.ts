@@ -165,6 +165,17 @@ export class LearningController {
     return this.learning.abortUpload(courseId, lessonId, uploadId, user);
   }
   @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('tutor')
+  @Delete(':courseId/lessons/:lessonId/video')
+  removeVideo(
+    @Param('courseId', ParseMongoIdPipe) courseId: string,
+    @Param('lessonId', ParseMongoIdPipe) lessonId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.learning.removeVideo(courseId, lessonId, user);
+  }
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get(':courseId/lessons/:lessonId/video-url')
   videoUrl(

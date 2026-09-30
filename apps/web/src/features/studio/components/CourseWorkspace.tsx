@@ -14,6 +14,7 @@ import { useEffect, useReducer, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { request } from '../../../api';
 import { EmptyState, Toast } from '../../../components/ui/Feedback';
+import { Modal } from '../../../components/ui/Modal';
 import type { Course, CourseStatus, Tag } from '../../../types/models';
 import { errorText, formatPrice } from '../../../utils/format';
 import { uploadVideoMultipart } from '../../../utils/multipartUpload';
@@ -299,6 +300,7 @@ export function CourseWorkspace({
           />
         ) : selected ? (
           <CourseEditor
+            key={selected._id}
             course={selected}
             draft={draft}
             dispatch={dispatch}
@@ -460,7 +462,10 @@ function CourseEditor({
   setError: (value: string) => void;
 }) {
   const [busy, setBusy] = useState('');
+  const queryClient = useQueryClient();
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [videoToRemove, setVideoToRemove] = useState<DraftLesson | null>(null);
+  const [removalError, setRemovalError] = useState('');
   const payload = () => ({
     ...draft,
     modules: draft.modules.map((module) => ({
@@ -546,6 +551,48 @@ function CourseEditor({
       await onReload();
       setMessage(`Uploaded ${file.name}.`);
     } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const removeVideo = async () => {
+    if (!videoToRemove?._id || busy) return;
+    setBusy(`remove-video-${videoToRemove._id}`);
+    setRemovalError('');
+    setError('');
+    setMessage('');
+    try {
+      await persist();
+      await request(
+        `/courses/${course._id}/lessons/${videoToRemove._id}/video`,
+        token,
+        { method: 'DELETE' },
+      );
+      const module = draft.modules.find((item) =>
+        item.lessons.some((lesson) => lesson.key === videoToRemove.key),
+      );
+      if (module)
+        dispatch({
+          type: 'lesson-field',
+          moduleKey: module.key,
+          lessonKey: videoToRemove.key,
+          field: 'storagePath',
+          value: '',
+        });
+      setVideoToRemove(null);
+      setMessage('Lesson video removed. You can upload a new video.');
+      queryClient.removeQueries({
+        queryKey: ['video-url', course._id, videoToRemove._id],
+      });
+      await Promise.all([
+        onReload(),
+        queryClient.invalidateQueries({ queryKey: ['learn', course._id] }),
+        queryClient.invalidateQueries({ queryKey: ['course', course._id] }),
+      ]);
+    } catch (caught) {
+      setRemovalError(errorText(caught));
       setError(errorText(caught));
     } finally {
       setBusy('');
@@ -894,6 +941,25 @@ function CourseEditor({
                       </span>
                     )}
                   </label>
+                  {lesson.storagePath && (
+                    <div className="action-row lesson-video-actions">
+                      <button
+                        className="button danger small"
+                        type="button"
+                        disabled={Boolean(busy) || !lesson._id}
+                        aria-label={`Remove video from ${lesson.title}`}
+                        onClick={() => {
+                          setRemovalError('');
+                          setVideoToRemove(lesson);
+                        }}
+                      >
+                        <Trash2 size={17} aria-hidden="true" />
+                        {busy === `remove-video-${lesson._id}`
+                          ? 'Removing…'
+                          : 'Remove lesson video'}
+                      </button>
+                    </div>
+                  )}
                 </article>
               ))}
               <button
@@ -914,6 +980,42 @@ function CourseEditor({
           </EmptyState>
         )}
       </section>
+      <Modal
+        open={Boolean(videoToRemove)}
+        title="Remove lesson video?"
+        onClose={() => !busy && setVideoToRemove(null)}
+      >
+        <div className="modal-form" aria-busy={Boolean(busy)}>
+          <p>
+            The video for “{videoToRemove?.title}” will be permanently deleted
+            from storage. The lesson, transcript and learning progress will be
+            kept. Your current course edits will be saved before removal.
+          </p>
+          {removalError && (
+            <p className="error-message" role="alert">
+              {removalError}
+            </p>
+          )}
+          <div className="action-row">
+            <button
+              className="button secondary"
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={() => setVideoToRemove(null)}
+            >
+              Cancel
+            </button>
+            <button
+              className="button danger"
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={removeVideo}
+            >
+              {busy ? 'Removing…' : 'Remove video'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

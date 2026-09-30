@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -583,6 +584,62 @@ export class LearningService {
   ) {
     await this.ownedLesson(courseId, lessonId, user);
     return this.storage.abortVideoUpload(uploadId, user.id, courseId, lessonId);
+  }
+
+  async removeVideo(courseId: string, lessonId: string, user: AuthUser) {
+    const { lesson } = await this.ownedLesson(courseId, lessonId, user);
+    const previousPath = lesson.storagePath;
+    if (!previousPath) return { message: 'Lesson video removed.' };
+
+    // Detach the video before deleting its object, as with avatar removal.
+    // Match the stored path so a concurrent replacement is not detached.
+    const detached = await this.courses.updateOne(
+      {
+        _id: courseId,
+        modules: {
+          $elemMatch: {
+            lessons: {
+              $elemMatch: { _id: lesson._id, storagePath: previousPath },
+            },
+          },
+        },
+      },
+      { $set: { 'modules.$[].lessons.$[lesson].storagePath': '' } },
+      {
+        arrayFilters: [
+          { 'lesson._id': lesson._id, 'lesson.storagePath': previousPath },
+        ],
+      },
+    );
+    if (!detached.modifiedCount)
+      throw new ConflictException(
+        'The lesson video changed. Refresh the course and try again.',
+      );
+    try {
+      await this.storage.delete(previousPath);
+    } catch (error) {
+      // Keep the object reachable for a retry instead of orphaning it in R2.
+      // The conditional update must not overwrite a concurrent replacement.
+      await this.courses
+        .updateOne(
+          { _id: courseId },
+          {
+            $set: { 'modules.$[].lessons.$[lesson].storagePath': previousPath },
+          },
+          {
+            arrayFilters: [
+              { 'lesson._id': lesson._id, 'lesson.storagePath': '' },
+            ],
+          },
+        )
+        .catch(() =>
+          this.logger.warn(
+            `media.cleanup.rollback_failed kind=video courseId=${courseId} lessonId=${lessonId}`,
+          ),
+        );
+      throw error;
+    }
+    return { message: 'Lesson video removed.' };
   }
 
   async videoUrl(courseId: string, lessonId: string, user: AuthUser) {

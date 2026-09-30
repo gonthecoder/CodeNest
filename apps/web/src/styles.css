@@ -2629,6 +2629,9 @@ svg {
   height: 1px;
   opacity: 0;
 }
+.lesson-video-actions {
+  margin-top: 0.75rem;
+}
 .upload-progress {
   min-width: 150px;
   margin-left: auto;
