@@ -3,7 +3,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectConnection } from '@nestjs/mongoose';
@@ -41,6 +40,18 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { summarizeLessonProgress } from './learning-progress';
 import { LearningProgressService } from './learning-progress.service';
+import {
+  CourseAccessDeniedException,
+  CourseNotFoundException,
+  LessonNotFoundException,
+  PaymentAmountMismatchException,
+  PaymentCurrencyMismatchException,
+  PaymentMetadataMismatchException,
+  PaymentNotCompletedException,
+  PaymentNotFoundException,
+  StripeSignatureVerificationException,
+  StripeUnavailableException,
+} from '../common/exceptions';
 
 export class LessonDto {
   @IsOptional() @IsMongoId() _id?: string;
@@ -150,7 +161,7 @@ export class LearningService {
       .findOne({ _id: id, status: 'published' })
       .populate('tutorId', 'displayName')
       .populate('tagIds', 'name slug description');
-    if (!course) throw new NotFoundException('Course not found.');
+    if (!course) throw new CourseNotFoundException(id);
     return course;
   }
 
@@ -182,7 +193,7 @@ export class LearningService {
 
   async update(id: string, user: AuthUser, dto: CourseDto) {
     const course = await this.courses.findById(id);
-    if (!course) throw new NotFoundException('Course not found.');
+    if (!course) throw new CourseNotFoundException(id);
     assertOwner(course.tutorId, user);
     await this.validTags(dto.tagIds);
     const storedPaths = new Map(
@@ -268,7 +279,7 @@ export class LearningService {
 
   async publish(id: string, user: AuthUser) {
     const course = await this.courses.findById(id);
-    if (!course) throw new NotFoundException('Course not found.');
+    if (!course) throw new CourseNotFoundException(id);
     assertOwner(course.tutorId, user);
     if (!course.modules.some((module) => module.lessons.length))
       throw new BadRequestException(
@@ -338,11 +349,9 @@ export class LearningService {
       !course ||
       (course.status !== 'published' && course.tutorId.toString() !== user.id)
     )
-      throw new NotFoundException('Course not found.');
+      throw new CourseNotFoundException(id);
     if (!(await this.hasCourseAccess(course, user)))
-      throw new BadRequestException(
-        'Enrol in this course to access its lessons.',
-      );
+      throw new CourseAccessDeniedException(id);
     const preview =
       user.role === 'tutor' && course.tutorId.toString() === user.id;
     const progress = preview
@@ -402,7 +411,7 @@ export class LearningService {
 
   async enrolFree(id: string, user: AuthUser) {
     const course = await this.courses.findOne({ _id: id, status: 'published' });
-    if (!course) throw new NotFoundException('Course not found.');
+    if (!course) throw new CourseNotFoundException(id);
     if (course.priceCents !== 0)
       throw new BadRequestException('This course requires checkout.');
     if (course.tutorId.toString() === user.id)
@@ -464,12 +473,12 @@ export class LearningService {
     user: AuthUser,
   ) {
     const course = await this.courses.findById(courseId);
-    if (!course) throw new NotFoundException('Course not found.');
+    if (!course) throw new CourseNotFoundException(courseId);
     assertOwner(course.tutorId, user);
     const lesson = course.modules
       .flatMap((module) => module.lessons)
       .find((item) => item._id?.toString() === lessonId);
-    if (!lesson) throw new NotFoundException('Lesson not found.');
+    if (!lesson) throw new LessonNotFoundException(lessonId);
     return { course, lesson };
   }
 
@@ -579,7 +588,7 @@ export class LearningService {
   async videoUrl(courseId: string, lessonId: string, user: AuthUser) {
     const course = await this.courses.findById(courseId);
     if (!course || !(await this.hasCourseAccess(course, user)))
-      throw new NotFoundException('Lesson not found.');
+      throw new LessonNotFoundException(lessonId);
     const lesson = course.modules
       .flatMap((module) => module.lessons)
       .find((item) => item._id?.toString() === lessonId);
@@ -590,10 +599,7 @@ export class LearningService {
   }
 
   private stripe() {
-    if (!process.env.STRIPE_SECRET_KEY)
-      throw new ServiceUnavailableException(
-        'Stripe Checkout is not configured.',
-      );
+    if (!process.env.STRIPE_SECRET_KEY) throw new StripeUnavailableException();
     return new Stripe(process.env.STRIPE_SECRET_KEY);
   }
 
@@ -602,7 +608,7 @@ export class LearningService {
       _id: courseId,
       status: 'published',
     });
-    if (!course) throw new NotFoundException('Course not found.');
+    if (!course) throw new CourseNotFoundException(courseId);
     if (course.priceCents <= 0)
       throw new BadRequestException('This course is free.');
     if (course.tutorId.toString() === user.id)
@@ -611,23 +617,29 @@ export class LearningService {
       );
     if (await this.enrolments.exists({ userId: user.id, courseId }))
       return { message: 'You are already enrolled.' };
-    const session = await this.stripe().checkout.sessions.create({
-      mode: 'payment',
-      payment_method_types: ['card'],
-      line_items: [
-        {
-          price_data: {
-            currency: course.currency.toLowerCase(),
-            product_data: { name: course.title },
-            unit_amount: course.priceCents,
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await this.stripe().checkout.sessions.create({
+        mode: 'payment',
+        payment_method_types: ['card'],
+        line_items: [
+          {
+            price_data: {
+              currency: course.currency.toLowerCase(),
+              product_data: { name: course.title },
+              unit_amount: course.priceCents,
+            },
+            quantity: 1,
           },
-          quantity: 1,
-        },
-      ],
-      success_url: `${process.env.WEB_ORIGIN || 'http://localhost:5173'}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.WEB_ORIGIN || 'http://localhost:5173'}/courses/${courseId}`,
-      metadata: { courseId, userId: user.id },
-    });
+        ],
+        success_url: `${process.env.WEB_ORIGIN || 'http://localhost:5173'}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.WEB_ORIGIN || 'http://localhost:5173'}/courses/${courseId}`,
+        metadata: { courseId, userId: user.id },
+      });
+    } catch (error) {
+      if (error instanceof StripeUnavailableException) throw error;
+      throw new StripeUnavailableException(error);
+    }
     await this.payments.updateOne(
       { sessionId: session.id },
       {
@@ -647,7 +659,7 @@ export class LearningService {
 
   async paymentStatus(sessionId: string, user: AuthUser) {
     const payment = await this.payments.findOne({ sessionId, userId: user.id });
-    if (!payment) throw new NotFoundException('Checkout session not found.');
+    if (!payment) throw new PaymentNotFoundException(sessionId);
     const enrolled = Boolean(
       await this.enrolments.exists({
         userId: user.id,
@@ -665,8 +677,10 @@ export class LearningService {
     rawBody: Buffer | undefined,
     signature: string | undefined,
   ) {
-    if (!rawBody || !signature || !process.env.STRIPE_WEBHOOK_SECRET)
-      throw new BadRequestException('A signed Stripe webhook is required.');
+    if (!process.env.STRIPE_WEBHOOK_SECRET)
+      throw new StripeUnavailableException();
+    if (!rawBody || !signature)
+      throw new StripeSignatureVerificationException();
     let event: Stripe.Event;
     try {
       event = this.stripe().webhooks.constructEvent(
@@ -674,8 +688,8 @@ export class LearningService {
         signature,
         process.env.STRIPE_WEBHOOK_SECRET,
       );
-    } catch {
-      throw new BadRequestException('Stripe signature verification failed.');
+    } catch (error) {
+      throw new StripeSignatureVerificationException(error);
     }
     if (event.type === 'checkout.session.expired') {
       const checkout = event.data.object as Stripe.Checkout.Session;
@@ -716,10 +730,7 @@ export class LearningService {
       const payment = await this.payments
         .findOne({ sessionId: checkout.id })
         .session(session);
-      if (!payment)
-        throw new NotFoundException(
-          'No pending payment matches this checkout session.',
-        );
+      if (!payment) throw new PaymentNotFoundException(checkout.id);
       if (payment.status === 'paid' || payment.eventId === event.id) {
         duplicate = true;
         fulfilled = {
@@ -730,16 +741,23 @@ export class LearningService {
         };
         return;
       }
+      if (checkout.payment_status !== 'paid')
+        throw new PaymentNotCompletedException();
+      if (checkout.amount_total !== payment.expectedAmount)
+        throw new PaymentAmountMismatchException(
+          payment.expectedAmount,
+          checkout.amount_total,
+        );
+      if (checkout.currency?.toUpperCase() !== payment.currency)
+        throw new PaymentCurrencyMismatchException(
+          payment.currency,
+          checkout.currency?.toUpperCase(),
+        );
       if (
-        checkout.payment_status !== 'paid' ||
-        checkout.amount_total !== payment.expectedAmount ||
-        checkout.currency?.toUpperCase() !== payment.currency ||
         checkout.metadata?.courseId !== payment.courseId.toString() ||
         checkout.metadata?.userId !== payment.userId.toString()
       )
-        throw new BadRequestException(
-          'Stripe checkout data did not match the pending course payment.',
-        );
+        throw new PaymentMetadataMismatchException();
       const updated = await this.payments.updateOne(
         { _id: payment._id, status: 'pending' },
         { $set: { status: 'paid', eventId: event.id } },

@@ -1,7 +1,11 @@
-import { UnauthorizedException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { Types } from 'mongoose';
 import { AuthService } from './auth.service';
+import {
+  EmailAlreadyExistsException,
+  InvalidEmailVerificationTokenException,
+  InvalidPasswordResetTokenException,
+} from '../common/exceptions';
 
 const serviceWith = (overrides: Record<string, unknown> = {}) => {
   const dependencies = {
@@ -127,7 +131,7 @@ describe('AuthService email verification', () => {
         requestedRole: 'student',
         skillLevel: 'beginner',
       }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(EmailAlreadyExistsException);
   });
 
   it('returns the same resend message for missing and unverified accounts', async () => {
@@ -235,10 +239,10 @@ describe('AuthService email verification', () => {
     const { service } = serviceWith({ jwt });
 
     await expect(service.verifyEmail('expired')).rejects.toBeInstanceOf(
-      UnauthorizedException,
+      InvalidEmailVerificationTokenException,
     );
     await expect(service.verifyEmail('wrong-type')).rejects.toBeInstanceOf(
-      UnauthorizedException,
+      InvalidEmailVerificationTokenException,
     );
   });
 
@@ -356,7 +360,7 @@ describe('AuthService email verification', () => {
         token: 'already-used-token',
         password: 'another-strong-password',
       }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(InvalidPasswordResetTokenException);
     expect(users.updateOne).not.toHaveBeenCalled();
   });
 
@@ -375,7 +379,7 @@ describe('AuthService email verification', () => {
         token: 'verification-token',
         password: 'new-strong-password',
       }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(InvalidPasswordResetTokenException);
     expect(users.findOne).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 import {
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+  GeminiInvalidResponseException,
+  GeminiUnavailableException,
+} from '../common/exceptions';
 import { AssessmentService } from './assessment.service';
 
 describe('Gemini question generation boundary', () => {
@@ -69,7 +69,7 @@ describe('Gemini question generation boundary', () => {
           count: 2,
         },
       ),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(GeminiInvalidResponseException);
     expect(questions.insertMany).not.toHaveBeenCalled();
   });
 
@@ -90,7 +90,7 @@ describe('Gemini question generation boundary', () => {
           count: 1,
         },
       ),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    ).rejects.toBeInstanceOf(GeminiUnavailableException);
     expect(questions.insertMany).not.toHaveBeenCalled();
   });
 });

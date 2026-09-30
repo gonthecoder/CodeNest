@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { request } from './api';
+import { request, type ApiError } from './api';
 
 export type User = {
   id: string;
@@ -45,6 +45,11 @@ type AuthState = {
 };
 type Session = { accessToken: string; user: User };
 const AuthContext = createContext<AuthState | null>(null);
+
+export const shouldClearSession = (error: unknown) =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as ApiError).status === 401;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -92,12 +97,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (version === authVersion.current)
           setSession(session.accessToken, hydratedUser);
       })
+      .catch((error: unknown) => {
+        if (version === authVersion.current && shouldClearSession(error))
+          clearSession();
+        throw error;
+      })
       .finally(() => {
         if (refreshPromise.current === pending) refreshPromise.current = null;
       });
     refreshPromise.current = pending;
     return pending;
-  }, [hydrateUser, setSession]);
+  }, [clearSession, hydrateUser, setSession]);
   useEffect(() => {
     if (refreshStarted.current) return;
     refreshStarted.current = true;
@@ -109,12 +119,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!token) return;
     const timer = window.setTimeout(
       () => {
-        refresh().catch(clearSession);
+        refresh().catch(() => undefined);
       },
       14 * 60 * 1000,
     );
     return () => window.clearTimeout(timer);
-  }, [clearSession, refresh, token]);
+  }, [refresh, token]);
   const value = useMemo<AuthState>(
     () => ({
       user,
@@ -145,15 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await logout.catch(() => undefined);
       },
     }),
-    [
-      user,
-      token,
-      loading,
-      refresh,
-      hydrateUser,
-      setSession,
-      clearSession,
-    ],
+    [user, token, loading, refresh, hydrateUser, setSession, clearSession],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

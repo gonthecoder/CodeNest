@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Type } from 'class-transformer';
 import {
@@ -20,6 +15,7 @@ import { FilterQuery, HydratedDocument, Model, Types } from 'mongoose';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Course, type CourseStatus, NotificationType, User } from '../schemas';
 import { escapeRegex } from './admin.utils';
+import { CourseNotFoundException } from '../common/exceptions';
 
 export class ListAdminCoursesQueryDto {
   @IsOptional()
@@ -101,7 +97,7 @@ export class AdminCoursesService {
     adminId: string,
   ) {
     const course = await this.courses.findById(id);
-    if (!course) throw new NotFoundException('Course not found.');
+    if (!course) throw new CourseNotFoundException(id);
     this.assertTransition(course.status, action);
 
     const reviewNote = note?.trim() || '';

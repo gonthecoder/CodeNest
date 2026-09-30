@@ -1,4 +1,7 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  CourseAccessDeniedException,
+  LessonNotFoundException,
+} from '../common/exceptions';
 import { Types } from 'mongoose';
 import { LearningProgressService } from './learning-progress.service';
 
@@ -307,12 +310,12 @@ describe('LearningProgressService', () => {
         new Types.ObjectId().toString(),
         student,
       ),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(LessonNotFoundException);
 
     enrolled = false;
     await expect(
       service.getCourseProgress(courseId.toString(), student),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(CourseAccessDeniedException);
   });
 
   it.each(['student', 'tutor', 'admin'] as const)(
@@ -347,7 +350,7 @@ describe('LearningProgressService', () => {
         lessonIds[0].toString(),
         { ...student, role: 'tutor' },
       ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
+    ).rejects.toBeInstanceOf(CourseAccessDeniedException);
     expect(lessonProgress.updateOne).not.toHaveBeenCalled();
     expect(courseProgress.findOneAndUpdate).not.toHaveBeenCalled();
   });

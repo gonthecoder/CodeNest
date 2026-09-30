@@ -7,7 +7,6 @@ import {
   Injectable,
   PipeTransform,
   SetMetadata,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
@@ -15,6 +14,12 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Request } from 'express';
 import type { Model } from 'mongoose';
 import { type Role, User } from './schemas';
+import {
+  AccessTokenRequiredException,
+  AccountUnavailableException,
+  InvalidAccessTokenException,
+  SessionExpiredException,
+} from './common/exceptions';
 
 export interface AuthUser {
   id: string;
@@ -41,27 +46,34 @@ export class JwtAuthGuard implements CanActivate {
       .getRequest<Request & { user?: AuthUser }>();
     const header = request.headers.authorization;
     if (!header?.startsWith('Bearer '))
-      throw new UnauthorizedException('A valid access token is required.');
+      throw new AccessTokenRequiredException();
+    let payload: AuthUser;
     try {
-      const payload = this.jwt.verify<AuthUser>(header.slice(7));
-      if (!/^[a-f\d]{24}$/i.test(payload.id))
-        throw new Error('Invalid subject');
-      const user = await this.users
-        .findOne({ _id: payload.id, deactivated: false, emailVerified: true })
-        .select('email role')
-        .lean();
-      if (!user) throw new Error('Account unavailable');
-      request.user = {
-        id: user._id.toString(),
-        email: user.email,
-        role: user.role,
-      };
-      return true;
-    } catch {
-      throw new UnauthorizedException(
-        'Your session has expired. Please sign in again.',
-      );
+      payload = this.jwt.verify<AuthUser>(header.slice(7));
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'name' in error &&
+        error.name === 'TokenExpiredError'
+      )
+        throw new SessionExpiredException(error);
+      throw new InvalidAccessTokenException(error);
     }
+    if (!/^[a-f\d]{24}$/i.test(payload.id))
+      throw new InvalidAccessTokenException();
+
+    const user = await this.users
+      .findOne({ _id: payload.id, deactivated: false, emailVerified: true })
+      .select('email role')
+      .lean();
+    if (!user) throw new AccountUnavailableException();
+    request.user = {
+      id: user._id.toString(),
+      email: user.email,
+      role: user.role,
+    };
+    return true;
   }
 }
 

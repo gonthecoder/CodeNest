@@ -1,6 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { LearningService } from './courses.service';
+import {
+  PaymentAmountMismatchException,
+  PaymentNotCompletedException,
+  StripeSignatureVerificationException,
+} from '../common/exceptions';
 
 const checkoutEvent = (payment: {
   userId: Types.ObjectId;
@@ -136,7 +140,7 @@ describe('Stripe webhook fulfilment', () => {
     } as never);
     await expect(
       service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(PaymentAmountMismatchException);
     expect(enrolments.updateOne).not.toHaveBeenCalled();
   });
 
@@ -157,7 +161,28 @@ describe('Stripe webhook fulfilment', () => {
 
     await expect(
       service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).rejects.toBeInstanceOf(PaymentNotCompletedException);
     expect(enrolments.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('preserves the Stripe SDK error when signature verification fails', async () => {
+    const cause = new Error('signature mismatch');
+    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
+      webhooks: {
+        constructEvent: () => {
+          throw cause;
+        },
+      },
+    } as never);
+
+    const result = service.fulfilStripeWebhook(
+      Buffer.from('event'),
+      'invalid-signature',
+    );
+
+    await expect(result).rejects.toBeInstanceOf(
+      StripeSignatureVerificationException,
+    );
+    await expect(result).rejects.toMatchObject({ cause });
   });
 });
