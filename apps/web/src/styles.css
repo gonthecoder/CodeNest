@@ -999,6 +999,10 @@ svg {
 .form-card .password-input input {
   padding-right: 3.25rem;
 }
+/* Keep the app toggle as the only password reveal control in Edge. */
+.password-input input::-ms-reveal {
+  display: none;
+}
 .password-input > button {
   position: absolute;
   top: 1px;
