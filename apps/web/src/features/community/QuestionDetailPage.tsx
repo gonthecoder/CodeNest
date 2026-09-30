@@ -34,6 +34,24 @@ type ReportTarget = {
   label: string;
 };
 
+function updateVoteScore(
+  detail: QuestionDetail | undefined,
+  targetId: string,
+  score: number,
+): QuestionDetail | undefined {
+  if (!detail) return detail;
+  return {
+    ...detail,
+    question:
+      detail.question._id === targetId
+        ? { ...detail.question, voteScore: score }
+        : detail.question,
+    answers: detail.answers.map((answer) =>
+      answer._id === targetId ? { ...answer, voteScore: score } : answer,
+    ),
+  };
+}
+
 export function QuestionDetailPage() {
   const { id = '' } = useParams();
   const { token, user } = useAuth();
@@ -53,7 +71,8 @@ export function QuestionDetailPage() {
     error: loadError,
   } = useQuery({
     queryKey: ['question', id],
-    queryFn: () => request<QuestionDetail>(`/questions/${id}`),
+    queryFn: ({ signal }) =>
+      request<QuestionDetail>(`/questions/${id}`, null, { signal }),
   });
   const { data: tags = [] } = useQuery({
     queryKey: ['tags'],
@@ -93,22 +112,82 @@ export function QuestionDetailPage() {
       targetId: string;
       value: 1 | -1;
     }) =>
-      request<{ activeVote: number }>(
+      request<{ activeVote: number; voteScore: number }>(
         `/${targetType}/${targetId}/vote`,
         token,
         { method: 'POST', body: JSON.stringify({ value }) },
       ),
-    onSuccess: async (result, variables) => {
+    onMutate: async ({ targetId, value }) => {
+      setError('');
+      if (!user || !token) return;
+      // Prevent an in-flight detail fetch from replacing the optimistic score.
+      await queryClient.cancelQueries({ queryKey: ['question', id] });
+      const previous = queryClient.getQueryData<QuestionDetail>([
+        'question',
+        id,
+      ]);
+      const target =
+        previous?.question._id === targetId
+          ? previous.question
+          : previous?.answers.find((item) => item._id === targetId);
+      if (!target) return;
+      const previousActiveVote = activeVotes[targetId] ?? 0;
+      const nextActiveVote = previousActiveVote === value ? 0 : value;
+      queryClient.setQueryData<QuestionDetail>(['question', id], (current) =>
+        updateVoteScore(
+          current,
+          targetId,
+          target.voteScore + nextActiveVote - previousActiveVote,
+        ),
+      );
+      setActiveVotes((current) => ({
+        ...current,
+        [targetId]: nextActiveVote,
+      }));
+      return { previousScore: target.voteScore, previousActiveVote };
+    },
+    onSuccess: (result, variables) => {
+      queryClient.setQueryData<QuestionDetail>(['question', id], (current) =>
+        updateVoteScore(current, variables.targetId, result.voteScore),
+      );
       setActiveVotes((current) => ({
         ...current,
         [variables.targetId]: result.activeVote,
       }));
-      await refresh();
+      if (variables.targetType === 'questions') {
+        queryClient.setQueriesData<{ items: Question[] }>(
+          { queryKey: ['questions'] },
+          (current) =>
+            current && {
+              ...current,
+              items: current.items.map((question) =>
+                question._id === variables.targetId
+                  ? { ...question, voteScore: result.voteScore }
+                  : question,
+              ),
+            },
+        );
+        // Refresh list ordering on the next visit without delaying vote feedback.
+        void queryClient.invalidateQueries({
+          queryKey: ['questions'],
+          refetchType: 'none',
+        });
+      }
     },
-    onError: (caught) =>
+    onError: (caught, variables, context) => {
+      if (context) {
+        queryClient.setQueryData<QuestionDetail>(['question', id], (current) =>
+          updateVoteScore(current, variables.targetId, context.previousScore),
+        );
+        setActiveVotes((current) => ({
+          ...current,
+          [variables.targetId]: context.previousActiveVote,
+        }));
+      }
       setError(
         user ? errorText(caught) : 'Sign in to vote on community content.',
-      ),
+      );
+    },
   });
 
   const submitAnswer = async (event: FormEvent) => {
