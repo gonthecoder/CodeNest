@@ -6,22 +6,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize,
-  ArrayNotEmpty,
-  ArrayUnique,
-  IsArray,
-  IsIn,
   IsInt,
   IsMongoId,
   IsOptional,
   IsString,
-  Length,
-  Max,
   MaxLength,
   Min,
-  ValidateNested,
 } from 'class-validator';
 import { Connection, Model, Types } from 'mongoose';
 import Stripe from 'stripe';
@@ -49,6 +40,7 @@ import {
 } from '../schemas';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { CourseDto } from './dto/course.dto';
+import { CompleteUploadDto, PartNumbersDto, UploadDto } from './dto/upload.dto';
 import { summarizeLessonProgress } from './learning-progress';
 import { LearningProgressService } from './learning-progress.service';
 export class ProgressDto {
@@ -57,33 +49,6 @@ export class ProgressDto {
 export class ListCoursesQueryDto {
   @IsOptional() @IsMongoId() tag?: string;
   @IsOptional() @IsString() @MaxLength(160) q?: string;
-}
-export class UploadDto {
-  @IsString() @Length(1, 120) fileName!: string;
-  @IsIn(['video/mp4', 'video/webm']) contentType!: 'video/mp4' | 'video/webm';
-  @IsInt() @Min(1) @Max(200 * 1024 * 1024) sizeBytes!: number;
-}
-export class PartNumbersDto {
-  @IsArray()
-  @ArrayNotEmpty()
-  @ArrayMaxSize(100)
-  @ArrayUnique()
-  @IsInt({ each: true })
-  @Min(1, { each: true })
-  @Max(10_000, { each: true })
-  partNumbers!: number[];
-}
-export class CompletedPartDto {
-  @IsInt() @Min(1) @Max(10_000) partNumber!: number;
-  @IsString() @Length(1, 200) etag!: string;
-}
-export class CompleteUploadDto {
-  @IsArray()
-  @ArrayNotEmpty()
-  @ArrayMaxSize(100)
-  @ValidateNested({ each: true })
-  @Type(() => CompletedPartDto)
-  parts!: CompletedPartDto[];
 }
 
 @Injectable()

@@ -21,14 +21,12 @@ import {
   RolesGuard,
 } from '../common';
 import {
-  CompleteUploadDto,
   LearningService,
   ListCoursesQueryDto,
-  PartNumbersDto,
   ProgressDto,
-  UploadDto,
 } from './courses.service';
 import { CourseDto } from './dto/course.dto';
+import { CompleteUploadDto, PartNumbersDto, UploadDto } from './dto/upload.dto';
 import {
   CurrentLessonDto,
   LearningProgressService,
