@@ -21,7 +21,7 @@ const signIn = async (page: Page, role: keyof typeof credentials) => {
     throw new Error(`Missing ${role} E2E credentials.`);
   await page.goto('/login');
   await page.getByLabel('Email').fill(account.email);
-  await page.getByLabel('Password').fill(account.password);
+  await page.getByLabel('Password', { exact: true }).fill(account.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 };
@@ -51,7 +51,7 @@ test.describe('role navigation', () => {
     await freeCourse.click();
     const enrol = page.getByRole('button', { name: 'Enrol free' });
     const continueLearning = page.getByRole('link', {
-      name: /Continue learning/,
+      name: /^(Start learning|Continue learning|Review course)/,
     });
     await expect(continueLearning.or(enrol)).toBeVisible();
     if (await enrol.isVisible()) {
@@ -64,6 +64,10 @@ test.describe('role navigation', () => {
       expect((await responsePromise).ok()).toBe(true);
     }
     await expect(continueLearning).toBeVisible();
+    await expect(continueLearning).toHaveAttribute(
+      'href',
+      /^\/courses\/[a-f\d]{24}\/learn(?:\?lesson=[a-f\d]{24})?$/i,
+    );
     await continueLearning.click();
     await expect(
       page
