@@ -6,14 +6,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import {
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  MaxLength,
-  Min,
-} from 'class-validator';
 import { Connection, Model, Types } from 'mongoose';
 import Stripe from 'stripe';
 import { AuthUser, assertOwner } from '../common';
@@ -40,16 +32,10 @@ import {
 } from '../schemas';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { CourseDto } from './dto/course.dto';
+import { ProgressDto } from './dto/progress.dto';
 import { CompleteUploadDto, PartNumbersDto, UploadDto } from './dto/upload.dto';
 import { summarizeLessonProgress } from './learning-progress';
 import { LearningProgressService } from './learning-progress.service';
-export class ProgressDto {
-  @IsInt() @Min(0) watchedSeconds!: number;
-}
-export class ListCoursesQueryDto {
-  @IsOptional() @IsMongoId() tag?: string;
-  @IsOptional() @IsString() @MaxLength(160) q?: string;
-}
 
 @Injectable()
 export class LearningService {

@@ -56,22 +56,23 @@ import {
   MyLearningProgressController,
   PaymentController,
 } from '../courses/courses.controller';
-import { ListCoursesQueryDto, ProgressDto } from '../courses/courses.service';
+import { ListCoursesQueryDto } from '../courses/dto/course-query.dto';
 import {
   CourseDto,
   CourseModuleDto,
   LessonDto,
 } from '../courses/dto/course.dto';
 import {
+  CurrentLessonDto,
+  LessonCompletionDto,
+  ProgressDto,
+} from '../courses/dto/progress.dto';
+import {
   CompleteUploadDto,
   CompletedPartDto,
   PartNumbersDto,
   UploadDto,
 } from '../courses/dto/upload.dto';
-import {
-  CurrentLessonDto,
-  LessonCompletionDto,
-} from '../courses/learning-progress.service';
 import { HealthController } from '../health/health.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
 import { NotificationQueryDto } from '../notifications/notifications.service';

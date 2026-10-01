@@ -20,18 +20,16 @@ import {
   Roles,
   RolesGuard,
 } from '../common';
-import {
-  LearningService,
-  ListCoursesQueryDto,
-  ProgressDto,
-} from './courses.service';
+import { LearningService } from './courses.service';
+import { ListCoursesQueryDto } from './dto/course-query.dto';
 import { CourseDto } from './dto/course.dto';
-import { CompleteUploadDto, PartNumbersDto, UploadDto } from './dto/upload.dto';
 import {
   CurrentLessonDto,
-  LearningProgressService,
   LessonCompletionDto,
-} from './learning-progress.service';
+  ProgressDto,
+} from './dto/progress.dto';
+import { CompleteUploadDto, PartNumbersDto, UploadDto } from './dto/upload.dto';
+import { LearningProgressService } from './learning-progress.service';
 @ApiTags('courses')
 @Controller('courses')
 export class LearningController {

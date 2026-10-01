@@ -1,15 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { IsBoolean, IsMongoId } from 'class-validator';
 import { Model, Types, UpdateQuery } from 'mongoose';
 import { AuthUser } from '../common';
-import { Course, CourseProgress, Enrolment, LessonProgress } from '../schemas';
-import { summarizeLessonProgress } from './learning-progress';
 import {
   CourseAccessDeniedException,
   CourseNotFoundException,
   LessonNotFoundException,
 } from '../common/exceptions';
+import { Course, CourseProgress, Enrolment, LessonProgress } from '../schemas';
+import { summarizeLessonProgress } from './learning-progress';
 
 type CourseRecord = Course & { _id: Types.ObjectId };
 type TimestampedLessonProgress = LessonProgress & {
@@ -25,14 +24,6 @@ type LessonProgressKey = {
   courseId: Types.ObjectId;
   lessonId: Types.ObjectId;
 };
-
-export class CurrentLessonDto {
-  @IsMongoId() lessonId!: string;
-}
-
-export class LessonCompletionDto {
-  @IsBoolean() completed!: boolean;
-}
 
 @Injectable()
 export class LearningProgressService {
