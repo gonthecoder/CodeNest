@@ -1,16 +1,54 @@
-import 'reflect-metadata';
 import { getMetadataStorage } from 'class-validator';
 import { Schema } from 'mongoose';
+import 'reflect-metadata';
+import {
+  CourseModerationDto,
+  ListAdminCoursesQueryDto,
+} from '../admin/admin-courses.service';
 import { AdminController } from '../admin/admin.controller';
+import {
+  ListUsersQueryDto,
+  ModerationDto,
+  TagDto,
+  TutorDecisionDto,
+  UpdateTagDto,
+  UpdateUserStatusDto,
+} from '../admin/admin.service';
 import { AssessmentController } from '../assessment/assessment.controller';
+import {
+  AttemptAnswerDto,
+  AttemptDto,
+  GenerateDto,
+  QuestionEditDto,
+  QuizDto,
+} from '../assessment/assessment.service';
 import {
   AuthController,
   ProfileController,
   TutorProfileController,
   UserProfileController,
 } from '../auth/auth.controller';
+import {
+  AvatarConfirmDto,
+  AvatarUploadDto,
+  EmailDto,
+  GoogleStartDto,
+  LoginDto,
+  ProfileDto,
+  RegisterDto,
+  ResetPasswordDto,
+  VerifyEmailDto,
+} from '../auth/auth.service';
 import { AvatarController } from '../auth/avatar.controller';
 import { CommunityController } from '../community/community.controller';
+import {
+  AnswerDto,
+  CommentDto,
+  ListQuery,
+  QuestionDto,
+  ReportDto,
+  VoteDto,
+} from '../community/community.service';
 import {
   EnrolmentController,
   LearningController,
@@ -18,85 +56,49 @@ import {
   MyLearningProgressController,
   PaymentController,
 } from '../courses/courses.controller';
-import { HealthController } from '../health/health.controller';
-import { NotificationsController } from '../notifications/notifications.controller';
-import { RecommendationController } from '../recommendations/recommendation.controller';
 import {
-  UserSchema,
-  RefreshSessionSchema,
-  TagSchema,
-  QuestionSchema,
-  AnswerSchema,
-  CommentSchema,
-  VoteSchema,
-  ReportSchema,
-  LessonSchema,
-  CourseModuleSchema,
-  CourseSchema,
-  EnrolmentSchema,
-  PaymentSchema,
-  MediaUploadSchema,
-  LessonProgressSchema,
-  CourseProgressSchema,
-  QuestionBankItemSchema,
-  QuizSchema,
-  QuizAttemptSchema,
-  NotificationSchema,
-} from '../schemas';
-import {
-  LessonDto,
-  CourseModuleDto,
-  CourseDto,
-  ProgressDto,
-  ListCoursesQueryDto,
-  UploadDto,
-  PartNumbersDto,
-  CompletedPartDto,
   CompleteUploadDto,
+  CompletedPartDto,
+  ListCoursesQueryDto,
+  PartNumbersDto,
+  ProgressDto,
+  UploadDto,
 } from '../courses/courses.service';
+import {
+  CourseDto,
+  CourseModuleDto,
+  LessonDto,
+} from '../courses/dto/course.dto';
 import {
   CurrentLessonDto,
   LessonCompletionDto,
 } from '../courses/learning-progress.service';
-import {
-  RegisterDto,
-  LoginDto,
-  EmailDto,
-  VerifyEmailDto,
-  ResetPasswordDto,
-  GoogleStartDto,
-  ProfileDto,
-  AvatarUploadDto,
-  AvatarConfirmDto,
-} from '../auth/auth.service';
-import {
-  QuestionDto,
-  AnswerDto,
-  CommentDto,
-  VoteDto,
-  ReportDto,
-  ListQuery,
-} from '../community/community.service';
-import {
-  GenerateDto,
-  QuestionEditDto,
-  QuizDto,
-  AttemptAnswerDto,
-  AttemptDto,
-} from '../assessment/assessment.service';
-import {
-  TutorDecisionDto,
-  TagDto,
-  UpdateTagDto,
-  ModerationDto,
-  ListUsersQueryDto,
-  UpdateUserStatusDto,
-} from '../admin/admin.service';
-import {
-  ListAdminCoursesQueryDto,
-  CourseModerationDto,
-} from '../admin/admin-courses.service';
+import { HealthController } from '../health/health.controller';
+import { NotificationsController } from '../notifications/notifications.controller';
 import { NotificationQueryDto } from '../notifications/notifications.service';
+import { RecommendationController } from '../recommendations/recommendation.controller';
+import {
+  AnswerSchema,
+  CommentSchema,
+  CourseModuleSchema,
+  CourseProgressSchema,
+  CourseSchema,
+  EnrolmentSchema,
+  LessonProgressSchema,
+  LessonSchema,
+  MediaUploadSchema,
+  NotificationSchema,
+  PaymentSchema,
+  QuestionBankItemSchema,
+  QuestionSchema,
+  QuizAttemptSchema,
+  QuizSchema,
+  RefreshSessionSchema,
+  ReportSchema,
+  TagSchema,
+  UserSchema,
+  VoteSchema,
+} from '../schemas';
 
 function contractValue(value: unknown): unknown {
   if (typeof value === 'function')

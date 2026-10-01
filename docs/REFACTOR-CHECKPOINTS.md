@@ -9,7 +9,10 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 |---|---|---|---|---|---|
 | 0: repaired baseline | Pass | 32/162 | 21/80 | 19/3 | baseline-repaired |
 | 0A: architecture characterization | Pass | 34/182 | 21/80 | 19/3 | phase-0a |
+| 1A: course DTO extraction | Pass | 34/182 | 21/80 | 19/3 | phase-1a |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
 Detailed command logs and result records are local, ignored artifacts under `test-results/architecture-refactor/`. No credentials are included in this document.
+
+Phase 1A moves `LessonDto`, `CourseModuleDto`, and `CourseDto` into `courses/dto/course.dto.ts` and updates their consumers. Class names and validation decorators are unchanged; all 23 architecture snapshots passed without updates. Execution is paused after Phase 1A at the user's request; Phase 1B and later checkpoints have not started.

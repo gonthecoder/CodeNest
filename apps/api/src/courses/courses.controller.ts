@@ -21,7 +21,6 @@ import {
   RolesGuard,
 } from '../common';
 import {
-  CourseDto,
   CompleteUploadDto,
   LearningService,
   ListCoursesQueryDto,
@@ -29,6 +28,7 @@ import {
   ProgressDto,
   UploadDto,
 } from './courses.service';
+import { CourseDto } from './dto/course.dto';
 import {
   CurrentLessonDto,
   LearningProgressService,

@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { CourseDto, UploadDto } from './courses.service';
+import { UploadDto } from './courses.service';
+import { CourseDto } from './dto/course.dto';
 
 describe('Course DTO media boundary', () => {
   it('rejects a client-supplied lesson storage path', async () => {
