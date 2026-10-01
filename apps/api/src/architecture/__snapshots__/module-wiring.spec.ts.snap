@@ -1,0 +1,95 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`Nest feature/provider wiring compiles and initializes the real module graph with unchanged model tokens, without connecting to a database: model collection mapping 1`] = `
+{
+  "Answer": "answers",
+  "Comment": "comments",
+  "Course": "courses",
+  "CourseProgress": "courseprogresses",
+  "Enrolment": "enrolments",
+  "LessonProgress": "lessonprogresses",
+  "MediaUpload": "mediauploads",
+  "Notification": "notifications",
+  "Payment": "payments",
+  "Question": "questions",
+  "QuestionBankItem": "questionbankitems",
+  "Quiz": "quizzes",
+  "QuizAttempt": "quizattempts",
+  "RefreshSession": "refreshsessions",
+  "Report": "reports",
+  "Tag": "tags",
+  "User": "users",
+  "Vote": "votes",
+}
+`;
+
+exports[`Nest feature/provider wiring preserves course JSON serialization and the public error envelope through the real HTTP pipeline: /courses/111111111111111111111111 1`] = `
+{
+  "body": {
+    "code": "COURSE_NOT_FOUND",
+    "details": {
+      "courseId": "111111111111111111111111",
+    },
+    "message": "Course not found.",
+    "path": "/courses/111111111111111111111111",
+    "requestId": "contract-request",
+    "statusCode": 404,
+    "timestamp": "[timestamp]",
+  },
+  "header": "contract-request",
+  "status": 404,
+}
+`;
+
+exports[`Nest feature/provider wiring preserves course JSON serialization and the public error envelope through the real HTTP pipeline: /courses/invalid 1`] = `
+{
+  "body": {
+    "code": "BAD_REQUEST",
+    "message": "A valid MongoDB identifier is required.",
+    "path": "/courses/invalid",
+    "requestId": "contract-request",
+    "statusCode": 400,
+    "timestamp": "[timestamp]",
+  },
+  "header": "contract-request",
+  "status": 400,
+}
+`;
+
+exports[`Nest feature/provider wiring preserves course JSON serialization and the public error envelope through the real HTTP pipeline: /courses?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 1`] = `
+{
+  "body": {
+    "code": "VALIDATION_ERROR",
+    "message": [
+      "q must be shorter than or equal to 160 characters",
+    ],
+    "path": "/courses?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "requestId": "contract-request",
+    "statusCode": 400,
+    "timestamp": "[timestamp]",
+  },
+  "header": "contract-request",
+  "status": 400,
+}
+`;
+
+exports[`Nest feature/provider wiring preserves course JSON serialization and the public error envelope through the real HTTP pipeline: catalogue JSON 1`] = `
+[
+  {
+    "_id": "111111111111111111111111",
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "currency": "USD",
+    "description": "A fixed serialization fixture.",
+    "difficulty": "beginner",
+    "modules": [],
+    "priceCents": 0,
+    "reviewNote": "",
+    "status": "published",
+    "summary": "Contract summary",
+    "tagIds": [],
+    "title": "Contract course",
+    "tutorId": "222222222222222222222222",
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+  },
+]
+`;

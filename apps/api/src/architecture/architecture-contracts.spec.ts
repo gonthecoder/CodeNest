@@ -1,0 +1,308 @@
+import 'reflect-metadata';
+import { getMetadataStorage } from 'class-validator';
+import { Schema } from 'mongoose';
+import { AdminController } from '../admin/admin.controller';
+import { AssessmentController } from '../assessment/assessment.controller';
+import {
+  AuthController,
+  ProfileController,
+  TutorProfileController,
+  UserProfileController,
+} from '../auth/auth.controller';
+import { AvatarController } from '../auth/avatar.controller';
+import { CommunityController } from '../community/community.controller';
+import {
+  EnrolmentController,
+  LearningController,
+  LearningProgressController,
+  MyLearningProgressController,
+  PaymentController,
+} from '../courses/courses.controller';
+import { HealthController } from '../health/health.controller';
+import { NotificationsController } from '../notifications/notifications.controller';
+import { RecommendationController } from '../recommendations/recommendation.controller';
+import {
+  UserSchema,
+  RefreshSessionSchema,
+  TagSchema,
+  QuestionSchema,
+  AnswerSchema,
+  CommentSchema,
+  VoteSchema,
+  ReportSchema,
+  LessonSchema,
+  CourseModuleSchema,
+  CourseSchema,
+  EnrolmentSchema,
+  PaymentSchema,
+  MediaUploadSchema,
+  LessonProgressSchema,
+  CourseProgressSchema,
+  QuestionBankItemSchema,
+  QuizSchema,
+  QuizAttemptSchema,
+  NotificationSchema,
+} from '../schemas';
+import {
+  LessonDto,
+  CourseModuleDto,
+  CourseDto,
+  ProgressDto,
+  ListCoursesQueryDto,
+  UploadDto,
+  PartNumbersDto,
+  CompletedPartDto,
+  CompleteUploadDto,
+} from '../courses/courses.service';
+import {
+  CurrentLessonDto,
+  LessonCompletionDto,
+} from '../courses/learning-progress.service';
+import {
+  RegisterDto,
+  LoginDto,
+  EmailDto,
+  VerifyEmailDto,
+  ResetPasswordDto,
+  GoogleStartDto,
+  ProfileDto,
+  AvatarUploadDto,
+  AvatarConfirmDto,
+} from '../auth/auth.service';
+import {
+  QuestionDto,
+  AnswerDto,
+  CommentDto,
+  VoteDto,
+  ReportDto,
+  ListQuery,
+} from '../community/community.service';
+import {
+  GenerateDto,
+  QuestionEditDto,
+  QuizDto,
+  AttemptAnswerDto,
+  AttemptDto,
+} from '../assessment/assessment.service';
+import {
+  TutorDecisionDto,
+  TagDto,
+  UpdateTagDto,
+  ModerationDto,
+  ListUsersQueryDto,
+  UpdateUserStatusDto,
+} from '../admin/admin.service';
+import {
+  ListAdminCoursesQueryDto,
+  CourseModerationDto,
+} from '../admin/admin-courses.service';
+import { NotificationQueryDto } from '../notifications/notifications.service';
+
+function contractValue(value: unknown): unknown {
+  if (typeof value === 'function')
+    return `[Function ${value.name || value.toString().replace(/\s+/g, ' ')}]`;
+  if (value instanceof RegExp) return value.toString();
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(contractValue);
+  if (value instanceof Schema) return schemaContract(value);
+  if (value && typeof value === 'object') {
+    if (Object.getPrototypeOf(value) !== Object.prototype)
+      return `[${value.constructor.name}]`;
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, item]) => [
+          key.replace(/^[a-f\d]+(__customRouteArgs__:\d+)$/i, '[custom-param]$1'),
+          contractValue(item),
+        ]),
+    );
+  }
+  return value;
+}
+
+function schemaContract(schema: Schema): unknown {
+  return {
+    options: contractValue(schema.options),
+    indexes: contractValue(schema.indexes()),
+    paths: Object.fromEntries(
+      Object.entries(schema.paths).map(([name, item]) => [
+        name,
+        {
+          instance: item.instance,
+          options: contractValue({ ...item.options }),
+          nested:
+            'schema' in item && item.schema instanceof Schema
+              ? schemaContract(item.schema)
+              : undefined,
+          validators: item.validators.map((validator) => ({
+            type: validator.type,
+            message: contractValue(validator.message),
+            value:
+              'enumValues' in validator
+                ? contractValue(validator.enumValues)
+                : undefined,
+          })),
+        },
+      ]),
+    ),
+  };
+}
+
+function metadata(target: object, key?: string) {
+  const keys: (string | symbol)[] =
+    key === undefined
+      ? Reflect.getMetadataKeys(target)
+      : Reflect.getMetadataKeys(target, key);
+  return Object.fromEntries(
+    keys
+      .filter((item) => key !== undefined || item !== 'design:paramtypes')
+      .map((item) => [
+        String(item),
+        contractValue(
+          key === undefined
+            ? Reflect.getMetadata(item, target)
+            : Reflect.getMetadata(item, target, key),
+        ),
+      ])
+      .sort(([a], [b]) => String(a).localeCompare(String(b))),
+  );
+}
+
+describe('Architecture contracts captured before file movement', () => {
+  it.each([
+    AdminController,
+    AssessmentController,
+    AuthController,
+    ProfileController,
+    TutorProfileController,
+    UserProfileController,
+    AvatarController,
+    CommunityController,
+    LearningController,
+    LearningProgressController,
+    MyLearningProgressController,
+    EnrolmentController,
+    PaymentController,
+    HealthController,
+    NotificationsController,
+    RecommendationController,
+  ])(
+    'preserves %p route, validation, authorization and Swagger metadata',
+    (controller) => {
+      const handlers = Object.getOwnPropertyNames(controller.prototype).filter(
+        (name) => name !== 'constructor',
+      );
+      expect({
+        name: controller.name,
+        controller: metadata(controller),
+        handlers: handlers.map((name) => ({
+          name,
+          handler: metadata(Reflect.get(controller.prototype, name) as object),
+          parameters: metadata(controller, name),
+        })),
+      }).toMatchSnapshot(controller.name);
+    },
+  );
+
+  it('preserves all schema paths, nested ids, options, validators and declared indexes', () => {
+    const contracts = Object.fromEntries(
+      Object.entries({
+        UserSchema,
+        RefreshSessionSchema,
+        TagSchema,
+        QuestionSchema,
+        AnswerSchema,
+        CommentSchema,
+        VoteSchema,
+        ReportSchema,
+        LessonSchema,
+        CourseModuleSchema,
+        CourseSchema,
+        EnrolmentSchema,
+        PaymentSchema,
+        MediaUploadSchema,
+        LessonProgressSchema,
+        CourseProgressSchema,
+        QuestionBankItemSchema,
+        QuizSchema,
+        QuizAttemptSchema,
+        NotificationSchema,
+      })
+        .filter(([, value]) => value instanceof Schema)
+        .map(([name, value]) => [name, schemaContract(value as Schema)]),
+    );
+    expect(Object.keys(contracts)).toHaveLength(20);
+    expect(contracts).toMatchSnapshot();
+  });
+
+  it('preserves every DTO validation constraint and default', () => {
+    const contracts = [
+      LessonDto,
+      CourseModuleDto,
+      CourseDto,
+      ProgressDto,
+      ListCoursesQueryDto,
+      UploadDto,
+      PartNumbersDto,
+      CompletedPartDto,
+      CompleteUploadDto,
+      CurrentLessonDto,
+      LessonCompletionDto,
+      RegisterDto,
+      LoginDto,
+      EmailDto,
+      VerifyEmailDto,
+      ResetPasswordDto,
+      GoogleStartDto,
+      ProfileDto,
+      AvatarUploadDto,
+      AvatarConfirmDto,
+      QuestionDto,
+      AnswerDto,
+      CommentDto,
+      VoteDto,
+      ReportDto,
+      ListQuery,
+      GenerateDto,
+      QuestionEditDto,
+      QuizDto,
+      AttemptAnswerDto,
+      AttemptDto,
+      TutorDecisionDto,
+      TagDto,
+      UpdateTagDto,
+      ModerationDto,
+      ListUsersQueryDto,
+      UpdateUserStatusDto,
+      ListAdminCoursesQueryDto,
+      CourseModerationDto,
+      NotificationQueryDto,
+    ]
+      .filter((value) => typeof value === 'function')
+      .flatMap((target) => {
+        const validations = getMetadataStorage().getTargetValidationMetadatas(
+          target,
+          '',
+          false,
+          false,
+        );
+        if (!validations.length) return [];
+        return [
+          {
+            name: target.name,
+            defaults: contractValue({ ...new (target as new () => object)() }),
+            validations: validations.map((item) => ({
+              name: item.name,
+              type: item.type,
+              property: item.propertyName,
+              each: item.each,
+              constraints: contractValue(item.constraints),
+            })),
+          },
+        ];
+      });
+    contracts.sort((a, b) => a.name.localeCompare(b.name));
+    expect(contracts).toHaveLength(40);
+    expect(contracts).toMatchSnapshot();
+  });
+});
