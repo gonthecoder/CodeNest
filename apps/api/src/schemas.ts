@@ -198,42 +198,6 @@ export const MediaUploadSchema = SchemaFactory.createForClass(MediaUpload);
 MediaUploadSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 @Schema({ timestamps: true })
-export class LessonProgress {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  userId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Course', required: true })
-  courseId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, required: true })
-  lessonId!: Types.ObjectId;
-  @Prop({ min: 0, default: 0 }) watchedSeconds!: number;
-  @Prop({ default: false }) completed!: boolean;
-  @Prop() completedAt?: Date;
-}
-export const LessonProgressSchema =
-  SchemaFactory.createForClass(LessonProgress);
-LessonProgressSchema.index(
-  { userId: 1, courseId: 1, lessonId: 1 },
-  { unique: true },
-);
-
-@Schema({ timestamps: true })
-export class CourseProgress {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  userId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Course', required: true })
-  courseId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId })
-  currentLessonId?: Types.ObjectId;
-  @Prop({ required: true }) startedAt!: Date;
-  @Prop({ required: true }) lastAccessedAt!: Date;
-  @Prop() completedAt?: Date;
-}
-export const CourseProgressSchema =
-  SchemaFactory.createForClass(CourseProgress);
-CourseProgressSchema.index({ userId: 1, courseId: 1 }, { unique: true });
-CourseProgressSchema.index({ userId: 1, lastAccessedAt: -1 });
-
-@Schema({ timestamps: true })
 export class QuestionBankItem {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   tutorId!: Types.ObjectId;
@@ -341,3 +305,7 @@ export type { CourseStatus } from './courses/types/course-status';
 export { Course,CourseModule,CourseModuleSchema,CourseSchema,Lesson,LessonSchema } from './courses/schemas/course.schema';
 
 export { Enrolment,EnrolmentSchema } from './courses/schemas/enrolment.schema';
+
+export { LessonProgress,LessonProgressSchema } from './courses/schemas/lesson-progress.schema';
+
+export { CourseProgress,CourseProgressSchema } from './courses/schemas/course-progress.schema';

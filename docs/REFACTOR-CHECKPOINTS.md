@@ -15,6 +15,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 2A: shared schema types | Pass | 35/183 | 21/80 | 19/3 | phase-2a |
 | 2B: course and nested schemas | Pass | 35/184 | 21/80 | 19/3 | phase-2b |
 | 2C: enrolment schema | Pass | 35/185 | 21/80 | 19/3 | phase-2c |
+| 2D: learning progress schemas | Pass | 35/187 | 21/80 | 19/3 | phase-2d |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -35,3 +36,5 @@ The first 2A gate stopped at the existing HTTP fixture's 5-second timeout. The u
 Checkpoint 2B moves `Course`, `Lesson`, `CourseModule`, and their schema instances into `courses/schemas/course.schema.ts`. Nested IDs, defaults, refs, timestamps, validators, and declared indexes are unchanged. The compatibility barrel re-exports the canonical instances; all 23 snapshots and central model registration identity checks passed.
 
 Checkpoint 2C moves `Enrolment` and `EnrolmentSchema` into `courses/schemas/enrolment.schema.ts`, including its unique `(userId, courseId)` index. Required fields, refs, source enum, timestamps, registration, and compatibility identity are unchanged.
+
+Checkpoint 2D moves `LessonProgress` and `CourseProgress` to separate files under `courses/schemas/`, preserving both unique compound indexes and the course-progress access-time index. Progress algorithms, service code, access predicates, data, and migrations are unchanged.
