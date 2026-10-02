@@ -16,6 +16,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 2B: course and nested schemas | Pass | 35/184 | 21/80 | 19/3 | phase-2b |
 | 2C: enrolment schema | Pass | 35/185 | 21/80 | 19/3 | phase-2c |
 | 2D: learning progress schemas | Pass | 35/187 | 21/80 | 19/3 | phase-2d |
+| 2E: course payment schema | Pass | 35/188 | 21/80 | 19/3 | phase-2e |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -38,3 +39,5 @@ Checkpoint 2B moves `Course`, `Lesson`, `CourseModule`, and their schema instanc
 Checkpoint 2C moves `Enrolment` and `EnrolmentSchema` into `courses/schemas/enrolment.schema.ts`, including its unique `(userId, courseId)` index. Required fields, refs, source enum, timestamps, registration, and compatibility identity are unchanged.
 
 Checkpoint 2D moves `LessonProgress` and `CourseProgress` to separate files under `courses/schemas/`, preserving both unique compound indexes and the course-progress access-time index. Progress algorithms, service code, access predicates, data, and migrations are unchanged.
+
+Checkpoint 2E moves `Payment` and `PaymentSchema` into `courses/schemas/payment.schema.ts`. Required fields, statuses, unique session ID, sparse unique event ID, timestamps, and schema identity are unchanged. Stripe SDK usage, checkout, validation, webhook semantics, and transaction boundaries were not edited.

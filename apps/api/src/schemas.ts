@@ -155,21 +155,6 @@ ReportSchema.index(
 );
 
 @Schema({ timestamps: true })
-export class Payment {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  userId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Course', required: true })
-  courseId!: Types.ObjectId;
-  @Prop({ required: true, unique: true }) sessionId!: string;
-  @Prop({ required: true }) expectedAmount!: number;
-  @Prop({ required: true }) currency!: string;
-  @Prop({ enum: ['pending', 'paid', 'failed'], default: 'pending' })
-  status!: string;
-  @Prop({ unique: true, sparse: true }) eventId?: string;
-}
-export const PaymentSchema = SchemaFactory.createForClass(Payment);
-
-@Schema({ timestamps: true })
 export class MediaUpload {
   @Prop({
     type: SchemaTypes.ObjectId,
@@ -309,3 +294,5 @@ export { Enrolment,EnrolmentSchema } from './courses/schemas/enrolment.schema';
 export { LessonProgress,LessonProgressSchema } from './courses/schemas/lesson-progress.schema';
 
 export { CourseProgress,CourseProgressSchema } from './courses/schemas/course-progress.schema';
+
+export { Payment,PaymentSchema } from './courses/schemas/payment.schema';
