@@ -1,0 +1,65 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { SchemaTypes, Types } from 'mongoose';
+import { DIFFICULTIES, Level } from '../../common/types/domain.types';
+import { CourseStatus } from '../types/course-status';
+
+
+
+@Schema({ _id: true })
+export class Lesson {
+  _id?: Types.ObjectId;
+  @Prop({ required: true, trim: true }) title!: string;
+  @Prop({ default: '' }) description!: string;
+  @Prop({ default: '' }) storagePath!: string;
+  @Prop({ default: '' }) transcript!: string;
+  @Prop({ min: 0, default: 0 }) durationSeconds!: number;
+}
+
+export const LessonSchema = SchemaFactory.createForClass(Lesson);
+
+@Schema({ _id: true })
+export class CourseModule {
+  _id?: Types.ObjectId;
+  @Prop({ required: true, trim: true }) title!: string;
+  @Prop({ type: [LessonSchema], default: [] }) lessons!: Lesson[];
+}
+
+export const CourseModuleSchema = SchemaFactory.createForClass(CourseModule);
+
+@Schema({ timestamps: true })
+export class Course {
+  @Prop({
+    type: SchemaTypes.ObjectId,
+    ref: 'User',
+    required: true,
+    index: true,
+  })
+  tutorId!: Types.ObjectId;
+  @Prop({ required: true, trim: true, maxlength: 160 }) title!: string;
+  @Prop({ required: true, maxlength: 500 }) summary!: string;
+  @Prop({ required: true, maxlength: 10000 }) description!: string;
+  @Prop({ type: [{ type: SchemaTypes.ObjectId, ref: 'Tag' }], required: true })
+  tagIds!: Types.ObjectId[];
+  @Prop({ enum: DIFFICULTIES, required: true }) difficulty!: Level;
+  @Prop({ min: 0, default: 0 }) priceCents!: number;
+  @Prop({ default: 'USD' }) currency!: string;
+  @Prop({
+    enum: ['draft', 'pending_review', 'published', 'rejected', 'hidden'],
+    default: 'draft',
+    index: true,
+  })
+  status!: CourseStatus;
+  @Prop({ default: '', trim: true, maxlength: 500 }) reviewNote!: string;
+  @Prop() submittedAt?: Date;
+  @Prop() publishedAt?: Date;
+  @Prop() reviewedAt?: Date;
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
+  reviewedBy?: Types.ObjectId;
+  @Prop({ type: [CourseModuleSchema], default: [] }) modules!: CourseModule[];
+}
+
+export const CourseSchema = SchemaFactory.createForClass(Course);
+
+CourseSchema.index({ title: 'text', summary: 'text', description: 'text' });
+
+CourseSchema.index({ status: 1, submittedAt: -1, updatedAt: -1 });

@@ -13,6 +13,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 1B: course upload DTO extraction | Pass | 34/182 | 21/80 | 19/3 | phase-1b |
 | 1C: course progress and query DTO extraction | Pass | 34/182 | 21/80 | 19/3 | phase-1c |
 | 2A: shared schema types | Pass | 35/183 | 21/80 | 19/3 | phase-2a |
+| 2B: course and nested schemas | Pass | 35/184 | 21/80 | 19/3 | phase-2b |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -29,3 +30,5 @@ Phase 1 is complete, with one tested commit per checkpoint. API contract changes
 Phase 2 starts from `a4adebf`. Checkpoint 2A moves `Role`, `Level`, and `DIFFICULTIES` into `common/types/domain.types.ts`, and `CourseStatus` into `courses/types/course-status.ts`, retaining compatibility exports. Runtime ownership checks are added, and all 18 registered model schemas are checked by identity. The 61 schema/type/index declarations and central DatabaseModule registration match the Phase 1 source exactly, normalizing line endings only.
 
 The first 2A gate stopped at the existing HTTP fixture's 5-second timeout. The unchanged HTTP assertions passed standalone, and the full gate passed on rerun. No timeout, expected result, or snapshot was changed. Checkpoint 2B was not started until that full gate was green.
+
+Checkpoint 2B moves `Course`, `Lesson`, `CourseModule`, and their schema instances into `courses/schemas/course.schema.ts`. Nested IDs, defaults, refs, timestamps, validators, and declared indexes are unchanged. The compatibility barrel re-exports the canonical instances; all 23 snapshots and central model registration identity checks passed.
