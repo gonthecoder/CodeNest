@@ -18,6 +18,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 2D: learning progress schemas | Pass | 35/187 | 21/80 | 19/3 | phase-2d |
 | 2E: course payment schema | Pass | 35/188 | 21/80 | 19/3 | phase-2e |
 | 2F: storage media upload schema | Pass | 35/189 | 21/80 | 19/3 | phase-2f |
+| 3A: learning controller | Pass | 35/189 | 21/80 | 19/3 | phase-3a |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -48,3 +49,5 @@ Checkpoint 2F moves `MediaUpload` and `MediaUploadSchema` into `storage/schemas/
 Phase 2 is complete with six independent tested commits and eight canonical source files. Completion audit confirms correct ownership and compatibility exports for every moved declaration, all six five-command gates, 23 unchanged snapshots, 35 discovered API suites, and the original web/E2E suite counts. All 61 schema/type/index declarations and the DatabaseModule source remain identical to the Phase 1 baseline, normalizing line endings only. Canonical sources do not import the legacy barrel; barrel and registered model schemas use the exact canonical instances. No schema/data migration or index synchronization was introduced or run for this phase.
 
 API contract changes: **None**. Business logic changes: **None**. Service/controller/DTO code, database registration/migrations/seed, and frontend code remain unchanged. The compatibility barrel stays until the later legacy-cleanup phase. Execution stops before Phase 3; Phase 2 has not been pushed or merged. External Stripe/R2/Google/SMTP/Gemini live verification remains unavailable, as in the isolated baseline.
+
+Phase 3 starts from `fa3d9cb`. Checkpoint 3A moves `LearningController` to `courses/controllers/learning.controller.ts` and updates all consumers, including assessment RBAC and video-removal tests. Controller class bodies, decorators, method order, names, and the complete CoursesModule registration remain identical to Phase 2 after line-ending normalization. All 23 snapshots passed without updates.

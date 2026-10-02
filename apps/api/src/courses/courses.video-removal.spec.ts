@@ -1,8 +1,8 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { GUARDS_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { Types } from 'mongoose';
-import { JwtAuthGuard, RolesGuard, ROLES_KEY } from '../common';
-import { LearningController } from './courses.controller';
+import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../common';
+import { LearningController } from './controllers/learning.controller';
 import { LearningService } from './courses.service';
 
 describe('LearningService lesson video removal', () => {

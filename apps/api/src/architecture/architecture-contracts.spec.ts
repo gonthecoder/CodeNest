@@ -49,9 +49,9 @@ import {
   ReportDto,
   VoteDto,
 } from '../community/community.service';
+import { LearningController } from '../courses/controllers/learning.controller';
 import {
   EnrolmentController,
-  LearningController,
   LearningProgressController,
   MyLearningProgressController,
   PaymentController,
