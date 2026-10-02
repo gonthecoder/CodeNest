@@ -4,17 +4,6 @@ import type { Request } from 'express';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../common';
 import { LearningService } from './courses.service';
 
-@ApiTags('enrolments')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
-@Controller('enrolments')
-export class EnrolmentController {
-  constructor(private readonly learning: LearningService) {}
-  @Get() list(@CurrentUser() user: AuthUser) {
-    return this.learning.listEnrolments(user);
-  }
-}
-
 @ApiTags('payments')
 @Controller('payments')
 export class PaymentController {
