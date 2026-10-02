@@ -21,6 +21,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 3A: learning controller | Pass | 35/189 | 21/80 | 19/3 | phase-3a |
 | 3B: progress controllers | Pass | 35/189 | 21/80 | 19/3 | phase-3b |
 | 3C: enrolment controller | Pass | 35/189 | 21/80 | 19/3 | phase-3c |
+| 3D: payment controller | Pass | 35/189 | 21/80 | 19/3 | phase-3d |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -57,3 +58,9 @@ Phase 3 starts from `fa3d9cb`. Checkpoint 3A moves `LearningController` to `cour
 Checkpoint 3B moves `LearningProgressController` and `MyLearningProgressController` into separate files in `courses/controllers/`. Module and test imports use their canonical sources. All five commands passed, with all 23 snapshots unchanged and every authenticated desktop journey executed. Direct source comparison confirms unchanged class bodies, decorators, method order, and controller registration.
 
 Checkpoint 3C moves `EnrolmentController` into `courses/controllers/enrolment.controller.ts`. The first gate stopped at the existing mocked web test for the `Current lesson` label; no frontend file changed. That test passed independently with unchanged assertions, followed by a green rerun of the full five-command gate. No expected value, snapshot, timeout, or test skip was changed. Checkpoint 3D did not begin until this gate passed. Controller bodies and module registration still match Phase 2 exactly after line-ending normalization.
+
+Checkpoint 3D moves `PaymentController` into `courses/controllers/payment.controller.ts`. Checkout-status authentication, route metadata, default HTTP statuses, webhook raw body/signature forwarding, and the service calls are unchanged. All known consumers now import canonical controller files. `courses.controller.ts` retains only five compatibility re-exports of the same classes; its removal belongs to Phase 6.
+
+Phase 3 is complete with four independent tested checkpoints and five canonical controller files. Final audit verifies all five exact class bodies, names, decorators, method order, and the complete CoursesModule registration against `fa3d9cb`, normalizing line endings only. All four full gates passed with unchanged API/web/E2E discovery and 23 unchanged snapshots. Services, DTOs, schemas, DatabaseModule, migrations, seed, dependencies, and frontend code were unchanged by Phase 3. No files were deleted. API contract changes: **None**. Business logic changes: **None**.
+
+Execution stops before Phase 4. Phase 3 is ready for human review locally. A user-requested push was attempted, but Git Credential Manager had no usable GitHub credential and the noninteractive retry failed with `could not read Username`. No push succeeded in this run; no merge, force push, squash, or branch deletion was performed. Push can resume after GitHub authentication is available. External live integration verification remains unavailable, as in the isolated baseline.

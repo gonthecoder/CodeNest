@@ -53,7 +53,7 @@ import { EnrolmentController } from '../courses/controllers/enrolment.controller
 import { LearningProgressController } from '../courses/controllers/learning-progress.controller';
 import { LearningController } from '../courses/controllers/learning.controller';
 import { MyLearningProgressController } from '../courses/controllers/my-learning-progress.controller';
-import { PaymentController } from '../courses/courses.controller';
+import { PaymentController } from '../courses/controllers/payment.controller';
 import { ListCoursesQueryDto } from '../courses/dto/course-query.dto';
 import {
   CourseDto,

@@ -6,7 +6,7 @@ import { EnrolmentController } from './controllers/enrolment.controller';
 import { LearningProgressController } from './controllers/learning-progress.controller';
 import { LearningController } from './controllers/learning.controller';
 import { MyLearningProgressController } from './controllers/my-learning-progress.controller';
-import { PaymentController } from './courses.controller';
+import { PaymentController } from './controllers/payment.controller';
 import { LearningService } from './courses.service';
 import { LearningProgressService } from './learning-progress.service';
 
