@@ -19,6 +19,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 2E: course payment schema | Pass | 35/188 | 21/80 | 19/3 | phase-2e |
 | 2F: storage media upload schema | Pass | 35/189 | 21/80 | 19/3 | phase-2f |
 | 3A: learning controller | Pass | 35/189 | 21/80 | 19/3 | phase-3a |
+| 3B: progress controllers | Pass | 35/189 | 21/80 | 19/3 | phase-3b |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -51,3 +52,5 @@ Phase 2 is complete with six independent tested commits and eight canonical sour
 API contract changes: **None**. Business logic changes: **None**. Service/controller/DTO code, database registration/migrations/seed, and frontend code remain unchanged. The compatibility barrel stays until the later legacy-cleanup phase. Execution stops before Phase 3; Phase 2 has not been pushed or merged. External Stripe/R2/Google/SMTP/Gemini live verification remains unavailable, as in the isolated baseline.
 
 Phase 3 starts from `fa3d9cb`. Checkpoint 3A moves `LearningController` to `courses/controllers/learning.controller.ts` and updates all consumers, including assessment RBAC and video-removal tests. Controller class bodies, decorators, method order, names, and the complete CoursesModule registration remain identical to Phase 2 after line-ending normalization. All 23 snapshots passed without updates.
+
+Checkpoint 3B moves `LearningProgressController` and `MyLearningProgressController` into separate files in `courses/controllers/`. Module and test imports use their canonical sources. All five commands passed, with all 23 snapshots unchanged and every authenticated desktop journey executed. Direct source comparison confirms unchanged class bodies, decorators, method order, and controller registration.

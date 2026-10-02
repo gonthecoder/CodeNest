@@ -2,13 +2,10 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { StorageModule } from '../storage/storage.module';
+import { LearningProgressController } from './controllers/learning-progress.controller';
 import { LearningController } from './controllers/learning.controller';
-import {
-  EnrolmentController,
-  LearningProgressController,
-  MyLearningProgressController,
-  PaymentController,
-} from './courses.controller';
+import { MyLearningProgressController } from './controllers/my-learning-progress.controller';
+import { EnrolmentController, PaymentController } from './courses.controller';
 import { LearningService } from './courses.service';
 import { LearningProgressService } from './learning-progress.service';
 

@@ -49,11 +49,11 @@ import {
   ReportDto,
   VoteDto,
 } from '../community/community.service';
+import { LearningProgressController } from '../courses/controllers/learning-progress.controller';
 import { LearningController } from '../courses/controllers/learning.controller';
+import { MyLearningProgressController } from '../courses/controllers/my-learning-progress.controller';
 import {
   EnrolmentController,
-  LearningProgressController,
-  MyLearningProgressController,
   PaymentController,
 } from '../courses/courses.controller';
 import { ListCoursesQueryDto } from '../courses/dto/course-query.dto';
