@@ -5,6 +5,7 @@ import * as enrolmentSchemas from '../courses/schemas/enrolment.schema';
 import * as lessonProgressSchemas from '../courses/schemas/lesson-progress.schema';
 import * as paymentSchemas from '../courses/schemas/payment.schema';
 import * as legacySchemas from '../schemas';
+import * as mediaUploadSchemas from '../storage/schemas/media-upload.schema';
 
 describe('Canonical schema ownership during compatibility transition', () => {
   it.each([
@@ -14,6 +15,7 @@ describe('Canonical schema ownership during compatibility transition', () => {
     ['course progress schemas', courseProgressSchemas] as const,
     ['lesson progress schemas', lessonProgressSchemas] as const,
     ['payment schemas', paymentSchemas] as const,
+    ['media upload schemas', mediaUploadSchemas] as const,
   ])(
     're-exports the same runtime instances from %s',
     (_name, source) => {

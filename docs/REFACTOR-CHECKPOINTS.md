@@ -17,6 +17,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 2C: enrolment schema | Pass | 35/185 | 21/80 | 19/3 | phase-2c |
 | 2D: learning progress schemas | Pass | 35/187 | 21/80 | 19/3 | phase-2d |
 | 2E: course payment schema | Pass | 35/188 | 21/80 | 19/3 | phase-2e |
+| 2F: storage media upload schema | Pass | 35/189 | 21/80 | 19/3 | phase-2f |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -41,3 +42,9 @@ Checkpoint 2C moves `Enrolment` and `EnrolmentSchema` into `courses/schemas/enro
 Checkpoint 2D moves `LessonProgress` and `CourseProgress` to separate files under `courses/schemas/`, preserving both unique compound indexes and the course-progress access-time index. Progress algorithms, service code, access predicates, data, and migrations are unchanged.
 
 Checkpoint 2E moves `Payment` and `PaymentSchema` into `courses/schemas/payment.schema.ts`. Required fields, statuses, unique session ID, sparse unique event ID, timestamps, and schema identity are unchanged. Stripe SDK usage, checkout, validation, webhook semantics, and transaction boundaries were not edited.
+
+Checkpoint 2F moves `MediaUpload` and `MediaUploadSchema` into `storage/schemas/media-upload.schema.ts`, since both avatars and course videos use it. Object fields, statuses, refs, unique/sparse upload ID, owner index, and expiry TTL index are unchanged. Storage adapters, multipart lifecycle, cleanup behavior, path formats, and TTL configuration code were not edited.
+
+Phase 2 is complete with six independent tested commits and eight canonical source files. Completion audit confirms correct ownership and compatibility exports for every moved declaration, all six five-command gates, 23 unchanged snapshots, 35 discovered API suites, and the original web/E2E suite counts. All 61 schema/type/index declarations and the DatabaseModule source remain identical to the Phase 1 baseline, normalizing line endings only. Canonical sources do not import the legacy barrel; barrel and registered model schemas use the exact canonical instances. No schema/data migration or index synchronization was introduced or run for this phase.
+
+API contract changes: **None**. Business logic changes: **None**. Service/controller/DTO code, database registration/migrations/seed, and frontend code remain unchanged. The compatibility barrel stays until the later legacy-cleanup phase. Execution stops before Phase 3; Phase 2 has not been pushed or merged. External Stripe/R2/Google/SMTP/Gemini live verification remains unavailable, as in the isolated baseline.
