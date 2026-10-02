@@ -16,6 +16,7 @@ import { ValidationPipe } from '@nestjs/common';
 import type { AddressInfo } from 'node:net';
 import { Types } from 'mongoose';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
+import * as registeredSchemas from '../schemas';
 
 describe('Nest feature/provider wiring', () => {
   it('compiles and initializes the real module graph with unchanged model tokens, without connecting to a database', async () => {
@@ -49,6 +50,10 @@ describe('Nest feature/provider wiring', () => {
       expect(Object.keys(connection.models).sort()).toEqual([...names].sort());
       for (const name of names)
         expect(app.get(getModelToken(name))).toBe(connection.models[name]);
+      for (const name of names)
+        expect(connection.models[name].schema).toBe(
+          (registeredSchemas as Record<string, unknown>)[`${name}Schema`],
+        );
       expect(
         Object.fromEntries(
           names.map((name) => [name, connection.models[name].collection.name]),

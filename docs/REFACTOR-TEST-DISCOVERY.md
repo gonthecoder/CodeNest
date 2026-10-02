@@ -73,3 +73,7 @@ apps/web/src\utils\multipartUpload.spec.ts
 apps/web/e2e\public-accessibility.spec.ts
 apps/web/e2e\roles-and-learning.spec.ts
 ```
+
+## Additional Phase 2 characterization
+
+`apps/api/src/architecture/schema-ownership.spec.ts` checks that canonical sources and the compatibility barrel export the same runtime instances. The existing module-wiring suite additionally verifies that all 18 registered models use those exact schema instances. This adds one API suite; existing suites and snapshots remain in place.

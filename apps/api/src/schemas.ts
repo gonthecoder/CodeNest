@@ -1,5 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
+import { DIFFICULTIES, Level, Role } from './common/types/domain.types';
+import { CourseStatus } from './courses/types/course-status';
 
 export enum NotificationType {
   QUESTION_ANSWERED = 'QUESTION_ANSWERED',
@@ -22,12 +24,6 @@ export enum NotificationType {
 
 export type NotificationEntityType =
   'question' | 'course' | 'quiz' | 'payment' | 'recommendation' | 'system';
-
-export type Role = 'student' | 'tutor' | 'admin';
-export type Level = 'beginner' | 'intermediate' | 'advanced';
-export type CourseStatus =
-  'draft' | 'pending_review' | 'published' | 'rejected' | 'hidden';
-export const DIFFICULTIES: Level[] = ['beginner', 'intermediate', 'advanced'];
 
 @Schema({ timestamps: true })
 export class User {
@@ -402,3 +398,8 @@ export const NotificationSchema = SchemaFactory.createForClass(Notification);
 NotificationSchema.index({ recipientId: 1, createdAt: -1 });
 NotificationSchema.index({ recipientId: 1, isRead: 1, createdAt: -1 });
 NotificationSchema.index({ dedupeKey: 1 }, { unique: true });
+
+export { DIFFICULTIES } from './common/types/domain.types';
+export type { Level,Role } from './common/types/domain.types';
+
+export type { CourseStatus } from './courses/types/course-status';
