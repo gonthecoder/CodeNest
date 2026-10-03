@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { LearningService } from './courses.service';
+import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
 import { EnrolmentService } from './services/enrolment.service';
 
@@ -72,12 +73,10 @@ describe('Course payment boundary contracts', () => {
     };
     const courses = {
       findOne: jest.fn().mockResolvedValue(course),
-      findById: jest
-        .fn()
-        .mockReturnValue({
-          select: jest.fn().mockReturnThis(),
-          lean: jest.fn().mockResolvedValue({ tutorId }),
-        }),
+      findById: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        lean: jest.fn().mockResolvedValue({ tutorId }),
+      }),
     };
     const session = { id: 'transaction' };
     const events: string[] = [];
@@ -98,10 +97,7 @@ describe('Course payment boundary contracts', () => {
     const service = new LearningService(
       courses as never,
       {} as never,
-      enrolments as never,
       {} as never,
-      payments as never,
-      connection as never,
       {} as never,
       notifications as never,
       {} as never,
@@ -112,16 +108,31 @@ describe('Course payment boundary contracts', () => {
         {} as never,
         notifications as never,
       ),
+      new CoursePaymentService(
+        courses as never,
+        enrolments as never,
+        payments as never,
+        connection as never,
+        notifications as never,
+        new EnrolmentService(
+          courses as never,
+          enrolments as never,
+          {} as never,
+          notifications as never,
+        ),
+      ),
     );
-    const create = jest
-      .fn()
-      .mockResolvedValue({
-        id: 'cs_contract',
-        url: 'https://checkout.example.test/session',
-      });
+    const create = jest.fn().mockResolvedValue({
+      id: 'cs_contract',
+      url: 'https://checkout.example.test/session',
+    });
     const constructEvent = jest.fn().mockImplementation(() => event);
     const stripe = jest
-      .spyOn(service as never, 'stripe' as never)
+      .spyOn(
+        (service as unknown as { coursePayments: CoursePaymentService })
+          .coursePayments as never,
+        'stripe' as never,
+      )
       .mockReturnValue({
         checkout: { sessions: { create } },
         webhooks: { constructEvent },

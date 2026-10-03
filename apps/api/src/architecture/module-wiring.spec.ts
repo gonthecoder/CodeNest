@@ -12,6 +12,7 @@ import { GlobalExceptionFilter } from '../common/filters/global-exception.filter
 import { CommunityService } from '../community/community.service';
 import { LearningService } from '../courses/courses.service';
 import { LearningProgressService } from '../courses/learning-progress.service';
+import { CoursePaymentService } from '../courses/services/course-payment.service';
 import { CourseUploadService } from '../courses/services/course-upload.service';
 import { EnrolmentService } from '../courses/services/enrolment.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -65,6 +66,7 @@ describe('Nest feature/provider wiring', () => {
         LearningProgressService,
         CourseUploadService,
         EnrolmentService,
+        CoursePaymentService,
         AuthService,
         AssessmentService,
         RecommendationService,

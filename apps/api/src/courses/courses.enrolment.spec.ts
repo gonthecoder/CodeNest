@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { LearningService } from './courses.service';
+import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
 import { EnrolmentService } from './services/enrolment.service';
 
@@ -24,10 +25,7 @@ describe('LearningService free enrolment notifications', () => {
   const service = new LearningService(
     courses as never,
     {} as never,
-    enrolments as never,
     progress as never,
-    payments as never,
-    {} as never,
     {} as never,
     notifications as never,
     {} as never,
@@ -37,6 +35,19 @@ describe('LearningService free enrolment notifications', () => {
       enrolments as never,
       progress as never,
       notifications as never,
+    ),
+    new CoursePaymentService(
+      courses as never,
+      enrolments as never,
+      payments as never,
+      {} as never,
+      notifications as never,
+      new EnrolmentService(
+        courses as never,
+        enrolments as never,
+        progress as never,
+        notifications as never,
+      ),
     ),
   );
   const student = {
@@ -163,16 +174,22 @@ describe('LearningService free enrolment notifications', () => {
         priceCents: 2500,
         currency: 'USD',
       });
-      jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
-        checkout: {
-          sessions: {
-            create: jest.fn().mockResolvedValue({
-              id: 'cs_learner',
-              url: 'https://checkout.example.test/session',
-            }),
+      jest
+        .spyOn(
+          (service as unknown as { coursePayments: CoursePaymentService })
+            .coursePayments as never,
+          'stripe' as never,
+        )
+        .mockReturnValue({
+          checkout: {
+            sessions: {
+              create: jest.fn().mockResolvedValue({
+                id: 'cs_learner',
+                url: 'https://checkout.example.test/session',
+              }),
+            },
           },
-        },
-      } as never);
+        } as never);
 
       await expect(
         service.checkout(courseId.toString(), { ...student, role }),

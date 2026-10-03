@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { LearningService } from './courses.service';
+import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
 import { EnrolmentService } from './services/enrolment.service';
 
@@ -27,10 +28,7 @@ describe('LearningService course media cleanup', () => {
   const service = new LearningService(
     courses as never,
     tags as never,
-    {} as never,
     progress as never,
-    {} as never,
-    {} as never,
     storage as never,
     {} as never,
     progressTracking as never,
@@ -40,6 +38,19 @@ describe('LearningService course media cleanup', () => {
       {} as never,
       progress as never,
       {} as never,
+    ),
+    new CoursePaymentService(
+      courses as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      new EnrolmentService(
+        courses as never,
+        {} as never,
+        progress as never,
+        {} as never,
+      ),
     ),
   );
   const dto = {

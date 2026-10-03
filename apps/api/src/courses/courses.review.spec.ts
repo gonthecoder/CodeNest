@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { LearningService } from './courses.service';
+import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
 import { EnrolmentService } from './services/enrolment.service';
 
@@ -19,10 +20,7 @@ describe('LearningService course review submission', () => {
   const service = new LearningService(
     courses as never,
     tags as never,
-    {} as never,
     progress as never,
-    {} as never,
-    {} as never,
     storage as never,
     notifications as never,
     {} as never,
@@ -32,6 +30,19 @@ describe('LearningService course review submission', () => {
       {} as never,
       progress as never,
       notifications as never,
+    ),
+    new CoursePaymentService(
+      courses as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      notifications as never,
+      new EnrolmentService(
+        courses as never,
+        {} as never,
+        progress as never,
+        notifications as never,
+      ),
     ),
   );
 

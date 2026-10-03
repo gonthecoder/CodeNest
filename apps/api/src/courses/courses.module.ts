@@ -9,6 +9,7 @@ import { MyLearningProgressController } from './controllers/my-learning-progress
 import { PaymentController } from './controllers/payment.controller';
 import { LearningService } from './courses.service';
 import { LearningProgressService } from './learning-progress.service';
+import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
 import { EnrolmentService } from './services/enrolment.service';
 
@@ -26,6 +27,7 @@ import { EnrolmentService } from './services/enrolment.service';
     LearningProgressService,
     CourseUploadService,
     EnrolmentService,
+    CoursePaymentService,
   ],
   exports: [LearningService, LearningProgressService],
 })
