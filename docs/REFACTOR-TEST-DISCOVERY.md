@@ -101,3 +101,7 @@ Six ownership cases protect shared Tag and the five community schema instances, 
 ## Additional Phase 5C characterization
 
 Three assessment schema ownership cases and 33 tests in `apps/api/src/assessment/assessment.contracts.spec.ts` increase discovery to 41 API suites/359 tests. The new tests protect Gemini boundaries, quiz publishing/loading, scoring and submit side effects. The standalone DTO fixture explicitly initializes reflect-metadata; all prior assertions and 23 snapshots remain intact. Web/Playwright discovery is unchanged.
+
+## Additional Phase 5D characterization
+
+Notification enum/schema ownership adds two cases. `apps/api/src/notifications/notifications.delivery.spec.ts` adds 33 tests protecting dedupe, recipients, persistence/delivery failures, presentation and entity availability. API discovery is now 42 suites/394 tests. Existing assertions, 23 snapshots and web/Playwright discovery remain intact; gateway authentication and private-room/event tests remain in their original suite.
