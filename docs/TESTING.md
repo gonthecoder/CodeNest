@@ -2,46 +2,77 @@
 
 ## Automated commands
 
-- `pnpm lint`: ESLint for API and web.
-- `pnpm typecheck`: strict TypeScript checks for both apps.
-- `pnpm test`: Jest and Vitest unit/component suites.
-- `pnpm build`: NestJS and route-split Vite production builds.
-- `pnpm test:e2e`: Playwright desktop/mobile and axe checks against `E2E_BASE_URL`.
-- `pnpm smoke:staging`: `/health`, `/ready`, and capability checks against `STAGING_API_URL`.
+Run these commands sequentially after every refactor checkpoint and stop at the first failure:
 
-Authenticated Playwright journeys require `E2E_STUDENT_*`, `E2E_TUTOR_*`, and `E2E_ADMIN_*`. Missing credentials intentionally skip authenticated journeys; a skipped release-gate run is not acceptance evidence.
+```text
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:e2e
+```
 
-## Covered regression risks
+Lint covers API/web ESLint; typecheck covers both apps; test runs API Jest and web Vitest/RTL; build produces NestJS and Vite production output; E2E runs Playwright desktop/mobile and axe against E2E_BASE_URL. pnpm smoke:staging separately checks health/readiness/capabilities against STAGING_API_URL and is not evidence of provider integration acceptance.
 
-- Recommendation weights, five-attempt window, neutral fallback, difficulty fit, engagement cap, and deterministic tie order.
-- Author/admin moderation boundary and tutor-only course/question-bank route metadata.
-- Production Resend/Google secret-group validation, dedicated verification secret, SMTP delivery failure, indexed refresh-session lookup/rotation, signed Google transaction and nonce rejection.
-- Google Student/pending-Tutor creation, verified-account linking, separate CodeNest verification before session creation, delivery-failure recovery, Admin/deactivated denial, safe callback errors and role-aware frontend registration.
-- Verification-token URL cleanup, valid/expired/wrong-type handling, idempotent completion and resend anti-enumeration.
-- Password-reset anti-enumeration, one-hour token purpose/version checks, refresh-session revocation, URL cleanup, confirmation validation and accessible recovery routes.
-- Stripe amount/metadata validation and shared Mongo transaction for payment/enrolment.
-- Multipart part completion, retry, abort, and accessible upload progress.
-- Profile privacy/data-deletion behaviour, formatting, and semantic progress markup.
-- Learning progress first access, manual/automatic completion, idempotency, curriculum changes, per-user access for Student/Tutor/Admin, Tutor-owned course preview isolation, resume destinations and optimistic UI rollback.
-- Admin Student/Tutor grouping, escaped search/filter queries, account-status confirmation, Tutor approval and refresh-session revocation.
+Authenticated Playwright journeys need both email and password for E2E_STUDENT_*, E2E_TUTOR_* and E2E_ADMIN_*. The current config does not start servers: start API/web beforehand and restart the API from the new build before E2E. Missing credentials cause skips, which are not an acceptable refactor gate. The three intentionally excluded authenticated mobile journeys must be reported separately from credential-related skips.
+
+Use disposable data and role accounts for enrolment/progress tests. Transaction checks require a replica set. Never point refactor tests or seed at user/production data. Keep secrets and traces out of commits.
+
+## Latest verified refactor evidence — 2026-10-04
+
+| Check | Completed implementation/documentation gate, Phase 7 |
+| --- | --- |
+| Lint | Pass |
+| Typecheck | Pass |
+| API Jest | 44 suites / 430 tests passed |
+| Web Vitest/RTL | 21 files / 80 tests passed |
+| Architecture snapshots | 23 passed, unchanged |
+| Production build | API and web passed |
+| Playwright/axe | 19 passed / 3 intentional mobile role skips |
+| Real replica-set payment checks | 3 passed separately from Jest |
+
+All authenticated desktop journeys executed. Public accessibility covers eight routes on desktop and mobile. This evidence uses Node 20.19.0, pnpm 10.34.5, a dedicated MongoDB 8.2 replica set on loopback port 27018, isolated API port 3100 and web port 5273. Existing migrations 001–011 and seed were used only for disposable baseline setup; schema moves did not run migrations or sync indexes.
+
+Phase 7 and final verification results are recorded in [checkpoint history](REFACTOR-CHECKPOINTS.md) and the [refactor report](ARCHITECTURE-REFACTOR-REPORT.md). Full command logs/results are local ignored artifacts under test-results/architecture-refactor/. Counts describe actual executed tests, not coverage percentages or proof of all external systems.
+
+## Covered refactor risks
+
+- Contracts: 16 controllers, 40 DTOs, 20 schemas, 18 registered model tokens/collections, guards/roles/routes/status/parameters/throttle/Swagger and validation metadata; real Nest HTTP serialization/error fixtures. Swagger alone is not the contract oracle.
+- Real Nest provider compilation; canonical schema identity, embedded schemas, defaults/refs/indexes and decorator definitions. The 20 ownership cases no longer depend on a compatibility barrel.
+- Course review/curriculum/progress, retained embedded IDs/media paths, upload lifecycle and cleanup/rollback failures, concurrent replacement, access/enrolment matrix across roles and course states, tutor preview isolation, completion/resume and notification failures.
+- Payment amount/currency/metadata/signature/body validation, checkout/status ownership, replay/expiry/unrelated events, conditional writes, single-session transaction and notification ordering/failures.
+- Authentication/security/OAuth/email/reset/privacy/session behavior; overview aggregation across domains, missing records, score-map representations and public-field privacy.
+- Community votes/comments/answers/reports; assessment generation request/parser/errors, safe quiz payload, scoring/tagScores and submit side effects.
+- Notification dedupe/bulk emit-only-new, recipients, entity availability, avatar-signing failures, read ownership and private Socket.IO transport.
+- Admin users/tutor decisions/session revocation, tag CRUD/duplicate mapping and moderation counters/accepted-answer cleanup; existing recommendation formula and deterministic ordering.
+
+Most API unit tests still instantiate services using mocked models. They are supplemented, not replaced, by Nest wiring, real HTTP fixtures, actual REST/Socket.IO smoke and real MongoDB transaction checks. They do not prove every database/provider behavior.
+
+## Real MongoDB payment checks
+
+```text
+pnpm --filter @codenest/api exec ts-node src/courses/courses.payment-transaction.integration.ts
+```
+
+Set REFACTOR_TEST_MONGODB_URI explicitly to a loopback codenest_refactor_test_* replica-set database. This check fails when prerequisites are missing. It creates and drops its own uniquely named fixture database, disables automatic index creation and performs no migrations or index synchronization. It proves payment rollback on an actual enrolment insert failure, both writes committing before notifications, and replay retaining one enrolment with existing notification retry behavior. It uses an offline SDK-generated Stripe signature; it is not live Checkout/webhook acceptance.
+
+## Local smoke and existing issues
+
+Actual REST API/MongoDB smoke exercised registration/development verification/login/profile/privacy/refresh/logout; catalogue/detail/tutor authoring/review/free enrolment/learning/progress/resume; Q&A/comment/vote/accept/report; quiz publish/load/submit/score; and admin taxonomy/users/tutor decisions/moderation. Actual Socket.IO smoke checked JWT-selected private rooms, delivery matching the stored REST payload, read ownership/read state and unavailable deleted entities.
+
+Manual browser UI smoke was unavailable because browser webview attachment timed out. REST/Socket.IO smoke and authenticated Playwright are reported as their actual modes of verification, not as manual UI acceptance.
+
+The original baseline's three authenticated E2E locator failures were repaired before production refactoring. An existing web test race was separately repaired by awaiting its unchanged Current lesson assertion. Standalone DTO fixtures now explicitly initialize reflect-metadata instead of relying on indirect Nest imports. Failure logs and reruns remain recorded; no golden contract snapshot was accepted anew to hide a behavior change.
+
+A real partial PATCH /admin/tags/:id omitting slug/description still returns HTTP 500: transformed DTO instances own those undefined fields, and Object.assign clears required fields before save. This was reproduced with baseline AdminService/UpdateTagDto and original ValidationPipe options in a disposable database. Full-field updates pass. The production bug is intentionally unchanged; mock-based partial-update tests are insufficient evidence of the real HTTP boundary. Fix it separately with ValidationPipe/Mongo integration coverage.
 
 ## Evidence still requiring external systems
 
-- Google redirect and verified ID token against the External/Testing OAuth client on localhost and staging.
-- Resend domain SPF/DKIM, delivery to two mailbox providers and verification-link completion.
-- Resend password-reset delivery and completion against a real staging mailbox.
-- Stripe CLI/test Checkout success, forged signature, cancellation, and replay.
-- R2 multipart upload, CORS/ETag exposure, HEAD confirmation, replacement, and enrolled playback.
-- Gemini valid/malformed/outage checks plus the 50-item tutor evaluation.
-- Eight-participant UAT, SUS, task completion, and recommendation relevance.
+- Google redirects and verified ID tokens with a real OAuth client on localhost/staging.
+- SMTP/Resend domain SPF/DKIM, verification/password-reset delivery and completion at real mailbox providers.
+- Stripe test Checkout, CLI/live webhook delivery, cancellation and replay.
+- R2 multipart/CORS/ETag/HEAD/replacement and enrolled playback.
+- Gemini valid/malformed/outage checks and tutor evaluation.
+- Manual UI smoke, staging acceptance, eight-participant UAT, SUS/task completion and recommendation relevance.
 
-Record live results in `docs/TRACEABILITY.md`; never mark a fallback demo as a passed integration.
-
-## Latest local evidence — 2026-08-28
-
-- `pnpm lint`, `pnpm typecheck`, and `pnpm build`: passed.
-- API Jest: 12 suites, 53 tests passed.
-- Web Vitest/RTL: 6 files, 19 tests passed, including progressive resend disclosure plus accessible Quiz Builder topic and approved-question selection.
-- Playwright/axe: 12 desktop/mobile public-page checks passed, including Login and Register; no serious/critical violations or horizontal overflow.
-- Mongo migrations through `007-codenest-google-email-verification`: applied successfully to the local database. Migration `007` is unit-tested and must also be applied to each deployed environment before live acceptance.
-- Local `/ready` and `/auth/capabilities`: Mongo ready; SMTP and Google remain `false` because real credentials are not present. This is not live integration evidence.
+Google, SMTP, Stripe, R2 and Gemini credentials were disabled in the isolated refactor environment. Mock/offline tests, unavailable responses and development verification links are not live provider passes. Record later live results in docs/TRACEABILITY.md. See [baseline](REFACTOR-BASELINE.md), [test discovery](REFACTOR-TEST-DISCOVERY.md) and [checkpoint history](REFACTOR-CHECKPOINTS.md) for reproducible evidence and limitations.
