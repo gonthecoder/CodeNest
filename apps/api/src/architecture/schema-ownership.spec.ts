@@ -1,3 +1,4 @@
+import * as notificationTypes from '../notifications/types/notification.types';
 import * as sharedTypes from '../common/types/domain.types';
 import * as questionBankSchemas from '../assessment/schemas/question-bank-item.schema';
 import * as quizSchemas from '../assessment/schemas/quiz.schema';
@@ -21,6 +22,7 @@ import * as mediaUploadSchemas from '../storage/schemas/media-upload.schema';
 describe('Canonical schema ownership during compatibility transition', () => {
   it.each([
     ['shared types', sharedTypes] as const,
+    ['notification types', notificationTypes] as const,
     ['course schemas', courseSchemas] as const,
     ['enrolment schemas', enrolmentSchemas] as const,
     ['course progress schemas', courseProgressSchemas] as const,

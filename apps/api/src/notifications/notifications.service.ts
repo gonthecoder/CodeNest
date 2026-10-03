@@ -1,38 +1,19 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { Model, Types } from 'mongoose';
-import { ObjectStorageService } from '../storage/object-storage.service';
 import {
   Course,
   Enrolment,
   Notification,
-  NotificationEntityType,
   NotificationType,
   Question,
   Quiz,
   User,
 } from '../schemas';
+import { ObjectStorageService } from '../storage/object-storage.service';
+import { NotificationQueryDto } from './dto/notification-query.dto';
 import { NotificationsGateway } from './notifications.gateway';
-
-export class NotificationQueryDto {
-  @IsOptional() @IsIn(['all', 'unread']) filter: 'all' | 'unread' = 'all';
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page = 1;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit = 20;
-}
-
-export type CreateNotificationInput = {
-  recipientId: string;
-  actorId?: string;
-  type: NotificationType;
-  title: string;
-  entityType: NotificationEntityType;
-  entityId?: string;
-  metadata?: Record<string, string | number | boolean>;
-  dedupeKey: string;
-  allowSelf?: boolean;
-};
+import { CreateNotificationInput } from './types/notification-input';
 
 const TUTOR_COURSE_DECISION_TYPES = new Set<NotificationType>([
   NotificationType.COURSE_APPROVED,

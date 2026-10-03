@@ -13,10 +13,8 @@ import {
   JwtAuthGuard,
   ParseMongoIdPipe,
 } from '../common';
-import {
-  NotificationQueryDto,
-  NotificationsService,
-} from './notifications.service';
+import { NotificationQueryDto } from './dto/notification-query.dto';
+import { NotificationsService } from './notifications.service';
 
 @ApiTags('notifications')
 @ApiBearerAuth()

@@ -46,6 +46,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 5C-3: assessment characterization | Pass | 41/359 | 21/80 | 19/3 | phase-5c-3 |
 | 5C-4: question generation service | Pass | 41/359 | 21/80 | 19/3 | phase-5c-4 |
 | 5C-5: assessment file placement | Pass | 41/359 | 21/80 | 19/3 | phase-5c-5 |
+| 5D-1: notification contracts | Pass | 41/360 | 21/80 | 19/3 | phase-5d-1 |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -146,3 +147,5 @@ Checkpoint 5C-4 moves only the Gemini request, JSON parsing and generated-item v
 Checkpoint 5C-5 moves AssessmentController and AssessmentService into their feature `controllers/` and `services/` folders. Consumers use canonical imports; the two old files retain compatibility exports until Phase 6. Exact declaration comparison proves both class bodies and AssessmentModule registration unchanged. All five gate commands passed with unchanged discovery and 23 unchanged snapshots.
 
 Phase 5C REST smoke passed against the actual isolated API/database: tutor publishes a quiz from approved questions; catalogue/loading retain the safe question payload; student submission persists score/tagScores, feedback and recommendation fallback; result notification can be fetched and marked read. Missing Gemini configuration retains the existing unavailable response. Evidence: `phase-5c-assessment-smoke-result.json`; this is not live Gemini or manual UI verification. Assessment domain checkpoints are complete. API contract changes: **None**. Business logic changes: **None**.
+
+Checkpoint 5D-1 moves NotificationQueryDto to `notifications/dto/`, NotificationType/NotificationEntityType to `notifications/types/notification.types.ts`, and CreateNotificationInput to `notifications/types/notification-input.ts`. The enum compatibility export preserves runtime identity and gains one ownership test. Exact source comparison proves the DTO/input, NotificationsService and NotificationsController unchanged; all 61 original schema/type/index statements still occur exactly once unchanged. All five commands passed with 41 API suites/360 tests, 23 unchanged snapshots and unchanged web/E2E discovery. Persistence, dedupe, recipients, presentation and gateway behavior were not edited.

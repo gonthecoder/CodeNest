@@ -1,27 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-
-export enum NotificationType {
-  QUESTION_ANSWERED = 'QUESTION_ANSWERED',
-  ANSWER_REPLIED = 'ANSWER_REPLIED',
-  TUTOR_APPLICATION_PENDING = 'TUTOR_APPLICATION_PENDING',
-  COURSE_REVIEW_PENDING = 'COURSE_REVIEW_PENDING',
-  COURSE_APPROVED = 'COURSE_APPROVED',
-  COURSE_REJECTED = 'COURSE_REJECTED',
-  COURSE_HIDDEN = 'COURSE_HIDDEN',
-  COURSE_ENROLLED = 'COURSE_ENROLLED',
-  COURSE_PUBLISHED = 'COURSE_PUBLISHED',
-  COURSE_UPDATED = 'COURSE_UPDATED',
-  QUIZ_AVAILABLE = 'QUIZ_AVAILABLE',
-  QUIZ_RESULT = 'QUIZ_RESULT',
-  PAYMENT_SUCCESS = 'PAYMENT_SUCCESS',
-  PAYMENT_FAILED = 'PAYMENT_FAILED',
-  AI_RECOMMENDATION = 'AI_RECOMMENDATION',
-  SYSTEM = 'SYSTEM',
-}
-
-export type NotificationEntityType =
-  'question' | 'course' | 'quiz' | 'payment' | 'recommendation' | 'system';
+import {
+  NotificationEntityType,
+  NotificationType,
+} from './notifications/types/notification.types';
 
 @Schema({ timestamps: true })
 export class Notification {
@@ -96,3 +78,6 @@ export { QuestionBankItem,QuestionBankItemSchema } from './assessment/schemas/qu
 export { Quiz,QuizSchema } from './assessment/schemas/quiz.schema';
 
 export { QuizAttempt,QuizAttemptSchema } from './assessment/schemas/quiz-attempt.schema';
+
+export { NotificationType } from './notifications/types/notification.types';
+export type { NotificationEntityType } from './notifications/types/notification.types';

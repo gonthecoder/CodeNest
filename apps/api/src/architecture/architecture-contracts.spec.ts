@@ -69,8 +69,8 @@ import {
   UploadDto,
 } from '../courses/dto/upload.dto';
 import { HealthController } from '../health/health.controller';
+import { NotificationQueryDto } from '../notifications/dto/notification-query.dto';
 import { NotificationsController } from '../notifications/notifications.controller';
-import { NotificationQueryDto } from '../notifications/notifications.service';
 import { RecommendationController } from '../recommendations/recommendation.controller';
 import {
   AnswerSchema,
