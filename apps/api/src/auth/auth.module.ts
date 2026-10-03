@@ -1,17 +1,15 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module';
-import {
-  AuthController,
-  ProfileController,
-  TutorProfileController,
-  UserProfileController,
-} from './auth.controller';
+import { EmailModule } from '../email/email.module';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { StorageModule } from '../storage/storage.module';
 import { AuthService } from './auth.service';
 import { AvatarController } from './avatar.controller';
 import { AvatarService } from './avatar.service';
-import { StorageModule } from '../storage/storage.module';
-import { EmailModule } from '../email/email.module';
-import { NotificationsModule } from '../notifications/notifications.module';
+import { AuthController } from './controllers/auth.controller';
+import { ProfileController } from './controllers/profile.controller';
+import { TutorProfileController } from './controllers/tutor-profile.controller';
+import { UserProfileController } from './controllers/user-profile.controller';
 
 @Module({
   imports: [DatabaseModule, StorageModule, EmailModule, NotificationsModule],

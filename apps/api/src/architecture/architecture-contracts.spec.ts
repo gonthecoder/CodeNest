@@ -22,13 +22,11 @@ import {
   QuestionEditDto,
   QuizDto,
 } from '../assessment/assessment.service';
-import {
-  AuthController,
-  ProfileController,
-  TutorProfileController,
-  UserProfileController,
-} from '../auth/auth.controller';
 import { AvatarController } from '../auth/avatar.controller';
+import { AuthController } from '../auth/controllers/auth.controller';
+import { ProfileController } from '../auth/controllers/profile.controller';
+import { TutorProfileController } from '../auth/controllers/tutor-profile.controller';
+import { UserProfileController } from '../auth/controllers/user-profile.controller';
 import {
   EmailDto,
   GoogleStartDto,
