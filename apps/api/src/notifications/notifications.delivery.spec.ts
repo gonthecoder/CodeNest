@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { NotificationsService } from './notifications.service';
+import { NotificationPresenterService } from './services/notification-presenter.service';
 import { CreateNotificationInput } from './types/notification-input';
 import {
   NotificationEntityType,
@@ -69,12 +70,15 @@ function fixture(records = [stored()]) {
   const service = new NotificationsService(
     notifications as never,
     users as never,
-    questions as never,
-    courses as never,
-    quizzes as never,
     enrolments as never,
-    storage as never,
     gateway as never,
+    new NotificationPresenterService(
+      users as never,
+      questions as never,
+      courses as never,
+      quizzes as never,
+      storage as never,
+    ),
   );
   return {
     service,

@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { NotificationType } from '../schemas';
 import { NotificationsService } from './notifications.service';
+import { NotificationPresenterService } from './services/notification-presenter.service';
 
 const stored = (overrides: Record<string, unknown> = {}) => ({
   _id: new Types.ObjectId(),
@@ -41,12 +42,15 @@ describe('NotificationsService ownership and read state', () => {
   const service = new NotificationsService(
     notifications as never,
     users as never,
-    questions as never,
-    courses as never,
-    {} as never,
-    {} as never,
     {} as never,
     gateway as never,
+    new NotificationPresenterService(
+      users as never,
+      questions as never,
+      courses as never,
+      {} as never,
+      {} as never,
+    ),
   );
 
   beforeEach(() => jest.clearAllMocks());

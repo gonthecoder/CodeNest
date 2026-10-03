@@ -18,6 +18,7 @@ import { LearningService } from '../courses/services/courses.service';
 import { EnrolmentService } from '../courses/services/enrolment.service';
 import { LearningProgressService } from '../courses/services/learning-progress.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationPresenterService } from '../notifications/services/notification-presenter.service';
 import { RecommendationService } from '../recommendations/recommendation.service';
 import * as registeredSchemas from '../schemas';
 import { ObjectStorageService } from '../storage/object-storage.service';
@@ -75,6 +76,7 @@ describe('Nest feature/provider wiring', () => {
         QuestionGenerationService,
         RecommendationService,
         NotificationsService,
+        NotificationPresenterService,
         ObjectStorageService,
         AdminService,
         AdminCoursesService,
