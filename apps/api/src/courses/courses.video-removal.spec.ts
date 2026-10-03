@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../common';
 import { LearningController } from './controllers/learning.controller';
 import { LearningService } from './courses.service';
+import { CourseUploadService } from './services/course-upload.service';
 
 describe('LearningService lesson video removal', () => {
   const tutorId = new Types.ObjectId();
@@ -27,6 +28,7 @@ describe('LearningService lesson video removal', () => {
     storage as never,
     {} as never,
     {} as never,
+    new CourseUploadService(courses as never, storage as never),
   );
   const lesson = {
     _id: lessonId,

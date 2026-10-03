@@ -9,6 +9,7 @@ import { MyLearningProgressController } from './controllers/my-learning-progress
 import { PaymentController } from './controllers/payment.controller';
 import { LearningService } from './courses.service';
 import { LearningProgressService } from './learning-progress.service';
+import { CourseUploadService } from './services/course-upload.service';
 
 @Module({
   imports: [DatabaseModule, StorageModule, NotificationsModule],
@@ -19,7 +20,7 @@ import { LearningProgressService } from './learning-progress.service';
     EnrolmentController,
     PaymentController,
   ],
-  providers: [LearningService, LearningProgressService],
+  providers: [LearningService, LearningProgressService, CourseUploadService],
   exports: [LearningService, LearningProgressService],
 })
 export class CoursesModule {}

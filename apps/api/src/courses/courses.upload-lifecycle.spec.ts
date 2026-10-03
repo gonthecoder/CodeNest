@@ -1,6 +1,7 @@
 import { ForbiddenException, Logger } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { LearningService } from './courses.service';
+import { CourseUploadService } from './services/course-upload.service';
 
 describe('Course upload lifecycle contracts', () => {
   const courseId = new Types.ObjectId().toString();
@@ -58,6 +59,7 @@ describe('Course upload lifecycle contracts', () => {
       storage as never,
       {} as never,
       {} as never,
+      new CourseUploadService(courses as never, storage as never),
     );
     function invoke(action: string, actor = user) {
       if (action === 'create')

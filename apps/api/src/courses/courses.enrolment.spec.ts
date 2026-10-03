@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { LearningService } from './courses.service';
+import { CourseUploadService } from './services/course-upload.service';
 
 describe('LearningService free enrolment notifications', () => {
   const courseId = new Types.ObjectId();
@@ -29,6 +30,7 @@ describe('LearningService free enrolment notifications', () => {
     {} as never,
     notifications as never,
     {} as never,
+    new CourseUploadService(courses as never, {} as never),
   );
   const student = {
     id: studentId.toString(),

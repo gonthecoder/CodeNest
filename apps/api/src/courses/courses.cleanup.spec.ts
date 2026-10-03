@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { LearningService } from './courses.service';
+import { CourseUploadService } from './services/course-upload.service';
 
 describe('LearningService course media cleanup', () => {
   const tutorId = new Types.ObjectId();
@@ -32,6 +33,7 @@ describe('LearningService course media cleanup', () => {
     storage as never,
     {} as never,
     progressTracking as never,
+    new CourseUploadService(courses as never, storage as never),
   );
   const dto = {
     title: 'Secure course',

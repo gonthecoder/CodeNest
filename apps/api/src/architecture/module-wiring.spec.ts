@@ -1,22 +1,22 @@
+import { ValidationPipe } from '@nestjs/common';
 import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
-import { createConnection } from 'mongoose';
+import { createConnection, Types } from 'mongoose';
+import type { AddressInfo } from 'node:net';
+import { AdminCoursesService } from '../admin/admin-courses.service';
+import { AdminService } from '../admin/admin.service';
 import { AppModule } from '../app.module';
+import { AssessmentService } from '../assessment/assessment.service';
+import { AuthService } from '../auth/auth.service';
+import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
+import { CommunityService } from '../community/community.service';
 import { LearningService } from '../courses/courses.service';
 import { LearningProgressService } from '../courses/learning-progress.service';
-import { AuthService } from '../auth/auth.service';
-import { AssessmentService } from '../assessment/assessment.service';
-import { RecommendationService } from '../recommendations/recommendation.service';
+import { CourseUploadService } from '../courses/services/course-upload.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { ObjectStorageService } from '../storage/object-storage.service';
-import { AdminService } from '../admin/admin.service';
-import { AdminCoursesService } from '../admin/admin-courses.service';
-import { CommunityService } from '../community/community.service';
-import { ValidationPipe } from '@nestjs/common';
-import type { AddressInfo } from 'node:net';
-import { Types } from 'mongoose';
-import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
+import { RecommendationService } from '../recommendations/recommendation.service';
 import * as registeredSchemas from '../schemas';
+import { ObjectStorageService } from '../storage/object-storage.service';
 
 describe('Nest feature/provider wiring', () => {
   it('compiles and initializes the real module graph with unchanged model tokens, without connecting to a database', async () => {
@@ -62,6 +62,7 @@ describe('Nest feature/provider wiring', () => {
       for (const service of [
         LearningService,
         LearningProgressService,
+        CourseUploadService,
         AuthService,
         AssessmentService,
         RecommendationService,

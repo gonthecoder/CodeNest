@@ -1,10 +1,11 @@
 import { Types } from 'mongoose';
-import { LearningService } from './courses.service';
 import {
   PaymentAmountMismatchException,
   PaymentNotCompletedException,
   StripeSignatureVerificationException,
 } from '../common/exceptions';
+import { LearningService } from './courses.service';
+import { CourseUploadService } from './services/course-upload.service';
 
 const checkoutEvent = (payment: {
   userId: Types.ObjectId;
@@ -61,6 +62,7 @@ describe('Stripe webhook fulfilment', () => {
     {} as never,
     notifications as never,
     {} as never,
+    new CourseUploadService(courses as never, {} as never),
   );
 
   beforeEach(() => {
