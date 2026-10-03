@@ -5,7 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
-import { RefreshSession, User } from '../../schemas';
+import { RefreshSession } from '../../auth/schemas/refresh-session.schema';
+import { User } from '../../auth/schemas/user.schema';
 import { escapeRegex } from '../admin.utils';
 import { ListUsersQueryDto } from '../dto/admin.dto';
 

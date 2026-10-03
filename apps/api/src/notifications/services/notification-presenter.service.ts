@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { Course, NotificationType, Question, Quiz, User } from '../../schemas';
+import { Quiz } from '../../assessment/schemas/quiz.schema';
+import { User } from '../../auth/schemas/user.schema';
+import { Question } from '../../community/schemas/question.schema';
+import { Course } from '../../courses/schemas/course.schema';
 import { ObjectStorageService } from '../../storage/object-storage.service';
+import { NotificationType } from '../types/notification.types';
 import { StoredNotification } from '../types/stored-notification';
 
 const TUTOR_COURSE_DECISION_TYPES = new Set<NotificationType>([

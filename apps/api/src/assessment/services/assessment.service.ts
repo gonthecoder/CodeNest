@@ -7,22 +7,20 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuthUser } from '../../common';
 import { CourseNotFoundException } from '../../common/exceptions';
+import { Course } from '../../courses/schemas/course.schema';
+import { Tag } from '../../database/schemas/tag.schema';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { NotificationType } from '../../notifications/types/notification.types';
 import { RecommendationService } from '../../recommendations/recommendation.service';
-import {
-  Course,
-  NotificationType,
-  QuestionBankItem,
-  Quiz,
-  QuizAttempt,
-  Tag,
-} from '../../schemas';
 import {
   AttemptDto,
   GenerateDto,
   QuestionEditDto,
   QuizDto,
 } from '../dto/assessment.dto';
+import { QuestionBankItem } from '../schemas/question-bank-item.schema';
+import { QuizAttempt } from '../schemas/quiz-attempt.schema';
+import { Quiz } from '../schemas/quiz.schema';
 import { QuestionGenerationService } from './question-generation.service';
 
 

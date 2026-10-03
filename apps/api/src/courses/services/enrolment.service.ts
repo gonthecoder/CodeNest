@@ -4,12 +4,10 @@ import { Model, Types } from 'mongoose';
 import { AuthUser } from '../../common';
 import { CourseNotFoundException } from '../../common/exceptions';
 import { NotificationsService } from '../../notifications/notifications.service';
-import {
-  Course,
-  Enrolment,
-  LessonProgress,
-  NotificationType,
-} from '../../schemas';
+import { NotificationType } from '../../notifications/types/notification.types';
+import { Course } from '../schemas/course.schema';
+import { Enrolment } from '../schemas/enrolment.schema';
+import { LessonProgress } from '../schemas/lesson-progress.schema';
 import { summarizeLessonProgress } from '../utils/learning-progress';
 
 @Injectable()

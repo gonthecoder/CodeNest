@@ -17,7 +17,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { DIFFICULTIES, Level } from '../../schemas';
+import { DIFFICULTIES, Level } from '../../common/types/domain.types';
 
 
 

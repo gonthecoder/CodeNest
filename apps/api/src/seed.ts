@@ -3,15 +3,13 @@ import { getModelToken } from '@nestjs/mongoose';
 import * as argon2 from 'argon2';
 import { Model } from 'mongoose';
 import { AppModule } from './app.module';
-import {
-  Answer,
-  Course,
-  Question,
-  QuestionBankItem,
-  Quiz,
-  Tag,
-  User,
-} from './schemas';
+import { QuestionBankItem } from './assessment/schemas/question-bank-item.schema';
+import { Quiz } from './assessment/schemas/quiz.schema';
+import { User } from './auth/schemas/user.schema';
+import { Answer } from './community/schemas/answer.schema';
+import { Question } from './community/schemas/question.schema';
+import { Course } from './courses/schemas/course.schema';
+import { Tag } from './database/schemas/tag.schema';
 
 async function seed() {
   const app = await NestFactory.createApplicationContext(AppModule, {

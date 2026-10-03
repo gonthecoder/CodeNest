@@ -9,17 +9,17 @@ import {
   S3Client,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Model, Types } from 'mongoose';
-import { MediaUpload } from '../schemas';
 import {
   InvalidUploadException,
   StorageUnavailableException,
   UploadNotFoundException,
   UploadVerificationException,
 } from '../common/exceptions';
+import { MediaUpload } from './schemas/media-upload.schema';
 
 const URL_TTL_SECONDS = 15 * 60;
 export const VIDEO_PART_SIZE = 10 * 1024 * 1024;

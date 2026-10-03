@@ -12,13 +12,13 @@ import {
   CourseNotFoundException,
   LessonNotFoundException,
 } from '../../common/exceptions';
-import { Course } from '../../schemas';
 import { ObjectStorageService } from '../../storage/object-storage.service';
 import {
   CompleteUploadDto,
   PartNumbersDto,
   UploadDto,
 } from '../dto/upload.dto';
+import { Course } from '../schemas/course.schema';
 import { EnrolmentService } from './enrolment.service';
 
 @Injectable()

@@ -22,6 +22,9 @@ import {
   QuestionEditDto,
   QuizDto,
 } from '../assessment/dto/assessment.dto';
+import { QuestionBankItemSchema } from '../assessment/schemas/question-bank-item.schema';
+import { QuizAttemptSchema } from '../assessment/schemas/quiz-attempt.schema';
+import { QuizSchema } from '../assessment/schemas/quiz.schema';
 import { AvatarController } from '../auth/avatar.controller';
 import { AuthController } from '../auth/controllers/auth.controller';
 import { ProfileController } from '../auth/controllers/profile.controller';
@@ -37,6 +40,8 @@ import {
 } from '../auth/dto/authentication.dto';
 import { AvatarConfirmDto, AvatarUploadDto } from '../auth/dto/avatar.dto';
 import { ProfileDto } from '../auth/dto/profile.dto';
+import { RefreshSessionSchema } from '../auth/schemas/refresh-session.schema';
+import { UserSchema } from '../auth/schemas/user.schema';
 import { CommunityController } from '../community/controllers/community.controller';
 import {
   AnswerDto,
@@ -46,6 +51,11 @@ import {
   ReportDto,
   VoteDto,
 } from '../community/dto/community.dto';
+import { AnswerSchema } from '../community/schemas/answer.schema';
+import { CommentSchema } from '../community/schemas/comment.schema';
+import { QuestionSchema } from '../community/schemas/question.schema';
+import { ReportSchema } from '../community/schemas/report.schema';
+import { VoteSchema } from '../community/schemas/vote.schema';
 import { EnrolmentController } from '../courses/controllers/enrolment.controller';
 import { LearningProgressController } from '../courses/controllers/learning-progress.controller';
 import { LearningController } from '../courses/controllers/learning.controller';
@@ -68,32 +78,22 @@ import {
   PartNumbersDto,
   UploadDto,
 } from '../courses/dto/upload.dto';
+import { CourseProgressSchema } from '../courses/schemas/course-progress.schema';
+import {
+  CourseModuleSchema,
+  CourseSchema,
+  LessonSchema,
+} from '../courses/schemas/course.schema';
+import { EnrolmentSchema } from '../courses/schemas/enrolment.schema';
+import { LessonProgressSchema } from '../courses/schemas/lesson-progress.schema';
+import { PaymentSchema } from '../courses/schemas/payment.schema';
+import { TagSchema } from '../database/schemas/tag.schema';
 import { HealthController } from '../health/health.controller';
 import { NotificationQueryDto } from '../notifications/dto/notification-query.dto';
 import { NotificationsController } from '../notifications/notifications.controller';
+import { NotificationSchema } from '../notifications/schemas/notification.schema';
 import { RecommendationController } from '../recommendations/recommendation.controller';
-import {
-  AnswerSchema,
-  CommentSchema,
-  CourseModuleSchema,
-  CourseProgressSchema,
-  CourseSchema,
-  EnrolmentSchema,
-  LessonProgressSchema,
-  LessonSchema,
-  MediaUploadSchema,
-  NotificationSchema,
-  PaymentSchema,
-  QuestionBankItemSchema,
-  QuestionSchema,
-  QuizAttemptSchema,
-  QuizSchema,
-  RefreshSessionSchema,
-  ReportSchema,
-  TagSchema,
-  UserSchema,
-  VoteSchema,
-} from '../schemas';
+import { MediaUploadSchema } from '../storage/schemas/media-upload.schema';
 
 function contractValue(value: unknown): unknown {
   if (typeof value === 'function')

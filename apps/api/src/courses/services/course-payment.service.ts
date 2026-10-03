@@ -14,7 +14,10 @@ import {
   StripeUnavailableException,
 } from '../../common/exceptions';
 import { NotificationsService } from '../../notifications/notifications.service';
-import { Course, Enrolment, NotificationType, Payment } from '../../schemas';
+import { NotificationType } from '../../notifications/types/notification.types';
+import { Course } from '../schemas/course.schema';
+import { Enrolment } from '../schemas/enrolment.schema';
+import { Payment } from '../schemas/payment.schema';
 import { EnrolmentService } from './enrolment.service';
 
 @Injectable()

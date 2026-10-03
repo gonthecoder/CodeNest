@@ -1,20 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { QuizAttempt } from '../../assessment/schemas/quiz-attempt.schema';
+import { Quiz } from '../../assessment/schemas/quiz.schema';
 import { AccountUnavailableException } from '../../common/exceptions';
+import { Answer } from '../../community/schemas/answer.schema';
+import { Question } from '../../community/schemas/question.schema';
+import { CourseProgress } from '../../courses/schemas/course-progress.schema';
+import { Course } from '../../courses/schemas/course.schema';
+import { Enrolment } from '../../courses/schemas/enrolment.schema';
+import { LessonProgress } from '../../courses/schemas/lesson-progress.schema';
 import { summarizeLessonProgress } from '../../courses/utils/learning-progress';
-import {
-  Answer,
-  Course,
-  CourseProgress,
-  Enrolment,
-  LessonProgress,
-  Question,
-  Quiz,
-  QuizAttempt,
-  Tag,
-  User,
-} from '../../schemas';
+import { Tag } from '../../database/schemas/tag.schema';
+import { User } from '../schemas/user.schema';
 
 @Injectable()
 export class ProfileOverviewService {

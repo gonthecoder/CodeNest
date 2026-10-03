@@ -6,8 +6,9 @@ import {
   CourseAccessDeniedException,
   CourseNotFoundException,
 } from '../../common/exceptions';
+import { Tag } from '../../database/schemas/tag.schema';
 import { NotificationsService } from '../../notifications/notifications.service';
-import { Course, LessonProgress, NotificationType, Tag } from '../../schemas';
+import { NotificationType } from '../../notifications/types/notification.types';
 import { ObjectStorageService } from '../../storage/object-storage.service';
 import { CourseDto } from '../dto/course.dto';
 import { ProgressDto } from '../dto/progress.dto';
@@ -16,6 +17,8 @@ import {
   PartNumbersDto,
   UploadDto,
 } from '../dto/upload.dto';
+import { Course } from '../schemas/course.schema';
+import { LessonProgress } from '../schemas/lesson-progress.schema';
 import { summarizeLessonProgress } from '../utils/learning-progress';
 import { CoursePaymentService } from './course-payment.service';
 import { CourseUploadService } from './course-upload.service';

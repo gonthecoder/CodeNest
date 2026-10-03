@@ -11,6 +11,7 @@ import { createHash, randomBytes } from 'crypto';
 import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import { Model, Types } from 'mongoose';
+import { QuizAttempt } from '../assessment/schemas/quiz-attempt.schema';
 import {
   AccountUnavailableException,
   EmailAlreadyExistsException,
@@ -24,18 +25,13 @@ import {
   TutorProfileNotFoundException,
 } from '../common/exceptions';
 import { googleAuthConfigured } from '../config';
+import { CourseProgress } from '../courses/schemas/course-progress.schema';
+import { Course } from '../courses/schemas/course.schema';
+import { LessonProgress } from '../courses/schemas/lesson-progress.schema';
+import { Tag } from '../database/schemas/tag.schema';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import {
-  Course,
-  CourseProgress,
-  LessonProgress,
-  NotificationType,
-  QuizAttempt,
-  RefreshSession,
-  Tag,
-  User,
-} from '../schemas';
+import { NotificationType } from '../notifications/types/notification.types';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import {
   EmailDto,
@@ -45,6 +41,8 @@ import {
 } from './dto/authentication.dto';
 import { AvatarConfirmDto, AvatarUploadDto } from './dto/avatar.dto';
 import { ProfileDto } from './dto/profile.dto';
+import { RefreshSession } from './schemas/refresh-session.schema';
+import { User } from './schemas/user.schema';
 import { ProfileOverviewService } from './services/profile-overview.service';
 type GoogleErrorCode =
   | 'oauth_cancelled'

@@ -22,8 +22,46 @@ import { LearningProgressService } from '../courses/services/learning-progress.s
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationPresenterService } from '../notifications/services/notification-presenter.service';
 import { RecommendationService } from '../recommendations/recommendation.service';
-import * as registeredSchemas from '../schemas';
+import { UserSchema } from '../auth/schemas/user.schema';
+import { RefreshSessionSchema } from '../auth/schemas/refresh-session.schema';
+import { TagSchema } from '../database/schemas/tag.schema';
+import { QuestionSchema } from '../community/schemas/question.schema';
+import { AnswerSchema } from '../community/schemas/answer.schema';
+import { CommentSchema } from '../community/schemas/comment.schema';
+import { VoteSchema } from '../community/schemas/vote.schema';
+import { ReportSchema } from '../community/schemas/report.schema';
+import { CourseSchema } from '../courses/schemas/course.schema';
+import { CourseProgressSchema } from '../courses/schemas/course-progress.schema';
+import { EnrolmentSchema } from '../courses/schemas/enrolment.schema';
+import { PaymentSchema } from '../courses/schemas/payment.schema';
+import { MediaUploadSchema } from '../storage/schemas/media-upload.schema';
+import { LessonProgressSchema } from '../courses/schemas/lesson-progress.schema';
+import { QuestionBankItemSchema } from '../assessment/schemas/question-bank-item.schema';
+import { QuizSchema } from '../assessment/schemas/quiz.schema';
+import { QuizAttemptSchema } from '../assessment/schemas/quiz-attempt.schema';
+import { NotificationSchema } from '../notifications/schemas/notification.schema';
 import { ObjectStorageService } from '../storage/object-storage.service';
+
+const registeredSchemas = {
+  UserSchema,
+  RefreshSessionSchema,
+  TagSchema,
+  QuestionSchema,
+  AnswerSchema,
+  CommentSchema,
+  VoteSchema,
+  ReportSchema,
+  CourseSchema,
+  CourseProgressSchema,
+  EnrolmentSchema,
+  PaymentSchema,
+  MediaUploadSchema,
+  LessonProgressSchema,
+  QuestionBankItemSchema,
+  QuizSchema,
+  QuizAttemptSchema,
+  NotificationSchema,
+};
 
 describe('Nest feature/provider wiring', () => {
   it('compiles and initializes the real module graph with unchanged model tokens, without connecting to a database', async () => {

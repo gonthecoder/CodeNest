@@ -9,7 +9,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { type CourseStatus } from '../../schemas';
+import { type CourseStatus } from '../../courses/types/course-status';
 
 
 

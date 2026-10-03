@@ -1,9 +1,12 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, HydratedDocument, Model, Types } from 'mongoose';
+import { User } from '../auth/schemas/user.schema';
 import { CourseNotFoundException } from '../common/exceptions';
+import { Course } from '../courses/schemas/course.schema';
+import { type CourseStatus } from '../courses/types/course-status';
 import { NotificationsService } from '../notifications/notifications.service';
-import { Course, type CourseStatus, NotificationType, User } from '../schemas';
+import { NotificationType } from '../notifications/types/notification.types';
 import { escapeRegex } from './admin.utils';
 import { ListAdminCoursesQueryDto } from './dto/admin-courses.dto';
 

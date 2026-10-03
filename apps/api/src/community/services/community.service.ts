@@ -6,16 +6,9 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
 import { AuthUser, assertOwner, assertOwnerOrAdmin } from '../../common';
+import { Tag } from '../../database/schemas/tag.schema';
 import { NotificationsService } from '../../notifications/notifications.service';
-import {
-  Answer,
-  Comment,
-  NotificationType,
-  Question,
-  Report,
-  Tag,
-  Vote,
-} from '../../schemas';
+import { NotificationType } from '../../notifications/types/notification.types';
 import {
   AnswerDto,
   CommentDto,
@@ -23,6 +16,11 @@ import {
   QuestionDto,
   ReportDto,
 } from '../dto/community.dto';
+import { Answer } from '../schemas/answer.schema';
+import { Comment } from '../schemas/comment.schema';
+import { Question } from '../schemas/question.schema';
+import { Report } from '../schemas/report.schema';
+import { Vote } from '../schemas/vote.schema';
 
 
 

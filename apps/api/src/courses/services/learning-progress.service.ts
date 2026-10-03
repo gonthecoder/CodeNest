@@ -7,12 +7,10 @@ import {
   CourseNotFoundException,
   LessonNotFoundException,
 } from '../../common/exceptions';
-import {
-  Course,
-  CourseProgress,
-  Enrolment,
-  LessonProgress,
-} from '../../schemas';
+import { CourseProgress } from '../schemas/course-progress.schema';
+import { Course } from '../schemas/course.schema';
+import { Enrolment } from '../schemas/enrolment.schema';
+import { LessonProgress } from '../schemas/lesson-progress.schema';
 import { summarizeLessonProgress } from '../utils/learning-progress';
 
 

@@ -8,18 +8,19 @@ import {
   PipeTransform,
   SetMetadata,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Request } from 'express';
 import type { Model } from 'mongoose';
-import { type Role, User } from './schemas';
+import { User } from './auth/schemas/user.schema';
 import {
   AccessTokenRequiredException,
   AccountUnavailableException,
   InvalidAccessTokenException,
   SessionExpiredException,
 } from './common/exceptions';
+import { type Role } from './common/types/domain.types';
 
 export interface AuthUser {
   id: string;

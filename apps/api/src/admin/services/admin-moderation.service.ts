@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { Answer, Comment, Question, Report } from '../../schemas';
+import { Answer } from '../../community/schemas/answer.schema';
+import { Comment } from '../../community/schemas/comment.schema';
+import { Question } from '../../community/schemas/question.schema';
+import { Report } from '../../community/schemas/report.schema';
 
 @Injectable()
 export class AdminModerationService {

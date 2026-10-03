@@ -1,8 +1,8 @@
 import { NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { NotificationType } from '../schemas';
 import { NotificationsService } from './notifications.service';
 import { NotificationPresenterService } from './services/notification-presenter.service';
+import { NotificationType } from './types/notification.types';
 
 const stored = (overrides: Record<string, unknown> = {}) => ({
   _id: new Types.ObjectId(),

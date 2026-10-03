@@ -9,8 +9,8 @@ import {
 } from '@nestjs/websockets';
 import { Model } from 'mongoose';
 import { Server, Socket } from 'socket.io';
+import { User } from '../auth/schemas/user.schema';
 import { AuthUser } from '../common';
-import { User } from '../schemas';
 
 @Injectable()
 @WebSocketGateway({

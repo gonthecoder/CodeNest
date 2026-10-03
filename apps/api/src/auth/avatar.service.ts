@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { User } from '../schemas';
-import { ObjectStorageService } from '../storage/object-storage.service';
 import { AccountUnavailableException } from '../common/exceptions';
+import { ObjectStorageService } from '../storage/object-storage.service';
 import { AuthService } from './auth.service';
+import { User } from './schemas/user.schema';
 
 @Injectable()
 export class AvatarService {

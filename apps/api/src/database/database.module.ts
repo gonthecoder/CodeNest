@@ -1,43 +1,47 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
-  Answer,
-  AnswerSchema,
-  Comment,
-  CommentSchema,
-  Course,
-  CourseProgress,
-  CourseProgressSchema,
-  CourseSchema,
-  Enrolment,
-  EnrolmentSchema,
-  LessonProgress,
-  LessonProgressSchema,
-  MediaUpload,
-  MediaUploadSchema,
-  Notification,
-  NotificationSchema,
-  Payment,
-  PaymentSchema,
-  Question,
   QuestionBankItem,
   QuestionBankItemSchema,
-  QuestionSchema,
-  Quiz,
+} from '../assessment/schemas/question-bank-item.schema';
+import {
   QuizAttempt,
   QuizAttemptSchema,
-  QuizSchema,
+} from '../assessment/schemas/quiz-attempt.schema';
+import { Quiz, QuizSchema } from '../assessment/schemas/quiz.schema';
+import {
   RefreshSession,
   RefreshSessionSchema,
-  Report,
-  ReportSchema,
-  Tag,
-  TagSchema,
-  User,
-  UserSchema,
-  Vote,
-  VoteSchema,
-} from '../schemas';
+} from '../auth/schemas/refresh-session.schema';
+import { User, UserSchema } from '../auth/schemas/user.schema';
+import { Answer, AnswerSchema } from '../community/schemas/answer.schema';
+import { Comment, CommentSchema } from '../community/schemas/comment.schema';
+import { Question, QuestionSchema } from '../community/schemas/question.schema';
+import { Report, ReportSchema } from '../community/schemas/report.schema';
+import { Vote, VoteSchema } from '../community/schemas/vote.schema';
+import {
+  CourseProgress,
+  CourseProgressSchema,
+} from '../courses/schemas/course-progress.schema';
+import { Course, CourseSchema } from '../courses/schemas/course.schema';
+import {
+  Enrolment,
+  EnrolmentSchema,
+} from '../courses/schemas/enrolment.schema';
+import {
+  LessonProgress,
+  LessonProgressSchema,
+} from '../courses/schemas/lesson-progress.schema';
+import { Payment, PaymentSchema } from '../courses/schemas/payment.schema';
+import {
+  Notification,
+  NotificationSchema,
+} from '../notifications/schemas/notification.schema';
+import {
+  MediaUpload,
+  MediaUploadSchema,
+} from '../storage/schemas/media-upload.schema';
+import { Tag, TagSchema } from './schemas/tag.schema';
 
 const models = [
   { name: User.name, schema: UserSchema },
