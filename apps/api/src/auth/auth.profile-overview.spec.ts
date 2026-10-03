@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { AccountUnavailableException } from '../common/exceptions';
 import { AuthService } from './auth.service';
+import { ProfileOverviewService } from './services/profile-overview.service';
 
 const id = (value: number) =>
   new Types.ObjectId(value.toString(16).padStart(24, '0'));
@@ -54,14 +55,12 @@ function fixture() {
   });
   const users = {
     findById: jest.fn().mockResolvedValue(user),
-    findOne: jest
-      .fn()
-      .mockResolvedValue({
-        ...user,
-        role: 'student',
-        deactivated: false,
-        tutorApproval: 'none',
-      }),
+    findOne: jest.fn().mockResolvedValue({
+      ...user,
+      role: 'student',
+      deactivated: false,
+      tutorApproval: 'none',
+    }),
   };
   const tagsQuery = query(tags);
   const progressQuery = query([
@@ -138,16 +137,14 @@ function fixture() {
     email: {},
     notifications: {},
     courseProgress: {
-      find: jest
-        .fn()
-        .mockResolvedValue([
-          {
-            courseId: id(10),
-            currentLessonId: id(210),
-            startedAt: date(1),
-            lastAccessedAt: date(7),
-          },
-        ]),
+      find: jest.fn().mockResolvedValue([
+        {
+          courseId: id(10),
+          currentLessonId: id(210),
+          startedAt: date(1),
+          lastAccessedAt: date(7),
+        },
+      ]),
     },
   };
   const service = new AuthService(
@@ -156,16 +153,23 @@ function fixture() {
     dependencies.tags as never,
     dependencies.progress as never,
     dependencies.attempts as never,
-    dependencies.quizzes as never,
     dependencies.courses as never,
-    dependencies.enrolments as never,
-    dependencies.questions as never,
-    dependencies.answers as never,
     dependencies.jwt as never,
     dependencies.storage as never,
     dependencies.email as never,
     dependencies.notifications as never,
     dependencies.courseProgress as never,
+    new ProfileOverviewService(
+      dependencies.users as never,
+      dependencies.tags as never,
+      dependencies.progress as never,
+      dependencies.attempts as never,
+      dependencies.quizzes as never,
+      dependencies.enrolments as never,
+      dependencies.questions as never,
+      dependencies.answers as never,
+      dependencies.courseProgress as never,
+    ),
   );
   return {
     service,

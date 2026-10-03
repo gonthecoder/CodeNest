@@ -1,4 +1,5 @@
 import { AuthService } from './auth.service';
+import { ProfileOverviewService } from './services/profile-overview.service';
 
 const query = <T>(value: T) => ({
   populate: jest.fn().mockReturnThis(),
@@ -32,16 +33,23 @@ describe('AuthService profile data', () => {
     tags as never,
     progress as never,
     attempts as never,
-    quizzes as never,
     courses as never,
-    enrolments as never,
-    questions as never,
-    answers as never,
     jwt as never,
     storage as never,
     email as never,
     notifications as never,
     courseProgress as never,
+    new ProfileOverviewService(
+      users as never,
+      tags as never,
+      progress as never,
+      attempts as never,
+      quizzes as never,
+      enrolments as never,
+      questions as never,
+      answers as never,
+      courseProgress as never,
+    ),
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -131,9 +139,8 @@ describe('AuthService profile data', () => {
     courses.find.mockReturnValue(query([]));
     jest
       .spyOn(
-        service as unknown as {
-          communityContributions: (id: string) => Promise<unknown>;
-        },
+        (service as unknown as { profileOverviewData: ProfileOverviewService })
+          .profileOverviewData,
         'communityContributions',
       )
       .mockResolvedValue({
@@ -172,9 +179,11 @@ describe('AuthService profile data', () => {
       });
       jest
         .spyOn(
-          service as unknown as {
-            communityContributions: (id: string) => Promise<unknown>;
-          },
+          (
+            service as unknown as {
+              profileOverviewData: ProfileOverviewService;
+            }
+          ).profileOverviewData,
           'communityContributions',
         )
         .mockResolvedValue({

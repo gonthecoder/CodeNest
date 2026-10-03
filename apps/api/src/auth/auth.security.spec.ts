@@ -1,8 +1,9 @@
-import { InvalidRefreshSessionException } from '../common/exceptions';
 import * as argon2 from 'argon2';
 import { OAuth2Client } from 'google-auth-library';
 import { Types } from 'mongoose';
+import { InvalidRefreshSessionException } from '../common/exceptions';
 import { AuthService } from './auth.service';
+import { ProfileOverviewService } from './services/profile-overview.service';
 
 const serviceWith = (overrides: Record<string, unknown> = {}) => {
   const dependencies = {
@@ -35,16 +36,23 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
       dependencies.tags as never,
       dependencies.progress as never,
       dependencies.attempts as never,
-      dependencies.quizzes as never,
       dependencies.courses as never,
-      dependencies.enrolments as never,
-      dependencies.questions as never,
-      dependencies.answers as never,
       dependencies.jwt as never,
       dependencies.storage as never,
       dependencies.email as never,
       dependencies.notifications as never,
       dependencies.courseProgress as never,
+      new ProfileOverviewService(
+        dependencies.users as never,
+        dependencies.tags as never,
+        dependencies.progress as never,
+        dependencies.attempts as never,
+        dependencies.quizzes as never,
+        dependencies.enrolments as never,
+        dependencies.questions as never,
+        dependencies.answers as never,
+        dependencies.courseProgress as never,
+      ),
     ),
   };
 };

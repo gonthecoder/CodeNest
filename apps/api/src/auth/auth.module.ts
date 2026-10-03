@@ -10,6 +10,7 @@ import { AuthController } from './controllers/auth.controller';
 import { ProfileController } from './controllers/profile.controller';
 import { TutorProfileController } from './controllers/tutor-profile.controller';
 import { UserProfileController } from './controllers/user-profile.controller';
+import { ProfileOverviewService } from './services/profile-overview.service';
 
 @Module({
   imports: [DatabaseModule, StorageModule, EmailModule, NotificationsModule],
@@ -20,7 +21,7 @@ import { UserProfileController } from './controllers/user-profile.controller';
     TutorProfileController,
     UserProfileController,
   ],
-  providers: [AuthService, AvatarService],
+  providers: [AuthService, AvatarService, ProfileOverviewService],
   exports: [AuthService],
 })
 export class AuthModule {}
