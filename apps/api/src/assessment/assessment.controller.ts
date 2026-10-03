@@ -18,13 +18,13 @@ import {
   Roles,
   RolesGuard,
 } from '../common';
+import { AssessmentService } from './assessment.service';
 import {
-  AssessmentService,
   AttemptDto,
   GenerateDto,
   QuestionEditDto,
   QuizDto,
-} from './assessment.service';
+} from './dto/assessment.dto';
 @ApiTags('assessment')
 @Controller()
 export class AssessmentController {

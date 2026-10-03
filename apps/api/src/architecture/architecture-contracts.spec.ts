@@ -21,7 +21,7 @@ import {
   GenerateDto,
   QuestionEditDto,
   QuizDto,
-} from '../assessment/assessment.service';
+} from '../assessment/dto/assessment.dto';
 import { AvatarController } from '../auth/avatar.controller';
 import { AuthController } from '../auth/controllers/auth.controller';
 import { ProfileController } from '../auth/controllers/profile.controller';
