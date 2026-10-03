@@ -97,3 +97,7 @@ Two auth schema ownership cases preserve User/RefreshSession identity. `apps/api
 ## Additional Phase 5B characterization
 
 Six ownership cases protect shared Tag and the five community schema instances, increasing API tests to 323 across the same 40 suites. The standalone community DTO fixture explicitly initializes reflect-metadata after its service import becomes a direct DTO import; its assertions and expected values remain intact. No prior test or snapshot was removed or updated. Web/Playwright discovery remains unchanged.
+
+## Additional Phase 5C characterization
+
+Three assessment schema ownership cases and 33 tests in `apps/api/src/assessment/assessment.contracts.spec.ts` increase discovery to 41 API suites/359 tests. The new tests protect Gemini boundaries, quiz publishing/loading, scoring and submit side effects. The standalone DTO fixture explicitly initializes reflect-metadata; all prior assertions and 23 snapshots remain intact. Web/Playwright discovery is unchanged.
