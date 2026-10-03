@@ -81,3 +81,7 @@ apps/web/e2e\roles-and-learning.spec.ts
 ## Additional Phase 4A characterization
 
 `apps/api/src/courses/courses.upload-lifecycle.spec.ts` adds 23 lifecycle tests through the existing LearningService interface. `apps/api/src/storage/object-storage.multipart.spec.ts` adds 12 storage boundary tests. One concurrent replacement/rollback case is added to the existing video-removal suite. API discovery is now 37 suites and 225 tests; all prior suites and 23 snapshots remain in place. Web remains 21 files/80 tests; Playwright remains 19 passed/3 intentional mobile role skips.
+
+## Additional Phase 4B characterization
+
+`apps/api/src/courses/courses.enrolment-access.spec.ts` adds 53 tests: 48 access/enrolment/learning matrix cases, three list/progress fixtures, and two persistence/notification failures. API discovery is now 38 suites and 278 tests; prior suites, snapshots, and web/E2E discovery remain in place.
