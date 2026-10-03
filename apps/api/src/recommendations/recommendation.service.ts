@@ -1,14 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { QuizAttempt } from '../assessment/schemas/quiz-attempt.schema';
+import { User } from '../auth/schemas/user.schema';
 import { AuthUser } from '../common';
-import {
-  Course,
-  Enrolment,
-  LessonProgress,
-  QuizAttempt,
-  User,
-} from '../schemas';
+import { Course } from '../courses/schemas/course.schema';
+import { Enrolment } from '../courses/schemas/enrolment.schema';
+import { LessonProgress } from '../courses/schemas/lesson-progress.schema';
 import {
   assessmentGapFromAttempts,
   levelFit,
