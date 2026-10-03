@@ -7,11 +7,11 @@ import { LearningProgressController } from './controllers/learning-progress.cont
 import { LearningController } from './controllers/learning.controller';
 import { MyLearningProgressController } from './controllers/my-learning-progress.controller';
 import { PaymentController } from './controllers/payment.controller';
-import { LearningService } from './courses.service';
-import { LearningProgressService } from './learning-progress.service';
 import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
+import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
+import { LearningProgressService } from './services/learning-progress.service';
 
 @Module({
   imports: [DatabaseModule, StorageModule, NotificationsModule],

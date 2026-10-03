@@ -1,9 +1,9 @@
+import { Types } from 'mongoose';
 import {
   CourseAccessDeniedException,
   LessonNotFoundException,
 } from '../common/exceptions';
-import { Types } from 'mongoose';
-import { LearningProgressService } from './learning-progress.service';
+import { LearningProgressService } from './services/learning-progress.service';
 
 type Entry = {
   userId: Types.ObjectId;

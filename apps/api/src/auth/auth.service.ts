@@ -26,27 +26,6 @@ import { createHash, randomBytes } from 'crypto';
 import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import { Model, Types } from 'mongoose';
-import { googleAuthConfigured } from '../config';
-import { EmailService } from '../email/email.service';
-import {
-  Answer,
-  Course,
-  CourseProgress,
-  DIFFICULTIES,
-  Enrolment,
-  LessonProgress,
-  Level,
-  Question,
-  Quiz,
-  QuizAttempt,
-  RefreshSession,
-  Tag,
-  User,
-  NotificationType,
-} from '../schemas';
-import { ObjectStorageService } from '../storage/object-storage.service';
-import { summarizeLessonProgress } from '../courses/learning-progress';
-import { NotificationsService } from '../notifications/notifications.service';
 import {
   AccountUnavailableException,
   EmailAlreadyExistsException,
@@ -59,6 +38,27 @@ import {
   MemberProfileNotFoundException,
   TutorProfileNotFoundException,
 } from '../common/exceptions';
+import { googleAuthConfigured } from '../config';
+import { summarizeLessonProgress } from '../courses/utils/learning-progress';
+import { EmailService } from '../email/email.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import {
+  Answer,
+  Course,
+  CourseProgress,
+  DIFFICULTIES,
+  Enrolment,
+  LessonProgress,
+  Level,
+  NotificationType,
+  Question,
+  Quiz,
+  QuizAttempt,
+  RefreshSession,
+  Tag,
+  User,
+} from '../schemas';
+import { ObjectStorageService } from '../storage/object-storage.service';
 
 export class RegisterDto {
   @IsString() @Length(2, 80) displayName!: string;

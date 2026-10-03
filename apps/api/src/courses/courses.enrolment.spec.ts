@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { LearningService } from './courses.service';
 import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
+import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
 
 describe('LearningService free enrolment notifications', () => {

@@ -7,7 +7,7 @@ import {
   Roles,
   RolesGuard,
 } from '../../common';
-import { LearningProgressService } from '../learning-progress.service';
+import { LearningProgressService } from '../services/learning-progress.service';
 
 
 

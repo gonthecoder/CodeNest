@@ -9,7 +9,7 @@ import {
   RolesGuard,
 } from '../../common';
 import { CurrentLessonDto, LessonCompletionDto } from '../dto/progress.dto';
-import { LearningProgressService } from '../learning-progress.service';
+import { LearningProgressService } from '../services/learning-progress.service';
 
 
 

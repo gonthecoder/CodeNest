@@ -10,7 +10,7 @@ import {
   LessonProgress,
   NotificationType,
 } from '../../schemas';
-import { summarizeLessonProgress } from '../learning-progress';
+import { summarizeLessonProgress } from '../utils/learning-progress';
 
 @Injectable()
 export class EnrolmentService {

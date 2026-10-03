@@ -1,4 +1,4 @@
-import { summarizeLessonProgress } from './learning-progress';
+import { summarizeLessonProgress } from './utils/learning-progress';
 
 describe('course progress summary', () => {
   it('ignores completed progress for lessons removed from the course', () => {

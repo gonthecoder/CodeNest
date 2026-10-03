@@ -1,14 +1,14 @@
-import { strict as assert } from 'node:assert';
 import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
-import { createConnection, Model, Types } from 'mongoose';
+import { Model, Types, createConnection } from 'mongoose';
+import { strict as assert } from 'node:assert';
 import Stripe from 'stripe';
 import { AppModule } from '../app.module';
 import { NotificationsService } from '../notifications/notifications.service';
-import { LearningService } from './courses.service';
 import { Course } from './schemas/course.schema';
 import { Enrolment } from './schemas/enrolment.schema';
 import { Payment } from './schemas/payment.schema';
+import { LearningService } from './services/courses.service';
 
 // Standalone integration check: requires an explicitly selected disposable replica set.
 // It is outside Jest's unit-test naming pattern and never silently skips.

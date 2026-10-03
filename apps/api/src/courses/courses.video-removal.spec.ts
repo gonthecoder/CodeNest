@@ -3,9 +3,9 @@ import { GUARDS_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { Types } from 'mongoose';
 import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../common';
 import { LearningController } from './controllers/learning.controller';
-import { LearningService } from './courses.service';
 import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
+import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
 
 describe('LearningService lesson video removal', () => {
