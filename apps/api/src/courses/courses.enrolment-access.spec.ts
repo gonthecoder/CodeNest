@@ -37,13 +37,22 @@ describe('Course enrolment and access contracts', () => {
       tutorId,
       status: 'published',
       priceCents: 0,
-      modules: [{ lessons: [{ _id: lessonId }, { _id: secondLessonId }] }],
+      modules: [
+        {
+          lessons: [
+            { _id: lessonId, storagePath: 'video.mp4' },
+            { _id: secondLessonId, storagePath: '' },
+          ],
+        },
+      ],
     };
     const courses = {
       findOne: jest.fn().mockResolvedValue(course),
-      findById: jest
-        .fn()
-        .mockReturnValue({ populate: jest.fn().mockResolvedValue(course) }),
+      findById: jest.fn().mockReturnValue(
+        Object.assign(Promise.resolve(course), {
+          populate: jest.fn().mockResolvedValue(course),
+        }),
+      ),
     };
     const enrolments = {
       exists: jest.fn().mockResolvedValue(false),
@@ -54,14 +63,28 @@ describe('Course enrolment and access contracts', () => {
     const notifications = {
       createNotification: jest.fn().mockResolvedValue(undefined),
     };
+    const signed = {
+      url: 'https://storage.example.test/signed',
+      expiresAt: new Date('2026-01-01T00:15:00Z'),
+    };
+    const storage = { signedGet: jest.fn().mockResolvedValue(signed) };
     const service = new LearningService(
       courses as never,
       {} as never,
       progress as never,
-      {} as never,
+      storage as never,
       notifications as never,
       {} as never,
-      new CourseUploadService(courses as never, {} as never),
+      new CourseUploadService(
+        courses as never,
+        storage as never,
+        new EnrolmentService(
+          courses as never,
+          enrolments as never,
+          progress as never,
+          notifications as never,
+        ),
+      ),
       new EnrolmentService(
         courses as never,
         enrolments as never,
@@ -82,7 +105,16 @@ describe('Course enrolment and access contracts', () => {
         ),
       ),
     );
-    return { course, courses, enrolments, progress, notifications, service };
+    return {
+      course,
+      courses,
+      enrolments,
+      progress,
+      notifications,
+      service,
+      storage,
+      signed,
+    };
   }
 
   it.each(matrix)(
@@ -146,6 +178,24 @@ describe('Course enrolment and access contracts', () => {
       if (status !== 'published' || priceCents || own) {
         expect(f.enrolments.updateOne).not.toHaveBeenCalled();
         expect(f.notifications.createNotification).not.toHaveBeenCalled();
+      }
+
+      const playback = f.service.videoUrl(
+        courseId.toString(),
+        lessonId.toString(),
+        actor,
+      );
+      if (!own && !enrolled) {
+        await expect(playback).rejects.toMatchObject({
+          code: 'LESSON_NOT_FOUND',
+        });
+        expect(f.storage.signedGet).not.toHaveBeenCalled();
+      } else {
+        await expect(playback).resolves.toEqual({
+          videoUrl: f.signed.url,
+          expiresAt: f.signed.expiresAt,
+        });
+        expect(f.storage.signedGet).toHaveBeenCalledWith('video.mp4');
       }
 
       const learning = f.service.learningCourse(courseId.toString(), actor);

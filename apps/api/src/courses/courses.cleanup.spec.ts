@@ -32,7 +32,16 @@ describe('LearningService course media cleanup', () => {
     storage as never,
     {} as never,
     progressTracking as never,
-    new CourseUploadService(courses as never, storage as never),
+    new CourseUploadService(
+      courses as never,
+      storage as never,
+      new EnrolmentService(
+        courses as never,
+        {} as never,
+        progress as never,
+        {} as never,
+      ),
+    ),
     new EnrolmentService(
       courses as never,
       {} as never,

@@ -29,7 +29,16 @@ describe('LearningService free enrolment notifications', () => {
     {} as never,
     notifications as never,
     {} as never,
-    new CourseUploadService(courses as never, {} as never),
+    new CourseUploadService(
+      courses as never,
+      {} as never,
+      new EnrolmentService(
+        courses as never,
+        enrolments as never,
+        progress as never,
+        notifications as never,
+      ),
+    ),
     new EnrolmentService(
       courses as never,
       enrolments as never,

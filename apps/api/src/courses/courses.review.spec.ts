@@ -24,7 +24,16 @@ describe('LearningService course review submission', () => {
     storage as never,
     notifications as never,
     {} as never,
-    new CourseUploadService(courses as never, storage as never),
+    new CourseUploadService(
+      courses as never,
+      storage as never,
+      new EnrolmentService(
+        courses as never,
+        {} as never,
+        progress as never,
+        notifications as never,
+      ),
+    ),
     new EnrolmentService(
       courses as never,
       {} as never,

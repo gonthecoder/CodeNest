@@ -1,16 +1,10 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuthUser, assertOwner } from '../common';
 import {
   CourseAccessDeniedException,
   CourseNotFoundException,
-  LessonNotFoundException,
 } from '../common/exceptions';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Course, LessonProgress, NotificationType, Tag } from '../schemas';
@@ -345,16 +339,7 @@ export class LearningService {
   }
 
   async videoUrl(courseId: string, lessonId: string, user: AuthUser) {
-    const course = await this.courses.findById(courseId);
-    if (!course || !(await this.hasCourseAccess(course, user)))
-      throw new LessonNotFoundException(lessonId);
-    const lesson = course.modules
-      .flatMap((module) => module.lessons)
-      .find((item) => item._id?.toString() === lessonId);
-    if (!lesson?.storagePath)
-      throw new NotFoundException('This lesson has no uploaded video yet.');
-    const signed = await this.storage.signedGet(lesson.storagePath);
-    return { videoUrl: signed.url, expiresAt: signed.expiresAt };
+    return this.courseUploads.videoUrl(courseId, lessonId, user);
   }
 
   async checkout(courseId: string, user: AuthUser) {

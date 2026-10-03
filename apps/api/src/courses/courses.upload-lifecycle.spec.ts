@@ -58,7 +58,16 @@ describe('Course upload lifecycle contracts', () => {
       storage as never,
       {} as never,
       {} as never,
-      new CourseUploadService(courses as never, storage as never),
+      new CourseUploadService(
+        courses as never,
+        storage as never,
+        new EnrolmentService(
+          courses as never,
+          {} as never,
+          {} as never,
+          {} as never,
+        ),
+      ),
       new EnrolmentService(
         courses as never,
         {} as never,

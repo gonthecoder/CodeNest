@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -18,6 +19,7 @@ import {
   PartNumbersDto,
   UploadDto,
 } from '../dto/upload.dto';
+import { EnrolmentService } from './enrolment.service';
 
 @Injectable()
 export class CourseUploadService {
@@ -25,6 +27,7 @@ export class CourseUploadService {
   constructor(
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     private readonly storage: ObjectStorageService,
+    private readonly courseEnrolments: EnrolmentService,
   ) {}
 
   private async ownedLesson(
@@ -199,6 +202,19 @@ export class CourseUploadService {
       throw error;
     }
     return { message: 'Lesson video removed.' };
+  }
+
+  async videoUrl(courseId: string, lessonId: string, user: AuthUser) {
+    const course = await this.courses.findById(courseId);
+    if (!course || !(await this.courseEnrolments.hasCourseAccess(course, user)))
+      throw new LessonNotFoundException(lessonId);
+    const lesson = course.modules
+      .flatMap((module) => module.lessons)
+      .find((item) => item._id?.toString() === lessonId);
+    if (!lesson?.storagePath)
+      throw new NotFoundException('This lesson has no uploaded video yet.');
+    const signed = await this.storage.signedGet(lesson.storagePath);
+    return { videoUrl: signed.url, expiresAt: signed.expiresAt };
   }
 }
 

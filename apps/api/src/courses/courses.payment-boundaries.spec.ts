@@ -101,7 +101,16 @@ describe('Course payment boundary contracts', () => {
       {} as never,
       notifications as never,
       {} as never,
-      new CourseUploadService(courses as never, {} as never),
+      new CourseUploadService(
+        courses as never,
+        {} as never,
+        new EnrolmentService(
+          courses as never,
+          enrolments as never,
+          {} as never,
+          notifications as never,
+        ),
+      ),
       new EnrolmentService(
         courses as never,
         enrolments as never,
