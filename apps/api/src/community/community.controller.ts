@@ -18,15 +18,15 @@ import {
   JwtAuthGuard,
   ParseMongoIdPipe,
 } from '../common';
+import { CommunityService } from './community.service';
 import {
   AnswerDto,
   CommentDto,
-  CommunityService,
   ListQuery,
   QuestionDto,
   ReportDto,
   VoteDto,
-} from './community.service';
+} from './dto/community.dto';
 @ApiTags('community')
 @Controller()
 export class CommunityController {

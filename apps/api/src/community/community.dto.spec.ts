@@ -1,6 +1,7 @@
+import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { ListQuery, QuestionDto, VoteDto } from './community.service';
+import { ListQuery, QuestionDto, VoteDto } from './dto/community.dto';
 
 describe('community DTO validation', () => {
   it('rejects duplicate or malformed tag ids', async () => {

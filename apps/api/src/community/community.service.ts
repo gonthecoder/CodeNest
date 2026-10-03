@@ -4,55 +4,25 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Type } from 'class-transformer';
-import {
-  ArrayNotEmpty,
-  ArrayUnique,
-  IsArray,
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Length,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
 import { FilterQuery, Model, Types } from 'mongoose';
-import { assertOwner, assertOwnerOrAdmin, AuthUser } from '../common';
-import { Answer, Comment, Question, Report, Tag, Vote } from '../schemas';
-import { NotificationType } from '../schemas';
+import { AuthUser, assertOwner, assertOwnerOrAdmin } from '../common';
 import { NotificationsService } from '../notifications/notifications.service';
-
-export class QuestionDto {
-  @IsString() @Length(8, 180) title!: string;
-  @IsString() @Length(12, 12000) body!: string;
-  @IsArray()
-  @ArrayNotEmpty()
-  @ArrayUnique()
-  @IsMongoId({ each: true })
-  tagIds!: string[];
-}
-export class AnswerDto {
-  @IsString() @Length(2, 12000) body!: string;
-}
-export class CommentDto {
-  @IsString() @Length(1, 1200) body!: string;
-}
-export class VoteDto {
-  @IsInt() @IsIn([-1, 1]) value!: -1 | 1;
-}
-export class ReportDto {
-  @IsString() @Length(4, 500) reason!: string;
-}
-export class ListQuery {
-  @IsOptional() @IsString() @MaxLength(160) q?: string;
-  @IsOptional() @IsMongoId() tag?: string;
-  @IsOptional() @IsIn(['newest', 'votes', 'unanswered']) sort?:
-    'newest' | 'votes' | 'unanswered';
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) page?: number;
-}
+import {
+  Answer,
+  Comment,
+  NotificationType,
+  Question,
+  Report,
+  Tag,
+  Vote,
+} from '../schemas';
+import {
+  AnswerDto,
+  CommentDto,
+  ListQuery,
+  QuestionDto,
+  ReportDto,
+} from './dto/community.dto';
 
 @Injectable()
 export class CommunityService {

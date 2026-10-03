@@ -45,7 +45,7 @@ import {
   QuestionDto,
   ReportDto,
   VoteDto,
-} from '../community/community.service';
+} from '../community/dto/community.dto';
 import { EnrolmentController } from '../courses/controllers/enrolment.controller';
 import { LearningProgressController } from '../courses/controllers/learning-progress.controller';
 import { LearningController } from '../courses/controllers/learning.controller';
