@@ -89,3 +89,7 @@ apps/web/e2e\roles-and-learning.spec.ts
 ## Additional Phase 4C characterization
 
 `apps/api/src/courses/courses.payment-boundaries.spec.ts` adds 27 tests; API discovery is now 39 suites/305 tests. Three additional real transaction/replay checks run outside Jest in `apps/api/src/courses/courses.payment-transaction.integration.ts`. With `REFACTOR_TEST_MONGODB_URI` set explicitly to a loopback disposable `codenest_refactor_test_*` replica-set database, run `pnpm --filter @codenest/api exec ts-node src/courses/courses.payment-transaction.integration.ts`. This command fails when prerequisites are missing. It creates and drops its own uniquely named transaction-fixture database, never the supplied base database. No live Stripe service is contacted. Existing snapshots and web/E2E discovery remain intact.
+
+## Additional Phase 5A characterization
+
+Two auth schema ownership cases preserve User/RefreshSession identity. `apps/api/src/auth/auth.profile-overview.spec.ts` adds ten tests protecting cross-domain profile aggregation, queries, response/privacy, fallbacks and community contribution presentation before extraction. API discovery is now 40 suites/317 tests; all prior tests and 23 snapshots remain in place. Web and Playwright discovery are unchanged.
