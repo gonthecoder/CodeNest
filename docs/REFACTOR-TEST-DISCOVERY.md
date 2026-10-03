@@ -77,3 +77,7 @@ apps/web/e2e\roles-and-learning.spec.ts
 ## Additional Phase 2 characterization
 
 `apps/api/src/architecture/schema-ownership.spec.ts` checks that canonical sources and the compatibility barrel export the same runtime instances. The existing module-wiring suite additionally verifies that all 18 registered models use those exact schema instances. This adds one API suite; existing suites and snapshots remain in place.
+
+## Additional Phase 4A characterization
+
+`apps/api/src/courses/courses.upload-lifecycle.spec.ts` adds 23 lifecycle tests through the existing LearningService interface. `apps/api/src/storage/object-storage.multipart.spec.ts` adds 12 storage boundary tests. One concurrent replacement/rollback case is added to the existing video-removal suite. API discovery is now 37 suites and 225 tests; all prior suites and 23 snapshots remain in place. Web remains 21 files/80 tests; Playwright remains 19 passed/3 intentional mobile role skips.

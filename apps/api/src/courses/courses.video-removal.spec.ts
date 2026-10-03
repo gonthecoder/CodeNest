@@ -174,6 +174,23 @@ describe('LearningService lesson video removal', () => {
     ).rejects.toThrow('R2 unavailable');
   });
 
+  it('keeps a concurrent replacement when deletion fails and rollback sees a changed path', async () => {
+    storage.delete.mockImplementation(async () => {
+      lesson.storagePath = 'concurrent-replacement.mp4';
+      throw new Error('R2 unavailable');
+    });
+    await expect(
+      service.removeVideo(courseId.toString(), lessonId.toString(), user),
+    ).rejects.toThrow('R2 unavailable');
+    expect(lesson.storagePath).toBe('concurrent-replacement.mp4');
+    expect(courses.updateOne).toHaveBeenCalledTimes(2);
+    expect(courses.updateOne).toHaveBeenLastCalledWith(
+      { _id: courseId.toString() },
+      { $set: { 'modules.$[].lessons.$[lesson].storagePath': path } },
+      { arrayFilters: [{ 'lesson._id': lessonId, 'lesson.storagePath': '' }] },
+    );
+  });
+
   it('rejects another tutor before touching the lesson or R2', async () => {
     await expect(
       service.removeVideo(courseId.toString(), lessonId.toString(), {
