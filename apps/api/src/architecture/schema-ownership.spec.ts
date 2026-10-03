@@ -1,4 +1,6 @@
 import * as sharedTypes from '../common/types/domain.types';
+import * as userSchemas from '../auth/schemas/user.schema';
+import * as refreshSessionSchemas from '../auth/schemas/refresh-session.schema';
 import * as courseSchemas from '../courses/schemas/course.schema';
 import * as courseProgressSchemas from '../courses/schemas/course-progress.schema';
 import * as enrolmentSchemas from '../courses/schemas/enrolment.schema';
@@ -16,6 +18,8 @@ describe('Canonical schema ownership during compatibility transition', () => {
     ['lesson progress schemas', lessonProgressSchemas] as const,
     ['payment schemas', paymentSchemas] as const,
     ['media upload schemas', mediaUploadSchemas] as const,
+    ['user schemas', userSchemas] as const,
+    ['refresh session schemas', refreshSessionSchemas] as const,
   ])(
     're-exports the same runtime instances from %s',
     (_name, source) => {

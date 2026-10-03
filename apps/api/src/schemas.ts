@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
-import { DIFFICULTIES, Level, Role } from './common/types/domain.types';
+import { SchemaTypes, Types } from 'mongoose';
+import { DIFFICULTIES, Level } from './common/types/domain.types';
 
 export enum NotificationType {
   QUESTION_ANSWERED = 'QUESTION_ANSWERED',
@@ -23,50 +23,6 @@ export enum NotificationType {
 
 export type NotificationEntityType =
   'question' | 'course' | 'quiz' | 'payment' | 'recommendation' | 'system';
-
-@Schema({ timestamps: true })
-export class User {
-  @Prop({ required: true, trim: true, maxlength: 80 }) displayName!: string;
-  @Prop({ required: true, unique: true, lowercase: true, trim: true })
-  email!: string;
-  @Prop() passwordHash?: string;
-  @Prop({ default: false }) emailVerified!: boolean;
-  @Prop({ enum: ['student', 'tutor', 'admin'], default: 'student' })
-  role!: Role;
-  @Prop({ enum: ['student', 'tutor'], default: 'student' }) requestedRole!:
-    'student' | 'tutor';
-  @Prop({ enum: ['none', 'pending', 'approved', 'rejected'], default: 'none' })
-  tutorApproval!: string;
-  @Prop({ type: [{ type: SchemaTypes.ObjectId, ref: 'Tag' }], default: [] })
-  followedTags!: Types.ObjectId[];
-  @Prop({ enum: DIFFICULTIES, default: 'beginner' }) skillLevel!: Level;
-  @Prop({ default: '', trim: true, maxlength: 600 }) shortBio!: string;
-  @Prop({ default: '', trim: true, maxlength: 160 }) institution!: string;
-  @Prop({ default: '', trim: true, maxlength: 160 }) fieldOfStudy!: string;
-  @Prop({ type: [String], default: [] }) areasOfExpertise!: string[];
-  @Prop({ default: '', maxlength: 500 }) avatarPath!: string;
-  @Prop() googleId?: string;
-  @Prop({ default: false }) deactivated!: boolean;
-}
-export type UserDocument = HydratedDocument<User>;
-export const UserSchema = SchemaFactory.createForClass(User);
-
-@Schema({ timestamps: true })
-export class RefreshSession {
-  @Prop({
-    type: SchemaTypes.ObjectId,
-    ref: 'User',
-    required: true,
-    index: true,
-  })
-  userId!: Types.ObjectId;
-  @Prop({ required: true, unique: true }) tokenHash!: string;
-  @Prop({ required: true }) expiresAt!: Date;
-  @Prop() revokedAt?: Date;
-}
-export const RefreshSessionSchema =
-  SchemaFactory.createForClass(RefreshSession);
-RefreshSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 @Schema({ timestamps: true })
 export class Tag {
@@ -270,3 +226,8 @@ export { CourseProgress,CourseProgressSchema } from './courses/schemas/course-pr
 export { Payment,PaymentSchema } from './courses/schemas/payment.schema';
 
 export { MediaUpload,MediaUploadSchema } from './storage/schemas/media-upload.schema';
+
+export { User,UserSchema } from './auth/schemas/user.schema';
+export type { UserDocument } from './auth/schemas/user.schema';
+
+export { RefreshSession,RefreshSessionSchema } from './auth/schemas/refresh-session.schema';

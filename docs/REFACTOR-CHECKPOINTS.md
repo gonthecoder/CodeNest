@@ -33,6 +33,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 4D-1: playback access separation | Pass | 39/305 | 21/80 | 19/3 | phase-4d-1 |
 | 4D-2: course service and progress placement | Pass | 39/305 | 21/80 | 19/3 | phase-4d-2 |
 | 5A-1: auth DTO extraction | Pass | 39/305 | 21/80 | 19/3 | phase-5a-1 |
+| 5A-2: auth schemas | Pass | 39/307 | 21/80 | 19/3 | phase-5a-2 |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -101,3 +102,5 @@ Phase 4 course smoke used the actual REST API and isolated MongoDB with Student/
 Phase 4 is complete: course CRUD/curriculum orchestration stays in LearningService, which retains the original public facade; upload/playback, enrolment, and payment have separate providers without reverse facade dependencies. Progress algorithms, separate access rules, transaction boundaries, cleanup order, errors, and logging context are preserved. API contract changes: **None**. Business logic changes: **None**.
 
 Checkpoint 5A-1 moves nine auth DTOs into `auth/dto/authentication.dto.ts`, `profile.dto.ts`, and `avatar.dto.ts`. Controllers and the characterization registry import the same classes from their canonical files. Direct source comparison proves all DTO declarations, AuthService, GoogleFlowError, and GoogleErrorCode unchanged, normalizing line endings only. All five gate commands passed with unchanged discovery and 23 unchanged snapshots. Authentication, session/cookies, OAuth, email/password-reset, profile queries, and avatar behavior were not edited.
+
+Checkpoint 5A-2 moves User/UserDocument/UserSchema and RefreshSession/RefreshSessionSchema into separate `auth/schemas/` files with compatibility exports of the same canonical instances. Two ownership cases are added; central registration remains unchanged and resolves all 18 exact schema instances. All 34 remaining schema/type/index statements from the previous checkpoint occur exactly once unchanged in canonical sources, including the refresh-session TTL. The migration-created Google ID index is not added to UserSchema, and no migration/index synchronization was run. All five commands passed with 39 API suites/307 tests, 23 unchanged snapshots, and unchanged web/E2E discovery.
