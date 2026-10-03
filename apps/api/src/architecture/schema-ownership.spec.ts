@@ -1,3 +1,8 @@
+import type { DynamicModule, FactoryProvider, Type } from '@nestjs/common';
+import { MODULE_METADATA } from '@nestjs/common/constants';
+import { SchemaFactory } from '@nestjs/mongoose';
+import { Schema, createConnection } from 'mongoose';
+import { DatabaseModule } from '../database/database.module';
 import * as notificationTypes from '../notifications/types/notification.types';
 import * as notificationSchemas from '../notifications/schemas/notification.schema';
 import * as sharedTypes from '../common/types/domain.types';
@@ -17,10 +22,26 @@ import * as enrolmentSchemas from '../courses/schemas/enrolment.schema';
 import * as lessonProgressSchemas from '../courses/schemas/lesson-progress.schema';
 import * as paymentSchemas from '../courses/schemas/payment.schema';
 import * as tagSchemas from '../database/schemas/tag.schema';
-import * as legacySchemas from '../schemas';
 import * as mediaUploadSchemas from '../storage/schemas/media-upload.schema';
 
-describe('Canonical schema ownership during compatibility transition', () => {
+describe('Canonical schema ownership and centralized model registration', () => {
+  const connection = createConnection();
+
+  beforeAll(() => {
+    const featureModules = Reflect.getMetadata(
+      MODULE_METADATA.IMPORTS,
+      DatabaseModule,
+    ) as DynamicModule[];
+    for (const feature of featureModules)
+      for (const provider of feature.providers || [])
+        if (typeof provider === 'object' && 'useFactory' in provider)
+          (provider as FactoryProvider).useFactory(connection);
+  });
+
+  afterAll(async () => {
+    await connection.close();
+  });
+
   it.each([
     ['shared types', sharedTypes] as const,
     ['notification types', notificationTypes] as const,
@@ -42,13 +63,42 @@ describe('Canonical schema ownership during compatibility transition', () => {
     ['question bank schema', questionBankSchemas] as const,
     ['quiz schema', quizSchemas] as const,
     ['quiz attempt schema', quizAttemptSchemas] as const,
-  ])(
-    're-exports the same runtime instances from %s',
-    (_name, source) => {
-      expect(Object.keys(source).length).toBeGreaterThan(0);
-      for (const [name, value] of Object.entries(source)) {
-        expect((legacySchemas as Record<string, unknown>)[name]).toBe(value);
-      }
-    },
-  );
+  ])('registers the canonical runtime contracts from %s', (_name, source) => {
+    expect(Object.keys(source).length).toBeGreaterThan(0);
+    expect(Object.keys(connection.models)).toHaveLength(18);
+    const registeredSchemas = Object.values(connection.models).map(
+      (model) => model.schema,
+    );
+    const modules = connection.models.Course.schema.path(
+      'modules',
+    ) as Schema.Types.DocumentArray;
+    const lessons = modules.schema.path(
+      'lessons',
+    ) as Schema.Types.DocumentArray;
+    for (const [name, value] of Object.entries(source)) {
+      if (value instanceof Schema)
+        expect([
+          ...registeredSchemas,
+          modules.schema,
+          lessons.schema,
+        ]).toContain(value);
+      else if (typeof value === 'function') {
+        const schema = (source as Record<string, unknown>)[
+          `${value.name}Schema`
+        ] as Schema;
+        expect(schema).toBeInstanceOf(Schema);
+        expect(
+          SchemaFactory.createForClass(value as Type<unknown>).obj,
+        ).toEqual(schema.obj);
+      } else if (name === 'DIFFICULTIES')
+        expect(
+          connection.models.Course.schema.path('difficulty').options.enum,
+        ).toEqual(value);
+      else if (name === 'NotificationType')
+        expect(
+          connection.models.Notification.schema.path('type').options.enum,
+        ).toEqual(value);
+      else throw new Error(`Unexpected canonical export: ${name}`);
+    }
+  });
 });

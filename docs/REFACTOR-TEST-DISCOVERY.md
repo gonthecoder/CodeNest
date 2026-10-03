@@ -109,3 +109,7 @@ Notification enum/schema ownership adds two cases. `apps/api/src/notifications/n
 ## Additional Phase 5F characterization
 
 `apps/api/src/admin/admin.tags.spec.ts` adds 12 cases and `admin.moderation.spec.ts` adds 21 cases. Three additional cases in the existing user suite protect session revocation ordering and failures. API discovery is now 44 suites/430 tests, with all original assertions, 23 snapshots and web/Playwright discovery retained. Production code was unchanged at this characterization checkpoint.
+
+## Phase 6B canonical ownership checks
+
+The 20 cases in `architecture/schema-ownership.spec.ts` replace the temporary compatibility-barrel identity assertion with checks of DatabaseModule's actual model-provider factories on an unconnected Mongoose connection. They preserve all ownership cases while checking the 18 registered schema instances, two embedded schemas, class decorator definitions and runtime enums. No database is contacted by this suite. Discovery remains 44 API suites/430 tests, 21 web files/80 tests, and two Playwright specifications (19 passed/3 intentional mobile role skips); all 23 contract snapshots are unchanged.
