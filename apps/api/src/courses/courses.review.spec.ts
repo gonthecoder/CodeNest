@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { LearningService } from './courses.service';
 import { CourseUploadService } from './services/course-upload.service';
+import { EnrolmentService } from './services/enrolment.service';
 
 describe('LearningService course review submission', () => {
   const tutorId = new Types.ObjectId();
@@ -26,6 +27,12 @@ describe('LearningService course review submission', () => {
     notifications as never,
     {} as never,
     new CourseUploadService(courses as never, storage as never),
+    new EnrolmentService(
+      courses as never,
+      {} as never,
+      progress as never,
+      notifications as never,
+    ),
   );
 
   beforeEach(() => {

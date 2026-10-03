@@ -10,6 +10,7 @@ import { PaymentController } from './controllers/payment.controller';
 import { LearningService } from './courses.service';
 import { LearningProgressService } from './learning-progress.service';
 import { CourseUploadService } from './services/course-upload.service';
+import { EnrolmentService } from './services/enrolment.service';
 
 @Module({
   imports: [DatabaseModule, StorageModule, NotificationsModule],
@@ -20,7 +21,12 @@ import { CourseUploadService } from './services/course-upload.service';
     EnrolmentController,
     PaymentController,
   ],
-  providers: [LearningService, LearningProgressService, CourseUploadService],
+  providers: [
+    LearningService,
+    LearningProgressService,
+    CourseUploadService,
+    EnrolmentService,
+  ],
   exports: [LearningService, LearningProgressService],
 })
 export class CoursesModule {}

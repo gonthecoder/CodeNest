@@ -13,6 +13,7 @@ import { CommunityService } from '../community/community.service';
 import { LearningService } from '../courses/courses.service';
 import { LearningProgressService } from '../courses/learning-progress.service';
 import { CourseUploadService } from '../courses/services/course-upload.service';
+import { EnrolmentService } from '../courses/services/enrolment.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RecommendationService } from '../recommendations/recommendation.service';
 import * as registeredSchemas from '../schemas';
@@ -63,6 +64,7 @@ describe('Nest feature/provider wiring', () => {
         LearningService,
         LearningProgressService,
         CourseUploadService,
+        EnrolmentService,
         AuthService,
         AssessmentService,
         RecommendationService,

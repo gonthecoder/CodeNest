@@ -6,6 +6,7 @@ import {
 } from '../common/exceptions';
 import { LearningService } from './courses.service';
 import { CourseUploadService } from './services/course-upload.service';
+import { EnrolmentService } from './services/enrolment.service';
 
 const checkoutEvent = (payment: {
   userId: Types.ObjectId;
@@ -63,6 +64,12 @@ describe('Stripe webhook fulfilment', () => {
     notifications as never,
     {} as never,
     new CourseUploadService(courses as never, {} as never),
+    new EnrolmentService(
+      courses as never,
+      enrolments as never,
+      {} as never,
+      notifications as never,
+    ),
   );
 
   beforeEach(() => {

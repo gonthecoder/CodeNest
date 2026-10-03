@@ -5,6 +5,7 @@ import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../common';
 import { LearningController } from './controllers/learning.controller';
 import { LearningService } from './courses.service';
 import { CourseUploadService } from './services/course-upload.service';
+import { EnrolmentService } from './services/enrolment.service';
 
 describe('LearningService lesson video removal', () => {
   const tutorId = new Types.ObjectId();
@@ -29,6 +30,12 @@ describe('LearningService lesson video removal', () => {
     {} as never,
     {} as never,
     new CourseUploadService(courses as never, storage as never),
+    new EnrolmentService(
+      courses as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    ),
   );
   const lesson = {
     _id: lessonId,
