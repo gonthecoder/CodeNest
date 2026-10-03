@@ -72,7 +72,6 @@ function fixture(targetType = 'answer') {
     }),
   };
   const service = new AdminService(
-    {} as never,
     reports as never,
     questions as never,
     answers as never,

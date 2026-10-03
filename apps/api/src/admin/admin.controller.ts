@@ -31,6 +31,7 @@ import {
   UpdateTagDto,
   UpdateUserStatusDto,
 } from './dto/admin.dto';
+import { AdminTagsService } from './services/admin-tags.service';
 import { AdminUsersService } from './services/admin-users.service';
 @ApiTags('admin')
 @ApiBearerAuth()
@@ -42,6 +43,7 @@ export class AdminController {
     private readonly admin: AdminService,
     private readonly adminCourses: AdminCoursesService,
     private readonly adminUsers: AdminUsersService,
+    private readonly adminTags: AdminTagsService,
   ) {}
   @Get('tutor-requests') tutors() {
     return this.adminUsers.tutors();
@@ -74,16 +76,16 @@ export class AdminController {
     return this.adminCourses.moderate(id, dto.action, dto.note, user.id);
   }
   @Get('tags') tags() {
-    return this.admin.tagsList();
+    return this.adminTags.tagsList();
   }
   @Post('tags') createTag(@Body() dto: TagDto) {
-    return this.admin.createTag(dto);
+    return this.adminTags.createTag(dto);
   }
   @Patch('tags/:id') updateTag(
     @Param('id', ParseMongoIdPipe) id: string,
     @Body() dto: UpdateTagDto,
   ) {
-    return this.admin.updateTag(id, dto);
+    return this.adminTags.updateTag(id, dto);
   }
   @Get('reports') reports() {
     return this.admin.reportsList();

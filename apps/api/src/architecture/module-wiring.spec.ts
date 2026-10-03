@@ -5,6 +5,7 @@ import { Types, createConnection } from 'mongoose';
 import type { AddressInfo } from 'node:net';
 import { AdminCoursesService } from '../admin/admin-courses.service';
 import { AdminService } from '../admin/admin.service';
+import { AdminTagsService } from '../admin/services/admin-tags.service';
 import { AdminUsersService } from '../admin/services/admin-users.service';
 import { AppModule } from '../app.module';
 import { AssessmentService } from '../assessment/services/assessment.service';
@@ -81,6 +82,7 @@ describe('Nest feature/provider wiring', () => {
         ObjectStorageService,
         AdminService,
         AdminCoursesService,
+        AdminTagsService,
         AdminUsersService,
         CommunityService,
       ])

@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { AdminService } from './admin.service';
+import { AdminTagsService } from './services/admin-tags.service';
 
 const dto = {
   slug: 'JavaScript',
@@ -8,12 +8,8 @@ const dto = {
 };
 function fixture() {
   const tags = { find: jest.fn(), create: jest.fn(), findById: jest.fn() };
-  const service = new AdminService(
+  const service = new AdminTagsService(
     tags as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
   );
   return { tags, service };
 }
