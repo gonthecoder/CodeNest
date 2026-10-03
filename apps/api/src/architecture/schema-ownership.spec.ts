@@ -1,4 +1,7 @@
 import * as sharedTypes from '../common/types/domain.types';
+import * as questionBankSchemas from '../assessment/schemas/question-bank-item.schema';
+import * as quizSchemas from '../assessment/schemas/quiz.schema';
+import * as quizAttemptSchemas from '../assessment/schemas/quiz-attempt.schema';
 import * as questionSchemas from '../community/schemas/question.schema';
 import * as answerSchemas from '../community/schemas/answer.schema';
 import * as commentSchemas from '../community/schemas/comment.schema';
@@ -32,6 +35,9 @@ describe('Canonical schema ownership during compatibility transition', () => {
     ['comment schema', commentSchemas] as const,
     ['vote schema', voteSchemas] as const,
     ['report schema', reportSchemas] as const,
+    ['question bank schema', questionBankSchemas] as const,
+    ['quiz schema', quizSchemas] as const,
+    ['quiz attempt schema', quizAttemptSchemas] as const,
   ])(
     're-exports the same runtime instances from %s',
     (_name, source) => {

@@ -1,6 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-import { DIFFICULTIES, Level } from './common/types/domain.types';
 
 export enum NotificationType {
   QUESTION_ANSWERED = 'QUESTION_ANSWERED',
@@ -23,72 +22,6 @@ export enum NotificationType {
 
 export type NotificationEntityType =
   'question' | 'course' | 'quiz' | 'payment' | 'recommendation' | 'system';
-
-@Schema({ timestamps: true })
-export class QuestionBankItem {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  tutorId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Course' })
-  courseId?: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Tag', required: true })
-  tagId!: Types.ObjectId;
-  @Prop({ required: true, maxlength: 300 }) learningOutcome!: string;
-  @Prop({ enum: DIFFICULTIES, required: true }) difficulty!: Level;
-  @Prop({ required: true, maxlength: 1200 }) stem!: string;
-  @Prop({
-    type: [String],
-    required: true,
-    validate: (options: string[]) => options.length === 4,
-  })
-  options!: string[];
-  @Prop({ min: 0, max: 3, required: true }) answerIndex!: number;
-  @Prop({ required: true, maxlength: 1600 }) explanation!: string;
-  @Prop({ enum: ['draft', 'approved', 'rejected'], default: 'draft' })
-  status!: string;
-  @Prop({ enum: ['gemini', 'seed'], default: 'gemini' }) source!: string;
-}
-export const QuestionBankItemSchema =
-  SchemaFactory.createForClass(QuestionBankItem);
-
-@Schema({ timestamps: true })
-export class Quiz {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  tutorId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Course' })
-  courseId?: Types.ObjectId;
-  @Prop({ required: true, maxlength: 140 }) title!: string;
-  @Prop({ type: [{ type: SchemaTypes.ObjectId, ref: 'Tag' }], required: true })
-  tagIds!: Types.ObjectId[];
-  @Prop({
-    type: [{ type: SchemaTypes.ObjectId, ref: 'QuestionBankItem' }],
-    required: true,
-  })
-  questionIds!: Types.ObjectId[];
-  @Prop({ default: true }) published!: boolean;
-}
-export const QuizSchema = SchemaFactory.createForClass(Quiz);
-
-@Schema({ timestamps: true })
-export class QuizAttempt {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  studentId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Quiz', required: true })
-  quizId!: Types.ObjectId;
-  @Prop({
-    type: [
-      {
-        _id: false,
-        questionId: { type: SchemaTypes.ObjectId, required: true },
-        answerIndex: { type: Number, min: 0, max: 3, required: true },
-      },
-    ],
-    required: true,
-  })
-  answers!: { questionId: Types.ObjectId; answerIndex: number }[];
-  @Prop({ min: 0, max: 100, required: true }) score!: number;
-  @Prop({ type: Map, of: Number, default: {} }) tagScores!: Map<string, number>;
-}
-export const QuizAttemptSchema = SchemaFactory.createForClass(QuizAttempt);
 
 @Schema({ timestamps: true })
 export class Notification {
@@ -157,3 +90,9 @@ export { Comment,CommentSchema } from './community/schemas/comment.schema';
 export { Vote,VoteSchema } from './community/schemas/vote.schema';
 
 export { Report,ReportSchema } from './community/schemas/report.schema';
+
+export { QuestionBankItem,QuestionBankItemSchema } from './assessment/schemas/question-bank-item.schema';
+
+export { Quiz,QuizSchema } from './assessment/schemas/quiz.schema';
+
+export { QuizAttempt,QuizAttemptSchema } from './assessment/schemas/quiz-attempt.schema';
