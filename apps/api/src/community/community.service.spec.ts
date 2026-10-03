@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { CommunityService } from './community.service';
+import { CommunityService } from './services/community.service';
 
 describe('CommunityService accepted answers', () => {
   const questions = { findOne: jest.fn(), findByIdAndUpdate: jest.fn() };

@@ -10,7 +10,7 @@ import { AssessmentService } from '../assessment/assessment.service';
 import { AuthService } from '../auth/auth.service';
 import { ProfileOverviewService } from '../auth/services/profile-overview.service';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
-import { CommunityService } from '../community/community.service';
+import { CommunityService } from '../community/services/community.service';
 import { CoursePaymentService } from '../courses/services/course-payment.service';
 import { CourseUploadService } from '../courses/services/course-upload.service';
 import { LearningService } from '../courses/services/courses.service';

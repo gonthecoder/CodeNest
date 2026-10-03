@@ -37,7 +37,7 @@ import {
 } from '../auth/dto/authentication.dto';
 import { AvatarConfirmDto, AvatarUploadDto } from '../auth/dto/avatar.dto';
 import { ProfileDto } from '../auth/dto/profile.dto';
-import { CommunityController } from '../community/community.controller';
+import { CommunityController } from '../community/controllers/community.controller';
 import {
   AnswerDto,
   CommentDto,

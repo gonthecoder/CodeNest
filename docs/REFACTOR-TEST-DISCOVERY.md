@@ -93,3 +93,7 @@ apps/web/e2e\roles-and-learning.spec.ts
 ## Additional Phase 5A characterization
 
 Two auth schema ownership cases preserve User/RefreshSession identity. `apps/api/src/auth/auth.profile-overview.spec.ts` adds ten tests protecting cross-domain profile aggregation, queries, response/privacy, fallbacks and community contribution presentation before extraction. API discovery is now 40 suites/317 tests; all prior tests and 23 snapshots remain in place. Web and Playwright discovery are unchanged.
+
+## Additional Phase 5B characterization
+
+Six ownership cases protect shared Tag and the five community schema instances, increasing API tests to 323 across the same 40 suites. The standalone community DTO fixture explicitly initializes reflect-metadata after its service import becomes a direct DTO import; its assertions and expected values remain intact. No prior test or snapshot was removed or updated. Web/Playwright discovery remains unchanged.
