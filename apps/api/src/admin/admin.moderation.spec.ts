@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { AdminService } from './admin.service';
+import { AdminModerationService } from './services/admin-moderation.service';
 
 const id = (value: number) =>
   new Types.ObjectId(value.toString(16).padStart(24, '0'));
@@ -71,7 +71,7 @@ function fixture(targetType = 'answer') {
       events.push('comment-hide');
     }),
   };
-  const service = new AdminService(
+  const service = new AdminModerationService(
     reports as never,
     questions as never,
     answers as never,

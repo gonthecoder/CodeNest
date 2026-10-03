@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import { Types, createConnection } from 'mongoose';
 import type { AddressInfo } from 'node:net';
 import { AdminCoursesService } from '../admin/admin-courses.service';
-import { AdminService } from '../admin/admin.service';
+import { AdminModerationService } from '../admin/services/admin-moderation.service';
 import { AdminTagsService } from '../admin/services/admin-tags.service';
 import { AdminUsersService } from '../admin/services/admin-users.service';
 import { AppModule } from '../app.module';
@@ -80,8 +80,8 @@ describe('Nest feature/provider wiring', () => {
         NotificationsService,
         NotificationPresenterService,
         ObjectStorageService,
-        AdminService,
         AdminCoursesService,
+        AdminModerationService,
         AdminTagsService,
         AdminUsersService,
         CommunityService,

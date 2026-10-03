@@ -18,7 +18,6 @@ import {
   RolesGuard,
 } from '../common';
 import { AdminCoursesService } from './admin-courses.service';
-import { AdminService } from './admin.service';
 import {
   CourseModerationDto,
   ListAdminCoursesQueryDto,
@@ -31,6 +30,7 @@ import {
   UpdateTagDto,
   UpdateUserStatusDto,
 } from './dto/admin.dto';
+import { AdminModerationService } from './services/admin-moderation.service';
 import { AdminTagsService } from './services/admin-tags.service';
 import { AdminUsersService } from './services/admin-users.service';
 @ApiTags('admin')
@@ -40,10 +40,10 @@ import { AdminUsersService } from './services/admin-users.service';
 @Controller('admin')
 export class AdminController {
   constructor(
-    private readonly admin: AdminService,
     private readonly adminCourses: AdminCoursesService,
     private readonly adminUsers: AdminUsersService,
     private readonly adminTags: AdminTagsService,
+    private readonly adminModeration: AdminModerationService,
   ) {}
   @Get('tutor-requests') tutors() {
     return this.adminUsers.tutors();
@@ -88,12 +88,12 @@ export class AdminController {
     return this.adminTags.updateTag(id, dto);
   }
   @Get('reports') reports() {
-    return this.admin.reportsList();
+    return this.adminModeration.reportsList();
   }
   @Patch('reports/:id') resolve(
     @Param('id', ParseMongoIdPipe) id: string,
     @Body() dto: ModerationDto,
   ) {
-    return this.admin.resolveReport(id, dto.action);
+    return this.adminModeration.resolveReport(id, dto.action);
   }
 }
