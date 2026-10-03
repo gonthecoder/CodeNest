@@ -6,6 +6,7 @@ import {
   GeminiUnavailableException,
 } from '../common/exceptions';
 import { AssessmentService } from './assessment.service';
+import { QuestionGenerationService } from './services/question-generation.service';
 
 const id = (value: number) =>
   new Types.ObjectId(value.toString(16).padStart(24, '0'));
@@ -89,6 +90,7 @@ function fixture() {
     dependencies.courses as never,
     dependencies.recommendations as never,
     dependencies.notifications as never,
+    new QuestionGenerationService(),
   );
   const quizDto = {
     title: 'Quiz fixture',

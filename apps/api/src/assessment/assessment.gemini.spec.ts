@@ -3,6 +3,7 @@ import {
   GeminiUnavailableException,
 } from '../common/exceptions';
 import { AssessmentService } from './assessment.service';
+import { QuestionGenerationService } from './services/question-generation.service';
 
 describe('Gemini question generation boundary', () => {
   const questions = { insertMany: jest.fn() };
@@ -15,6 +16,7 @@ describe('Gemini question generation boundary', () => {
     {} as never,
     {} as never,
     {} as never,
+    new QuestionGenerationService(),
   );
   const originalFetch = global.fetch;
   const originalKey = process.env.GEMINI_API_KEY;
