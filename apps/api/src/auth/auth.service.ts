@@ -7,21 +7,6 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import * as argon2 from 'argon2';
-import {
-  ArrayMaxSize,
-  ArrayUnique,
-  IsArray,
-  IsEmail,
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Length,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
 import { createHash, randomBytes } from 'crypto';
 import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
@@ -46,10 +31,8 @@ import {
   Answer,
   Course,
   CourseProgress,
-  DIFFICULTIES,
   Enrolment,
   LessonProgress,
-  Level,
   NotificationType,
   Question,
   Quiz,
@@ -59,33 +42,14 @@ import {
   User,
 } from '../schemas';
 import { ObjectStorageService } from '../storage/object-storage.service';
-
-export class RegisterDto {
-  @IsString() @Length(2, 80) displayName!: string;
-  @IsEmail() email!: string;
-  @IsString() @Length(10, 128) password!: string;
-  @IsIn(['student', 'tutor']) requestedRole!: 'student' | 'tutor';
-  @IsIn(DIFFICULTIES) skillLevel!: Level;
-}
-export class LoginDto {
-  @IsEmail() email!: string;
-  @IsString() @Length(1, 128) password!: string;
-}
-export class EmailDto {
-  @IsEmail() email!: string;
-}
-export class VerifyEmailDto {
-  @IsString() @Length(1, 4096) token!: string;
-}
-export class ResetPasswordDto {
-  @IsString() @Length(1, 4096) token!: string;
-  @IsString() @Length(10, 128) password!: string;
-}
-export class GoogleStartDto {
-  @IsOptional()
-  @IsIn(['student', 'tutor'])
-  requestedRole?: 'student' | 'tutor';
-}
+import {
+  EmailDto,
+  LoginDto,
+  RegisterDto,
+  ResetPasswordDto,
+} from './dto/authentication.dto';
+import { AvatarConfirmDto, AvatarUploadDto } from './dto/avatar.dto';
+import { ProfileDto } from './dto/profile.dto';
 type GoogleErrorCode =
   | 'oauth_cancelled'
   | 'invalid_google_response'
@@ -99,34 +63,6 @@ class GoogleFlowError extends Error {
   constructor(readonly code: GoogleErrorCode) {
     super(code);
   }
-}
-export class ProfileDto {
-  @IsOptional() @IsString() @Length(2, 80) displayName?: string;
-  @IsOptional() @IsIn(DIFFICULTIES) skillLevel?: Level;
-  @IsOptional()
-  @IsArray()
-  @ArrayUnique()
-  @IsMongoId({ each: true })
-  followedTagIds?: string[];
-  @IsOptional() @IsString() @MaxLength(600) shortBio?: string;
-  @IsOptional() @IsString() @MaxLength(160) institution?: string;
-  @IsOptional() @IsString() @MaxLength(160) fieldOfStudy?: string;
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(12)
-  @ArrayUnique()
-  @IsString({ each: true })
-  @MaxLength(80, { each: true })
-  areasOfExpertise?: string[];
-}
-export class AvatarUploadDto {
-  @IsString() @Length(1, 120) fileName!: string;
-  @IsIn(['image/jpeg', 'image/png', 'image/webp']) contentType!:
-    'image/jpeg' | 'image/png' | 'image/webp';
-  @IsInt() @Min(1) @Max(5 * 1024 * 1024) sizeBytes!: number;
-}
-export class AvatarConfirmDto {
-  @IsMongoId() uploadId!: string;
 }
 
 @Injectable()

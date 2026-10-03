@@ -28,18 +28,17 @@ import {
   TutorProfileController,
   UserProfileController,
 } from '../auth/auth.controller';
+import { AvatarController } from '../auth/avatar.controller';
 import {
-  AvatarConfirmDto,
-  AvatarUploadDto,
   EmailDto,
   GoogleStartDto,
   LoginDto,
-  ProfileDto,
   RegisterDto,
   ResetPasswordDto,
   VerifyEmailDto,
-} from '../auth/auth.service';
-import { AvatarController } from '../auth/avatar.controller';
+} from '../auth/dto/authentication.dto';
+import { AvatarConfirmDto, AvatarUploadDto } from '../auth/dto/avatar.dto';
+import { ProfileDto } from '../auth/dto/profile.dto';
 import { CommunityController } from '../community/community.controller';
 import {
   AnswerDto,

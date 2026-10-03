@@ -22,18 +22,17 @@ import {
   JwtAuthGuard,
   ParseMongoIdPipe,
 } from '../common';
+import { AuthService } from './auth.service';
 import {
-  AuthService,
-  AvatarConfirmDto,
-  AvatarUploadDto,
   EmailDto,
   GoogleStartDto,
   LoginDto,
-  ProfileDto,
   RegisterDto,
   ResetPasswordDto,
   VerifyEmailDto,
-} from './auth.service';
+} from './dto/authentication.dto';
+import { AvatarConfirmDto, AvatarUploadDto } from './dto/avatar.dto';
+import { ProfileDto } from './dto/profile.dto';
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
