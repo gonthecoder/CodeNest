@@ -25,82 +25,6 @@ export type NotificationEntityType =
   'question' | 'course' | 'quiz' | 'payment' | 'recommendation' | 'system';
 
 @Schema({ timestamps: true })
-export class Question {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  authorId!: Types.ObjectId;
-  @Prop({ required: true, trim: true, maxlength: 180 }) title!: string;
-  @Prop({ required: true, maxlength: 12000 }) body!: string;
-  @Prop({ type: [{ type: SchemaTypes.ObjectId, ref: 'Tag' }], required: true })
-  tagIds!: Types.ObjectId[];
-  @Prop({ default: 0 }) voteScore!: number;
-  @Prop({ default: 0 }) answerCount!: number;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'Answer' })
-  acceptedAnswerId?: Types.ObjectId;
-  @Prop({ enum: ['visible', 'hidden'], default: 'visible' }) status!: string;
-}
-export const QuestionSchema = SchemaFactory.createForClass(Question);
-QuestionSchema.index({ title: 'text', body: 'text' });
-
-@Schema({ timestamps: true })
-export class Answer {
-  @Prop({
-    type: SchemaTypes.ObjectId,
-    ref: 'Question',
-    required: true,
-    index: true,
-  })
-  questionId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  authorId!: Types.ObjectId;
-  @Prop({ required: true, maxlength: 12000 }) body!: string;
-  @Prop({ default: 0 }) voteScore!: number;
-  @Prop({ enum: ['visible', 'hidden'], default: 'visible' }) status!: string;
-}
-export const AnswerSchema = SchemaFactory.createForClass(Answer);
-
-@Schema({ timestamps: true })
-export class Comment {
-  @Prop({ enum: ['question', 'answer'], required: true }) parentType!: string;
-  @Prop({ type: SchemaTypes.ObjectId, required: true, index: true })
-  parentId!: Types.ObjectId;
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  authorId!: Types.ObjectId;
-  @Prop({ required: true, maxlength: 1200 }) body!: string;
-  @Prop({ enum: ['visible', 'hidden'], default: 'visible' }) status!: string;
-}
-export const CommentSchema = SchemaFactory.createForClass(Comment);
-
-@Schema({ timestamps: true })
-export class Vote {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  userId!: Types.ObjectId;
-  @Prop({ enum: ['question', 'answer'], required: true }) targetType!: string;
-  @Prop({ type: SchemaTypes.ObjectId, required: true })
-  targetId!: Types.ObjectId;
-  @Prop({ enum: [-1, 1], required: true }) value!: number;
-}
-export const VoteSchema = SchemaFactory.createForClass(Vote);
-VoteSchema.index({ userId: 1, targetType: 1, targetId: 1 }, { unique: true });
-
-@Schema({ timestamps: true })
-export class Report {
-  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  reporterId!: Types.ObjectId;
-  @Prop({ enum: ['question', 'answer', 'comment'], required: true })
-  targetType!: string;
-  @Prop({ type: SchemaTypes.ObjectId, required: true })
-  targetId!: Types.ObjectId;
-  @Prop({ required: true, maxlength: 500 }) reason!: string;
-  @Prop({ enum: ['open', 'dismissed', 'hidden'], default: 'open' })
-  status!: string;
-}
-export const ReportSchema = SchemaFactory.createForClass(Report);
-ReportSchema.index(
-  { reporterId: 1, targetType: 1, targetId: 1 },
-  { unique: true, partialFilterExpression: { status: 'open' } },
-);
-
-@Schema({ timestamps: true })
 export class QuestionBankItem {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   tutorId!: Types.ObjectId;
@@ -223,3 +147,13 @@ export type { UserDocument } from './auth/schemas/user.schema';
 export { RefreshSession,RefreshSessionSchema } from './auth/schemas/refresh-session.schema';
 
 export { Tag,TagSchema } from './database/schemas/tag.schema';
+
+export { Question,QuestionSchema } from './community/schemas/question.schema';
+
+export { Answer,AnswerSchema } from './community/schemas/answer.schema';
+
+export { Comment,CommentSchema } from './community/schemas/comment.schema';
+
+export { Vote,VoteSchema } from './community/schemas/vote.schema';
+
+export { Report,ReportSchema } from './community/schemas/report.schema';
