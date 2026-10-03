@@ -31,6 +31,7 @@ import {
   UpdateTagDto,
   UpdateUserStatusDto,
 } from './dto/admin.dto';
+import { AdminUsersService } from './services/admin-users.service';
 @ApiTags('admin')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -40,24 +41,25 @@ export class AdminController {
   constructor(
     private readonly admin: AdminService,
     private readonly adminCourses: AdminCoursesService,
+    private readonly adminUsers: AdminUsersService,
   ) {}
   @Get('tutor-requests') tutors() {
-    return this.admin.tutors();
+    return this.adminUsers.tutors();
   }
   @Patch('tutor-requests/:id') tutorDecision(
     @Param('id', ParseMongoIdPipe) id: string,
     @Body() dto: TutorDecisionDto,
   ) {
-    return this.admin.decideTutor(id, dto.decision);
+    return this.adminUsers.decideTutor(id, dto.decision);
   }
   @Get('users') users(@Query() query: ListUsersQueryDto) {
-    return this.admin.usersList(query);
+    return this.adminUsers.usersList(query);
   }
   @Patch('users/:id/status') userStatus(
     @Param('id', ParseMongoIdPipe) id: string,
     @Body() dto: UpdateUserStatusDto,
   ) {
-    return this.admin.updateUserStatus(id, dto.action);
+    return this.adminUsers.updateUserStatus(id, dto.action);
   }
   @Get('courses')
   courses(@Query() query: ListAdminCoursesQueryDto) {

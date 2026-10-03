@@ -9,8 +9,6 @@ const dto = {
 function fixture() {
   const tags = { find: jest.fn(), create: jest.fn(), findById: jest.fn() };
   const service = new AdminService(
-    {} as never,
-    {} as never,
     tags as never,
     {} as never,
     {} as never,

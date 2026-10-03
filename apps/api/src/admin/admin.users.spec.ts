@@ -1,6 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { AdminService } from './admin.service';
+import { AdminUsersService } from './services/admin-users.service';
 
 describe('AdminService user management', () => {
   const listQuery = {
@@ -17,14 +17,9 @@ describe('AdminService user management', () => {
     findById: jest.fn(),
   };
   const refreshSessions = { updateMany: jest.fn() };
-  const service = new AdminService(
+  const service = new AdminUsersService(
     users as never,
     refreshSessions as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
   );
 
   beforeEach(() => {

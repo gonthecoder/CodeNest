@@ -5,6 +5,7 @@ import { Types, createConnection } from 'mongoose';
 import type { AddressInfo } from 'node:net';
 import { AdminCoursesService } from '../admin/admin-courses.service';
 import { AdminService } from '../admin/admin.service';
+import { AdminUsersService } from '../admin/services/admin-users.service';
 import { AppModule } from '../app.module';
 import { AssessmentService } from '../assessment/services/assessment.service';
 import { QuestionGenerationService } from '../assessment/services/question-generation.service';
@@ -80,6 +81,7 @@ describe('Nest feature/provider wiring', () => {
         ObjectStorageService,
         AdminService,
         AdminCoursesService,
+        AdminUsersService,
         CommunityService,
       ])
         expect(app.get(service)).toBeInstanceOf(service);
