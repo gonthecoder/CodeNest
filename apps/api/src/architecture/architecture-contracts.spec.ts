@@ -14,7 +14,7 @@ import {
   UpdateTagDto,
   UpdateUserStatusDto,
 } from '../admin/admin.service';
-import { AssessmentController } from '../assessment/assessment.controller';
+import { AssessmentController } from '../assessment/controllers/assessment.controller';
 import {
   AttemptAnswerDto,
   AttemptDto,

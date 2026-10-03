@@ -5,7 +5,7 @@ import {
   GeminiInvalidResponseException,
   GeminiUnavailableException,
 } from '../common/exceptions';
-import { AssessmentService } from './assessment.service';
+import { AssessmentService } from './services/assessment.service';
 import { QuestionGenerationService } from './services/question-generation.service';
 
 const id = (value: number) =>

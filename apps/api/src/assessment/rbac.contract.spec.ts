@@ -1,6 +1,6 @@
 import { ROLES_KEY } from '../common';
 import { LearningController } from '../courses/controllers/learning.controller';
-import { AssessmentController } from './assessment.controller';
+import { AssessmentController } from './controllers/assessment.controller';
 
 describe('Tutor content RBAC contract', () => {
   it.each([

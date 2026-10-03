@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { AdminCoursesService } from '../admin/admin-courses.service';
 import { AdminService } from '../admin/admin.service';
 import { AppModule } from '../app.module';
-import { AssessmentService } from '../assessment/assessment.service';
+import { AssessmentService } from '../assessment/services/assessment.service';
 import { QuestionGenerationService } from '../assessment/services/question-generation.service';
 import { AuthService } from '../auth/auth.service';
 import { ProfileOverviewService } from '../auth/services/profile-overview.service';
