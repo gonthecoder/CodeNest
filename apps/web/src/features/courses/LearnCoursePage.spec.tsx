@@ -144,7 +144,9 @@ describe('LearnCoursePage progress controls', () => {
     renderPage();
 
     expect(await screen.findByText('Completed')).toBeInTheDocument();
-    expect(screen.getAllByText('Current lesson')).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.getAllByText('Current lesson')).toHaveLength(2),
+    );
     expect(
       screen.getByRole('progressbar', {
         name: 'Course progress: 1 of 2 lessons completed',
