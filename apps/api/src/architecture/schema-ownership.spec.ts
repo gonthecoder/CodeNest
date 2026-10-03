@@ -6,6 +6,7 @@ import * as courseProgressSchemas from '../courses/schemas/course-progress.schem
 import * as enrolmentSchemas from '../courses/schemas/enrolment.schema';
 import * as lessonProgressSchemas from '../courses/schemas/lesson-progress.schema';
 import * as paymentSchemas from '../courses/schemas/payment.schema';
+import * as tagSchemas from '../database/schemas/tag.schema';
 import * as legacySchemas from '../schemas';
 import * as mediaUploadSchemas from '../storage/schemas/media-upload.schema';
 
@@ -20,6 +21,7 @@ describe('Canonical schema ownership during compatibility transition', () => {
     ['media upload schemas', mediaUploadSchemas] as const,
     ['user schemas', userSchemas] as const,
     ['refresh session schemas', refreshSessionSchemas] as const,
+    ['shared tag schema', tagSchemas] as const,
   ])(
     're-exports the same runtime instances from %s',
     (_name, source) => {

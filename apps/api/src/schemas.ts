@@ -25,16 +25,6 @@ export type NotificationEntityType =
   'question' | 'course' | 'quiz' | 'payment' | 'recommendation' | 'system';
 
 @Schema({ timestamps: true })
-export class Tag {
-  @Prop({ required: true, unique: true, lowercase: true, trim: true })
-  slug!: string;
-  @Prop({ required: true, trim: true }) name!: string;
-  @Prop({ required: true, trim: true, maxlength: 240 }) description!: string;
-  @Prop({ default: true }) active!: boolean;
-}
-export const TagSchema = SchemaFactory.createForClass(Tag);
-
-@Schema({ timestamps: true })
 export class Question {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   authorId!: Types.ObjectId;
@@ -231,3 +221,5 @@ export { User,UserSchema } from './auth/schemas/user.schema';
 export type { UserDocument } from './auth/schemas/user.schema';
 
 export { RefreshSession,RefreshSessionSchema } from './auth/schemas/refresh-session.schema';
+
+export { Tag,TagSchema } from './database/schemas/tag.schema';
