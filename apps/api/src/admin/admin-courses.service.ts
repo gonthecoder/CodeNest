@@ -1,37 +1,11 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Type } from 'class-transformer';
-import {
-  IsIn,
-  IsInt,
-  IsMongoId,
-  IsOptional,
-  IsString,
-  Length,
-  Max,
-  Min,
-} from 'class-validator';
 import { FilterQuery, HydratedDocument, Model, Types } from 'mongoose';
+import { CourseNotFoundException } from '../common/exceptions';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Course, type CourseStatus, NotificationType, User } from '../schemas';
 import { escapeRegex } from './admin.utils';
-import { CourseNotFoundException } from '../common/exceptions';
-
-export class ListAdminCoursesQueryDto {
-  @IsOptional()
-  @IsIn(['draft', 'pending_review', 'published', 'rejected', 'hidden'])
-  status?: CourseStatus;
-  @IsOptional() @IsString() @Length(1, 160) q?: string;
-  @IsOptional() @IsMongoId() courseId?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit?: number;
-}
-
-export class CourseModerationDto {
-  @IsIn(['approve', 'reject', 'hide'])
-  action!: 'approve' | 'reject' | 'hide';
-  @IsOptional() @IsString() @Length(3, 500) note?: string;
-}
+import { ListAdminCoursesQueryDto } from './dto/admin-courses.dto';
 
 type CourseDocument = HydratedDocument<Course>;
 

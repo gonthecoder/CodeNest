@@ -1,11 +1,11 @@
 import { getMetadataStorage } from 'class-validator';
 import { Schema } from 'mongoose';
 import 'reflect-metadata';
+import { AdminController } from '../admin/admin.controller';
 import {
   CourseModerationDto,
   ListAdminCoursesQueryDto,
-} from '../admin/admin-courses.service';
-import { AdminController } from '../admin/admin.controller';
+} from '../admin/dto/admin-courses.dto';
 import {
   ListUsersQueryDto,
   ModerationDto,
@@ -13,7 +13,7 @@ import {
   TutorDecisionDto,
   UpdateTagDto,
   UpdateUserStatusDto,
-} from '../admin/admin.service';
+} from '../admin/dto/admin.dto';
 import { AssessmentController } from '../assessment/controllers/assessment.controller';
 import {
   AttemptAnswerDto,

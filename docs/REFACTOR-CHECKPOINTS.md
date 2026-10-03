@@ -51,6 +51,7 @@ Each green row means `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, a
 | 5D-3: notification delivery characterization | Pass | 42/394 | 21/80 | 19/3 | phase-5d-3 |
 | 5D-4: notification presentation service | Pass | 42/394 | 21/80 | 19/3 | phase-5d-4 |
 | 5E: recommendation schema imports | Pass | 42/394 | 21/80 | 19/3 | phase-5e |
+| 5F-1: admin DTO extraction | Pass | 42/394 | 21/80 | 19/3 | phase-5f-1 |
 
 Phase 0A captures 16 controller contracts, 40 DTOs, 20 schemas, 18 registered model tokens and their collection names. It also checks catalogue serialization and representative errors through the real Nest HTTP pipeline. Snapshots normalize timestamps and Nest's randomly generated custom-parameter identifier only; custom-parameter factory behavior remains captured. Two authoring defects (a private class in the DTO registry and the random parameter identifier) were corrected before the checkpoint passed; production code was unchanged.
 
@@ -163,3 +164,5 @@ Checkpoint 5D-4 moves present/entityDetails and their local presentation types/c
 Phase 5D smoke passed on actual REST, Socket.IO and isolated MongoDB: `notification:new` equals the persisted REST payload, recipients use the JWT room despite spoofed client identities, another user's read action returns 404, own read/unread and mark-all/count persist, and removing a question leaves its notification unavailable. Evidence: `phase-5d-notifications-smoke-result.json`. This adds real local transport evidence; manual UI and live R2 checks remain unavailable. Notifications domain checkpoints are complete. API contract changes: **None**. Business logic changes: **None**.
 
 Checkpoint 5E updates only RecommendationService's model imports to their canonical feature schema sources. Exact class-body comparison proves query orchestration, ranking/weights/window/limits/exclusion/tie ordering/top-three selection and explanation behavior unchanged; the pure logic file is untouched. No DTO/schema folders or new service boundaries were added. All five gate commands passed with unchanged discovery and 23 unchanged snapshots. Recommendations is reviewed and otherwise unchanged. API contract changes: **None**. Business logic changes: **None**.
+
+Checkpoint 5F-1 moves six DTO/query classes from AdminService and two from AdminCoursesService into `admin/dto/admin.dto.ts` and `admin-courses.dto.ts`. Consumer imports use the canonical files. Exact declaration comparison proves all eight DTOs, both service class bodies and AdminController unchanged. All five gate commands passed with unchanged discovery and 23 unchanged snapshots. User/tutor decisions, session revocation, tags, reports and course moderation were not edited.

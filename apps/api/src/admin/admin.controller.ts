@@ -17,20 +17,20 @@ import {
   Roles,
   RolesGuard,
 } from '../common';
+import { AdminCoursesService } from './admin-courses.service';
+import { AdminService } from './admin.service';
 import {
-  AdminService,
+  CourseModerationDto,
+  ListAdminCoursesQueryDto,
+} from './dto/admin-courses.dto';
+import {
   ListUsersQueryDto,
   ModerationDto,
   TagDto,
   TutorDecisionDto,
-  UpdateUserStatusDto,
   UpdateTagDto,
-} from './admin.service';
-import {
-  AdminCoursesService,
-  CourseModerationDto,
-  ListAdminCoursesQueryDto,
-} from './admin-courses.service';
+  UpdateUserStatusDto,
+} from './dto/admin.dto';
 @ApiTags('admin')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
