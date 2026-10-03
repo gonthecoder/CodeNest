@@ -105,3 +105,7 @@ Three assessment schema ownership cases and 33 tests in `apps/api/src/assessment
 ## Additional Phase 5D characterization
 
 Notification enum/schema ownership adds two cases. `apps/api/src/notifications/notifications.delivery.spec.ts` adds 33 tests protecting dedupe, recipients, persistence/delivery failures, presentation and entity availability. API discovery is now 42 suites/394 tests. Existing assertions, 23 snapshots and web/Playwright discovery remain intact; gateway authentication and private-room/event tests remain in their original suite.
+
+## Additional Phase 5F characterization
+
+`apps/api/src/admin/admin.tags.spec.ts` adds 12 cases and `admin.moderation.spec.ts` adds 21 cases. Three additional cases in the existing user suite protect session revocation ordering and failures. API discovery is now 44 suites/430 tests, with all original assertions, 23 snapshots and web/Playwright discovery retained. Production code was unchanged at this characterization checkpoint.

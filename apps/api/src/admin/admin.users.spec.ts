@@ -135,4 +135,63 @@ describe('AdminService user management', () => {
       service.decideTutor(new Types.ObjectId().toString(), 'approved'),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it('saves deactivation before revoking sessions and reading the managed response', async () => {
+    const id = new Types.ObjectId(),
+      events: string[] = [];
+    const account = {
+      _id: id,
+      deactivated: false,
+      save: jest.fn().mockImplementation(async () => {
+        events.push('save');
+      }),
+    };
+    users.findOne.mockResolvedValue(account);
+    refreshSessions.updateMany.mockImplementation(async () => {
+      events.push('revoke');
+      return { modifiedCount: 1 };
+    });
+    users.findById.mockReturnValue({
+      select: jest.fn().mockImplementation(async () => {
+        events.push('select');
+        return { deactivated: true };
+      }),
+    });
+    await service.updateUserStatus(id.toString(), 'deactivate');
+    expect(events).toEqual(['save', 'revoke', 'select']);
+    expect(account.deactivated).toBe(true);
+  });
+
+  it('does not revoke sessions or read the response when account save fails', async () => {
+    const id = new Types.ObjectId(),
+      failure = new Error('account save failed');
+    users.findOne.mockResolvedValue({
+      _id: id,
+      deactivated: false,
+      save: jest.fn().mockRejectedValue(failure),
+    });
+    await expect(
+      service.updateUserStatus(id.toString(), 'deactivate'),
+    ).rejects.toBe(failure);
+    expect(refreshSessions.updateMany).not.toHaveBeenCalled();
+    expect(users.findById).not.toHaveBeenCalled();
+  });
+
+  it('keeps account persistence and propagates session revocation failure before response lookup', async () => {
+    const id = new Types.ObjectId(),
+      failure = new Error('session revoke failed');
+    const account = {
+      _id: id,
+      deactivated: false,
+      save: jest.fn().mockResolvedValue(undefined),
+    };
+    users.findOne.mockResolvedValue(account);
+    refreshSessions.updateMany.mockRejectedValue(failure);
+    await expect(
+      service.updateUserStatus(id.toString(), 'deactivate'),
+    ).rejects.toBe(failure);
+    expect(account.save).toHaveBeenCalledTimes(1);
+    expect(account.deactivated).toBe(true);
+    expect(users.findById).not.toHaveBeenCalled();
+  });
 });
