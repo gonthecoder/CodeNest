@@ -6,13 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuestionDetail } from '../../types/models';
 import { QuestionDetailPage } from './QuestionDetailPage';
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), signedIn: true }));
+const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
+  signedIn: true,
+  userId: 'reader-1',
+}));
 vi.mock('../../api', () => ({ request: mocks.request }));
 vi.mock('../../auth', () => ({
   useAuth: () => ({
     token: mocks.signedIn ? 'access-token' : null,
     user: mocks.signedIn
-      ? { id: 'reader-1', displayName: 'Reader', role: 'student' }
+      ? { id: mocks.userId, displayName: 'Reader', role: 'student' }
       : null,
   }),
 }));
@@ -58,11 +62,17 @@ function deferredVote() {
 }
 
 let voteResponse: ReturnType<typeof deferredVote>;
+let storedVotes: Record<string, number>;
 
-function renderPage() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+function renderPage(existingClient?: QueryClient) {
+  const client =
+    existingClient ??
+    new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
   client.setQueryData(['questions', '', '', 'newest', 1], {
     items: [detail.question],
     total: 1,
@@ -86,15 +96,108 @@ describe('community vote feedback', () => {
 
   beforeEach(() => {
     mocks.signedIn = true;
+    mocks.userId = 'reader-1';
     mocks.request.mockReset();
     voteResponse = deferredVote();
+    storedVotes = {};
     mocks.request.mockImplementation((path: string) => {
       if (path.endsWith('/vote')) return voteResponse.promise;
+      if (path === '/questions/question-1/my-votes')
+        return Promise.resolve(storedVotes);
       if (path === '/questions/question-1') return Promise.resolve(detail);
       if (path === '/tags') return Promise.resolve([]);
       throw new Error(`Unexpected request: ${path}`);
     });
   });
+
+  it('removes a restored upvote using the persisted selection for the optimistic score', async () => {
+    storedVotes = { 'answer-1': 1 };
+    renderPage();
+    const heading = await screen.findByRole('heading', {
+      name: 'How do promises work?',
+    });
+    expect(heading).toBeVisible();
+    const upvote = screen.getAllByRole('button', { name: 'Upvote' })[1];
+    await waitFor(() => expect(upvote).toHaveAttribute('aria-pressed', 'true'));
+    await userEvent.click(upvote);
+    expect(screen.getByLabelText('2 votes')).toBeInTheDocument();
+    expect(upvote).toHaveAttribute('aria-pressed', 'false');
+    voteResponse.resolve({ voteScore: 2, activeVote: 0 });
+    await waitFor(() => expect(upvote).toBeEnabled());
+  });
+
+  it('does not reuse another account selection from the query cache', async () => {
+    storedVotes = { 'answer-1': 1 };
+    const client = renderPage();
+    await screen.findByRole('heading', { name: 'How do promises work?' });
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button', { name: 'Upvote' })[1],
+      ).toHaveAttribute('aria-pressed', 'true'),
+    );
+    cleanup();
+    mocks.userId = 'reader-2';
+    storedVotes = {};
+    renderPage(client);
+    await screen.findByRole('heading', { name: 'How do promises work?' });
+    const upvote = screen.getAllByRole('button', { name: 'Upvote' })[1];
+    await waitFor(() => expect(upvote).toBeEnabled());
+    expect(upvote).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('blocks voting while the personal selection is unavailable', async () => {
+    mocks.request.mockImplementation((path: string) => {
+      if (path === '/questions/question-1/my-votes')
+        return Promise.reject(new Error('Unable to load your votes.'));
+      if (path === '/questions/question-1') return Promise.resolve(detail);
+      if (path === '/tags') return Promise.resolve([]);
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    renderPage();
+    await screen.findByText('Unable to load your votes.');
+    for (const button of screen.getAllByRole('button', {
+      name: /^(Upvote|Downvote)$/,
+    }))
+      expect(button).toBeDisabled();
+    expect(
+      mocks.request.mock.calls.filter(([path]) => path.endsWith('/vote')),
+    ).toHaveLength(0);
+  });
+
+  it.each([
+    ['question-1', 0, 'Upvote', 1],
+    ['question-1', 0, 'Downvote', -1],
+    ['answer-1', 1, 'Upvote', 1],
+    ['answer-1', 1, 'Downvote', -1],
+  ] as const)(
+    'restores %s %s selection on a fresh page mount',
+    async (targetId, index, direction, value) => {
+      storedVotes = { [targetId]: value };
+      renderPage();
+      await screen.findByRole('heading', { name: 'How do promises work?' });
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('button', { name: direction })[index],
+        ).toHaveAttribute('aria-pressed', 'true'),
+      );
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/questions/question-1/my-votes',
+        'access-token',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+      cleanup();
+      renderPage();
+      await screen.findByRole('heading', { name: 'How do promises work?' });
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('button', { name: direction })[index],
+        ).toHaveAttribute('aria-pressed', 'true'),
+      );
+      expect(
+        mocks.request.mock.calls.filter(([path]) => path.endsWith('/vote')),
+      ).toHaveLength(0);
+    },
+  );
 
   it.each([
     ['question', 0, 'Upvote', 6, 1],
@@ -203,6 +306,9 @@ describe('community vote feedback', () => {
     mocks.signedIn = false;
     renderPage();
     await screen.findByRole('heading', { name: 'How do promises work?' });
+    expect(
+      mocks.request.mock.calls.filter(([path]) => path.endsWith('/my-votes')),
+    ).toHaveLength(0);
     const button = screen.getAllByRole('button', { name: 'Upvote' })[0];
     await userEvent.click(button);
     expect(screen.getByLabelText('5 votes')).toBeInTheDocument();

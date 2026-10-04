@@ -863,6 +863,38 @@ exports[`Architecture contracts captured before file movement preserves [Functio
         "__guards__": [
           "[Function JwtAuthGuard]",
         ],
+        "method": 0,
+        "path": "questions/:id/my-votes",
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "myVotes",
+      "parameters": {
+        "__routeArguments__": {
+          "5:0": {
+            "data": "id",
+            "index": 0,
+            "pipes": [
+              "[Function ParseMongoIdPipe]",
+            ],
+          },
+          "[custom-param]__customRouteArgs__:1": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 1,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+        ],
         "method": 1,
         "path": "questions",
         "swagger/apiSecurity": [

@@ -86,6 +86,34 @@ export class CommunityService {
     return { question, answers, comments };
   }
 
+  async myVotes(questionId: string, user: AuthUser) {
+    const question = await this.questions
+      .findOne({ _id: questionId, status: 'visible' })
+      .select('_id')
+      .lean();
+    if (!question) throw new NotFoundException('Question not found.');
+    const answers = await this.answers
+      .find({ questionId, status: 'visible' })
+      .select('_id')
+      .lean();
+    const votes = await this.votes
+      .find({
+        userId: user.id,
+        $or: [
+          { targetType: 'question', targetId: question._id },
+          {
+            targetType: 'answer',
+            targetId: { $in: answers.map((answer) => answer._id) },
+          },
+        ],
+      })
+      .select('targetId value')
+      .lean();
+    return Object.fromEntries(
+      votes.map((vote) => [vote.targetId.toString(), vote.value]),
+    );
+  }
+
   async create(user: AuthUser, dto: QuestionDto) {
     const tags = await this.tags.countDocuments({
       _id: { $in: dto.tagIds },
