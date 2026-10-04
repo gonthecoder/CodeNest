@@ -62,7 +62,22 @@ export function QuestionDetailPage() {
   const [notice, setNotice] = useState('');
   const [editingQuestion, setEditingQuestion] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
-  const [activeVotes, setActiveVotes] = useState<Record<string, number>>({});
+  const votesQueryKey = ['question-votes', id, user?.id];
+  const {
+    data: activeVotes = {},
+    isPending: votesLoading,
+    error: votesError,
+  } = useQuery({
+    queryKey: votesQueryKey,
+    queryFn: ({ signal }) =>
+      request<Record<string, number>>(`/questions/${id}/my-votes`, token, {
+        signal,
+      }),
+    enabled: Boolean(user && token),
+  });
+  const votesUnavailable = Boolean(
+    user && token && (votesLoading || votesError),
+  );
   const [actionPending, setActionPending] = useState(false);
   const actionInFlight = useRef(false);
   const {
@@ -122,6 +137,7 @@ export function QuestionDetailPage() {
       if (!user || !token) return;
       // Prevent an in-flight detail fetch from replacing the optimistic score.
       await queryClient.cancelQueries({ queryKey: ['question', id] });
+      await queryClient.cancelQueries({ queryKey: votesQueryKey });
       const previous = queryClient.getQueryData<QuestionDetail>([
         'question',
         id,
@@ -131,7 +147,10 @@ export function QuestionDetailPage() {
           ? previous.question
           : previous?.answers.find((item) => item._id === targetId);
       if (!target) return;
-      const previousActiveVote = activeVotes[targetId] ?? 0;
+      const previousActiveVote =
+        queryClient.getQueryData<Record<string, number>>(votesQueryKey)?.[
+          targetId
+        ] ?? 0;
       const nextActiveVote = previousActiveVote === value ? 0 : value;
       queryClient.setQueryData<QuestionDetail>(['question', id], (current) =>
         updateVoteScore(
@@ -140,20 +159,34 @@ export function QuestionDetailPage() {
           target.voteScore + nextActiveVote - previousActiveVote,
         ),
       );
-      setActiveVotes((current) => ({
-        ...current,
-        [targetId]: nextActiveVote,
-      }));
-      return { previousScore: target.voteScore, previousActiveVote };
-    },
-    onSuccess: (result, variables) => {
-      queryClient.setQueryData<QuestionDetail>(['question', id], (current) =>
-        updateVoteScore(current, variables.targetId, result.voteScore),
+      queryClient.setQueryData<Record<string, number>>(
+        votesQueryKey,
+        (current) => ({
+          ...current,
+          [targetId]: nextActiveVote,
+        }),
       );
-      setActiveVotes((current) => ({
-        ...current,
-        [variables.targetId]: result.activeVote,
-      }));
+      return {
+        previousScore: target.voteScore,
+        previousActiveVote,
+        votesQueryKey,
+        questionId: id,
+      };
+    },
+    onSuccess: (result, variables, context) => {
+      queryClient.setQueryData<QuestionDetail>(
+        ['question', context?.questionId ?? id],
+        (current) =>
+          updateVoteScore(current, variables.targetId, result.voteScore),
+      );
+      if (context)
+        queryClient.setQueryData<Record<string, number>>(
+          context.votesQueryKey,
+          (current) => ({
+            ...current,
+            [variables.targetId]: result.activeVote,
+          }),
+        );
       if (variables.targetType === 'questions') {
         queryClient.setQueriesData<{ items: Question[] }>(
           { queryKey: ['questions'] },
@@ -176,13 +209,18 @@ export function QuestionDetailPage() {
     },
     onError: (caught, variables, context) => {
       if (context) {
-        queryClient.setQueryData<QuestionDetail>(['question', id], (current) =>
-          updateVoteScore(current, variables.targetId, context.previousScore),
+        queryClient.setQueryData<QuestionDetail>(
+          ['question', context.questionId],
+          (current) =>
+            updateVoteScore(current, variables.targetId, context.previousScore),
         );
-        setActiveVotes((current) => ({
-          ...current,
-          [variables.targetId]: context.previousActiveVote,
-        }));
+        queryClient.setQueryData<Record<string, number>>(
+          context.votesQueryKey,
+          (current) => ({
+            ...current,
+            [variables.targetId]: context.previousActiveVote,
+          }),
+        );
       }
       setError(
         user ? errorText(caught) : 'Sign in to vote on community content.',
@@ -238,12 +276,13 @@ export function QuestionDetailPage() {
       </Link>
       <Toast message={notice} tone="success" onDismiss={() => setNotice('')} />
       <Toast message={error} tone="error" onDismiss={() => setError('')} />
+      {votesError && <Alert>{errorText(votesError)}</Alert>}
       <article className="detail-card">
         <div className="detail-grid">
           <VoteBox
             score={data.question.voteScore}
             activeVote={activeVotes[id]}
-            disabled={vote.isPending}
+            disabled={vote.isPending || votesUnavailable}
             onVote={(value) =>
               vote.mutate({ targetType: 'questions', targetId: id, value })
             }
@@ -340,7 +379,7 @@ export function QuestionDetailPage() {
             user={user}
             token={token}
             activeVote={activeVotes[answerItem._id]}
-            votePending={vote.isPending}
+            votePending={vote.isPending || votesUnavailable}
             onVote={(value) =>
               vote.mutate({
                 targetType: 'answers',

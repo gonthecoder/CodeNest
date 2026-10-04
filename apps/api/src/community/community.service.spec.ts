@@ -1,6 +1,107 @@
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, RequestMethod } from '@nestjs/common';
+import {
+  GUARDS_METADATA,
+  METHOD_METADATA,
+  PATH_METADATA,
+} from '@nestjs/common/constants';
 import { Types } from 'mongoose';
+import { JwtAuthGuard } from '../common';
+import { CommunityController } from './community.controller';
 import { CommunityService } from './community.service';
+
+describe('CommunityService persisted personal votes', () => {
+  const questionId = new Types.ObjectId();
+  const answerId = new Types.ObjectId();
+  const reader = {
+    id: new Types.ObjectId().toString(),
+    role: 'student' as const,
+    email: 'reader@example.com',
+  };
+  const questions = { findOne: jest.fn() };
+  const answers = { find: jest.fn() };
+  const votes = { find: jest.fn() };
+  const service = new CommunityService(
+    questions as never,
+    answers as never,
+    {} as never,
+    votes as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  const selected = (value: unknown) => ({
+    select: jest
+      .fn()
+      .mockReturnValue({ lean: jest.fn().mockResolvedValue(value) }),
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    questions.findOne.mockReturnValue(selected({ _id: questionId }));
+    answers.find.mockReturnValue(selected([{ _id: answerId }]));
+    votes.find.mockReturnValue(selected([]));
+  });
+
+  it('reads only this reader and the visible question and its visible answers', async () => {
+    votes.find.mockReturnValue(
+      selected([
+        { targetId: questionId, value: 1 },
+        { targetId: answerId, value: -1 },
+      ]),
+    );
+    await expect(
+      service.myVotes(questionId.toString(), reader),
+    ).resolves.toEqual({
+      [questionId.toString()]: 1,
+      [answerId.toString()]: -1,
+    });
+    expect(questions.findOne).toHaveBeenCalledWith({
+      _id: questionId.toString(),
+      status: 'visible',
+    });
+    expect(answers.find).toHaveBeenCalledWith({
+      questionId: questionId.toString(),
+      status: 'visible',
+    });
+    expect(votes.find).toHaveBeenCalledWith({
+      userId: reader.id,
+      $or: [
+        { targetType: 'question', targetId: questionId },
+        { targetType: 'answer', targetId: { $in: [answerId] } },
+      ],
+    });
+  });
+
+  it('returns no selections for a reader with no votes', async () => {
+    await expect(
+      service.myVotes(questionId.toString(), reader),
+    ).resolves.toEqual({});
+  });
+
+  it('does not expose votes for a missing or hidden question', async () => {
+    questions.findOne.mockReturnValue(selected(null));
+    await expect(
+      service.myVotes(questionId.toString(), reader),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(answers.find).not.toHaveBeenCalled();
+    expect(votes.find).not.toHaveBeenCalled();
+  });
+
+  it('requires JWT for personal votes and leaves the public detail route unguarded', () => {
+    const route = CommunityController.prototype.myVotes;
+    expect(Reflect.getMetadata(PATH_METADATA, route)).toBe(
+      'questions/:id/my-votes',
+    );
+    expect(Reflect.getMetadata(METHOD_METADATA, route)).toBe(RequestMethod.GET);
+    expect(Reflect.getMetadata(GUARDS_METADATA, route)).toEqual([JwtAuthGuard]);
+    expect(
+      Reflect.getMetadata(
+        GUARDS_METADATA,
+        CommunityController.prototype.detail,
+      ),
+    ).toBeUndefined();
+  });
+});
 
 describe('CommunityService accepted answers', () => {
   const questions = { findOne: jest.fn(), findByIdAndUpdate: jest.fn() };

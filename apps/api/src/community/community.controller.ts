@@ -41,6 +41,16 @@ export class CommunityController {
     return this.community.detail(id);
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('questions/:id/my-votes')
+  myVotes(
+    @Param('id', ParseMongoIdPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.community.myVotes(id, user);
+  }
+
   @ApiBearerAuth() @UseGuards(JwtAuthGuard) @Post('questions') create(
     @CurrentUser() user: AuthUser,
     @Body() dto: QuestionDto,
