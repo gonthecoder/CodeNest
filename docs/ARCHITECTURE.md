@@ -112,6 +112,8 @@ LearningService owns course CRUD/list/detail/mine/publish, learning-space access
 
 Access checks retain their distinct purposes. General course access permits the owner or an enrolled user. Progress requires a published course and enrolment; tutor preview of an owned course does not read or write progress. Student, Tutor and Admin accounts can learn another tutor's course. These predicates are not merged into a new universal policy.
 
+`GET /courses/:id/learn` returns only `{ course, preview }`, without querying lesson progress. Learners fetch completion and resume data from `GET /courses/:id/progress`; owner tutor previews do not fetch progress. API and web must ship together: clients using the removed raw `progress` field must switch to the progress endpoint.
+
 CoursePaymentService uses Payment and Enrolment models directly inside one MongoDB session/transaction, with notifications afterward. Validation, event replay, conditional writes and expiry behavior remain unchanged. CourseUploadService retains await/catch ordering, ownership checks, conditional video replacement/removal, rollback and cleanup. Avatar and video cleanup intentionally retain different failure semantics. R2 algorithms, path formats, URL TTL and Stripe SDK behavior are unchanged.
 
 AuthService retains authentication, Google OAuth, cookie/session, email verification, password-reset and existing profile behavior. ProfileOverviewService only extracts overview/contribution aggregation; AuthService keeps its overview facade. AvatarService still depends on AuthService, with no reverse dependency.

@@ -81,7 +81,6 @@ describe('Course enrolment and access contracts', () => {
     const service = new LearningService(
       courses as never,
       {} as never,
-      progress as never,
       storage as never,
       notifications as never,
       {} as never,
@@ -199,19 +198,9 @@ describe('Course enrolment and access contracts', () => {
         await expect(learning).resolves.toEqual({
           course: f.course,
           preview,
-          progress: [],
         });
-        if (!preview)
-          expect(f.progress.find).toHaveBeenCalledWith({
-            userId: actor.id,
-            courseId: courseId.toString(),
-          });
       }
-      if (
-        (role === 'tutor' && own) ||
-        (!own && (status !== 'published' || !enrolled))
-      )
-        expect(f.progress.find).not.toHaveBeenCalled();
+      expect(f.progress.find).not.toHaveBeenCalled();
     },
   );
 

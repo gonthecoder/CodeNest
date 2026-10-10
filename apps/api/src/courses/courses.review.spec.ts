@@ -6,7 +6,6 @@ describe('LearningService course review submission', () => {
   const courseId = new Types.ObjectId();
   const courses = { findById: jest.fn() };
   const tags = { countDocuments: jest.fn() };
-  const progress = { deleteMany: jest.fn() };
   const storage = { delete: jest.fn() };
   const notifications = {
     activeAdminIds: jest.fn(),
@@ -17,7 +16,6 @@ describe('LearningService course review submission', () => {
   const service = new LearningService(
     courses as never,
     tags as never,
-    progress as never,
     storage as never,
     notifications as never,
     {} as never,

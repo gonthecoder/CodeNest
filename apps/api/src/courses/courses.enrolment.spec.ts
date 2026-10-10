@@ -38,7 +38,6 @@ describe('LearningService free enrolment notifications', () => {
   const service = new LearningService(
     courses as never,
     {} as never,
-    progress as never,
     {} as never,
     notifications as never,
     {} as never,
@@ -130,7 +129,7 @@ describe('LearningService free enrolment notifications', () => {
         id: tutorId.toString(),
         role: 'tutor',
       }),
-    ).resolves.toMatchObject({ preview: true, progress: [] });
+    ).resolves.toMatchObject({ preview: true });
     expect(progress.find).not.toHaveBeenCalled();
     expect(enrolments.exists).not.toHaveBeenCalled();
   });
@@ -152,10 +151,7 @@ describe('LearningService free enrolment notifications', () => {
         role: 'tutor',
       }),
     ).resolves.toMatchObject({ preview: false });
-    expect(progress.find).toHaveBeenCalledWith({
-      userId: student.id,
-      courseId: courseId.toString(),
-    });
+    expect(progress.find).not.toHaveBeenCalled();
   });
 
   it.each(['tutor', 'admin'] as const)(

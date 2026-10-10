@@ -37,7 +37,6 @@ describe('LearningService course media cleanup', () => {
   const service = new LearningService(
     courses as never,
     tags as never,
-    progress as never,
     storage as never,
     {} as never,
     progressTracking as never,

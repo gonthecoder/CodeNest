@@ -12,8 +12,6 @@ import { NotificationType } from '../../notifications/types/notification.types';
 import { ObjectStorageService } from '../../storage/object-storage.service';
 import { CourseDto } from '../dto/course.dto';
 import { Course } from '../schemas/course.schema';
-import { LessonProgress } from '../schemas/lesson-progress.schema';
-import { summarizeLessonProgress } from '../utils/learning-progress';
 import { EnrolmentService } from './enrolment.service';
 import { LearningProgressService } from './learning-progress.service';
 
@@ -23,12 +21,9 @@ export class LearningService {
   constructor(
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     @InjectModel(Tag.name) private readonly tags: Model<Tag>,
-    @InjectModel(LessonProgress.name)
-    private readonly progress: Model<LessonProgress>,
     private readonly storage: ObjectStorageService,
     private readonly notifications: NotificationsService,
     private readonly progressTracking: LearningProgressService,
-
     private readonly courseEnrolments: EnrolmentService,
   ) {}
 
@@ -240,16 +235,6 @@ export class LearningService {
       throw new CourseAccessDeniedException(id);
     const preview =
       user.role === 'tutor' && course.tutorId.toString() === user.id;
-    const progress = preview
-      ? []
-      : await this.progress.find({ userId: user.id, courseId: id });
-    const lessonIds = course.modules
-      .flatMap((module) => module.lessons)
-      .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : []));
-    return {
-      course,
-      preview,
-      progress: summarizeLessonProgress(lessonIds, progress).currentEntries,
-    };
+    return { course, preview };
   }
 }

@@ -109,7 +109,6 @@ describe('LearnCoursePage progress controls', () => {
           return Promise.resolve({
             course,
             preview: mocks.role === 'tutor' && mocks.userId === 'tutor-1',
-            progress: [],
           });
         if (path === '/courses/course-1/progress')
           return Promise.resolve(initialProgress);
