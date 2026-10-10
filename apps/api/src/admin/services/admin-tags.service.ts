@@ -27,7 +27,10 @@ export class AdminTagsService {
   async updateTag(id: string, dto: UpdateTagDto) {
     const tag = await this.tags.findById(id);
     if (!tag) throw new NotFoundException('Tag not found.');
-    Object.assign(tag, dto, dto.slug ? { slug: dto.slug.toLowerCase() } : {});
+    const fields = Object.fromEntries(
+      Object.entries(dto).filter(([, value]) => value !== undefined),
+    );
+    Object.assign(tag, fields, dto.slug ? { slug: dto.slug.toLowerCase() } : {});
     return this.saveTag(() => tag.save());
   }
 
