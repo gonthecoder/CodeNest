@@ -41,6 +41,7 @@ import { Modal } from '../../components/ui/Modal';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { Course, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { ProfileAvatarRemoval } from './ProfileAvatarRemoval';
 
 type Study = {
   id: string;
@@ -128,6 +129,7 @@ export function ProfilePage() {
   const [followed, setFollowed] = useState<string[]>(user?.followedTags || []);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
   const [clearScope, setClearScope] = useState<ClearScope | null>(null);
   const [clearing, setClearing] = useState(false);
 
@@ -209,7 +211,7 @@ export function ProfilePage() {
   const uploadAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || !user) return;
+    if (!file || !user || uploading || removingAvatar) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       setError('Choose a JPEG, PNG, or WebP image.');
       return;
@@ -328,12 +330,17 @@ export function ProfilePage() {
             <button
               className="button secondary"
               type="button"
-              disabled={uploading}
+              disabled={uploading || removingAvatar}
               onClick={() => avatarInput.current?.click()}
             >
               <Camera size={17} aria-hidden="true" />
               {uploading ? 'Uploading…' : 'Change photo'}
             </button>
+            <ProfileAvatarRemoval
+              uploading={uploading}
+              removing={removingAvatar}
+              onRemovingChange={setRemovingAvatar}
+            />
             {user &&
               (user.role !== 'tutor' || user.tutorApproval === 'approved') && (
                 <Link className="button ghost" to={`/users/${user.id}`}>
