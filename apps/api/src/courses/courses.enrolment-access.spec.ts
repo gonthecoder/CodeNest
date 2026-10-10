@@ -1,5 +1,4 @@
 import { Types } from 'mongoose';
-import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
 import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
@@ -68,6 +67,17 @@ describe('Course enrolment and access contracts', () => {
       expiresAt: new Date('2026-01-01T00:15:00Z'),
     };
     const storage = { signedGet: jest.fn().mockResolvedValue(signed) };
+    const enrolmentService = new EnrolmentService(
+      courses as never,
+      enrolments as never,
+      progress as never,
+      notifications as never,
+    );
+    const uploadService = new CourseUploadService(
+      courses as never,
+      storage as never,
+      enrolmentService,
+    );
     const service = new LearningService(
       courses as never,
       {} as never,
@@ -75,35 +85,7 @@ describe('Course enrolment and access contracts', () => {
       storage as never,
       notifications as never,
       {} as never,
-      new CourseUploadService(
-        courses as never,
-        storage as never,
-        new EnrolmentService(
-          courses as never,
-          enrolments as never,
-          progress as never,
-          notifications as never,
-        ),
-      ),
-      new EnrolmentService(
-        courses as never,
-        enrolments as never,
-        progress as never,
-        notifications as never,
-      ),
-      new CoursePaymentService(
-        courses as never,
-        enrolments as never,
-        {} as never,
-        {} as never,
-        notifications as never,
-        new EnrolmentService(
-          courses as never,
-          enrolments as never,
-          progress as never,
-          notifications as never,
-        ),
-      ),
+      enrolmentService,
     );
     return {
       course,
@@ -112,6 +94,8 @@ describe('Course enrolment and access contracts', () => {
       progress,
       notifications,
       service,
+      enrolmentService,
+      uploadService,
       storage,
       signed,
     };
@@ -136,7 +120,7 @@ describe('Course enrolment and access contracts', () => {
       });
 
       await expect(
-        f.service.hasCourseAccess(f.course as never, actor),
+        f.enrolmentService.hasCourseAccess(f.course as never, actor),
       ).resolves.toBe(own || enrolled);
       if (own) expect(f.enrolments.exists).not.toHaveBeenCalled();
       else
@@ -145,7 +129,10 @@ describe('Course enrolment and access contracts', () => {
           courseId,
         });
 
-      const enrolment = f.service.enrolFree(courseId.toString(), actor);
+      const enrolment = f.enrolmentService.enrolFree(
+        courseId.toString(),
+        actor,
+      );
       if (status !== 'published')
         await expect(enrolment).rejects.toMatchObject({
           code: 'COURSE_NOT_FOUND',
@@ -180,7 +167,7 @@ describe('Course enrolment and access contracts', () => {
         expect(f.notifications.createNotification).not.toHaveBeenCalled();
       }
 
-      const playback = f.service.videoUrl(
+      const playback = f.uploadService.videoUrl(
         courseId.toString(),
         lessonId.toString(),
         actor,
@@ -263,7 +250,7 @@ describe('Course enrolment and access contracts', () => {
           completed: true,
         },
       ]);
-      await expect(f.service.listEnrolments(user)).resolves.toEqual([
+      await expect(f.enrolmentService.listEnrolments(user)).resolves.toEqual([
         {
           id: id.toString(),
           source: 'free',
@@ -290,9 +277,9 @@ describe('Course enrolment and access contracts', () => {
     const f = fixture();
     const error = new Error('notification failed');
     f.notifications.createNotification.mockRejectedValue(error);
-    await expect(f.service.enrolFree(courseId.toString(), user)).rejects.toBe(
-      error,
-    );
+    await expect(
+      f.enrolmentService.enrolFree(courseId.toString(), user),
+    ).rejects.toBe(error);
     expect(f.enrolments.updateOne).toHaveBeenCalledTimes(1);
     expect(f.enrolments.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
       f.notifications.createNotification.mock.invocationCallOrder[0],
@@ -313,9 +300,9 @@ describe('Course enrolment and access contracts', () => {
     const f = fixture();
     const error = new Error('write failed');
     f.enrolments.updateOne.mockRejectedValue(error);
-    await expect(f.service.enrolFree(courseId.toString(), user)).rejects.toBe(
-      error,
-    );
+    await expect(
+      f.enrolmentService.enrolFree(courseId.toString(), user),
+    ).rejects.toBe(error);
     expect(f.notifications.createNotification).not.toHaveBeenCalled();
   });
 });

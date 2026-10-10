@@ -108,7 +108,7 @@ Defaults, validation, refs, embedded IDs, timestamps, unique/partial/sparse/TTL/
 
 ## Service boundaries and behavior invariants
 
-LearningService retains its name and public facade methods. It owns course CRUD/list/detail/mine/publish and curriculum orchestration, delegating uploads/playback to CourseUploadService, access/free enrolment/listing to EnrolmentService, payment to CoursePaymentService and progress to the existing LearningProgressService. Course edits keep the original order: save course → reconcile progress → clean media → notify.
+LearningService owns course CRUD/list/detail/mine/publish, learning-space access and curriculum orchestration. Controllers call CourseUploadService for uploads/playback, EnrolmentService for free enrolment/listing, CoursePaymentService for checkout/webhooks and LearningProgressService for progress directly. LearningService uses EnrolmentService for its learning-space access check. Course edits keep the original order: save course → reconcile progress → clean media → notify.
 
 Access checks retain their distinct purposes. General course access permits the owner or an enrolled user. Progress requires a published course and enrolment; tutor preview of an owned course does not read or write progress. Student, Tutor and Admin accounts can learn another tutor's course. These predicates are not merged into a new universal policy.
 

@@ -8,7 +8,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { Course } from './schemas/course.schema';
 import { Enrolment } from './schemas/enrolment.schema';
 import { Payment } from './schemas/payment.schema';
-import { LearningService } from './services/courses.service';
+import { CoursePaymentService } from './services/course-payment.service';
 
 // Standalone integration check: requires an explicitly selected disposable replica set.
 // It is outside Jest's unit-test naming pattern and never silently skips.
@@ -87,7 +87,7 @@ async function main() {
       currency: 'USD',
       status: 'pending',
     });
-    const service = app.get(LearningService);
+    const service = app.get(CoursePaymentService);
     process.env.STRIPE_SECRET_KEY = 'sk_test_refactor_offline_fixture';
     process.env.STRIPE_WEBHOOK_SECRET = 'whsec_refactor_offline_fixture';
     const payload = JSON.stringify({

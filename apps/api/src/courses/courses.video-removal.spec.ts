@@ -3,12 +3,10 @@ import { GUARDS_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { Types } from 'mongoose';
 import { JwtAuthGuard, ROLES_KEY, RolesGuard } from '../common';
 import { LearningController } from './controllers/learning.controller';
-import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
-import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
 
-describe('LearningService lesson video removal', () => {
+describe('CourseUploadService lesson video removal', () => {
   const tutorId = new Types.ObjectId();
   const courseId = new Types.ObjectId();
   const lessonId = new Types.ObjectId();
@@ -20,41 +18,14 @@ describe('LearningService lesson video removal', () => {
   };
   const courses = { findById: jest.fn(), updateOne: jest.fn() };
   const storage = { delete: jest.fn(), signedGet: jest.fn() };
-  const service = new LearningService(
+  const service = new CourseUploadService(
     courses as never,
-    {} as never,
-    {} as never,
     storage as never,
-    {} as never,
-    {} as never,
-    new CourseUploadService(
-      courses as never,
-      storage as never,
-      new EnrolmentService(
-        courses as never,
-        {} as never,
-        {} as never,
-        {} as never,
-      ),
-    ),
     new EnrolmentService(
       courses as never,
       {} as never,
       {} as never,
       {} as never,
-    ),
-    new CoursePaymentService(
-      courses as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      new EnrolmentService(
-        courses as never,
-        {} as never,
-        {} as never,
-        {} as never,
-      ),
     ),
   );
   const lesson = {
@@ -154,7 +125,13 @@ describe('LearningService lesson video removal', () => {
     ]);
     expect(Reflect.getMetadata(ROLES_KEY, handler)).toEqual(['tutor']);
     const learning = { removeVideo: jest.fn() };
-    const controller = new LearningController(learning as never);
+    const controller = new LearningController(
+      {} as never,
+      {} as never,
+      learning as never,
+      {} as never,
+      {} as never,
+    );
     controller.removeVideo(courseId.toString(), lessonId.toString(), user);
     expect(learning.removeVideo).toHaveBeenCalledWith(
       courseId.toString(),

@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { CoursePaymentService } from './services/course-payment.service';
-import { CourseUploadService } from './services/course-upload.service';
 import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
 
@@ -22,6 +21,20 @@ describe('LearningService free enrolment notifications', () => {
   const notifications = {
     createNotification: jest.fn(),
   };
+  const enrolmentService = new EnrolmentService(
+    courses as never,
+    enrolments as never,
+    progress as never,
+    notifications as never,
+  );
+  const paymentService = new CoursePaymentService(
+    courses as never,
+    enrolments as never,
+    payments as never,
+    {} as never,
+    notifications as never,
+    enrolmentService,
+  );
   const service = new LearningService(
     courses as never,
     {} as never,
@@ -29,35 +42,7 @@ describe('LearningService free enrolment notifications', () => {
     {} as never,
     notifications as never,
     {} as never,
-    new CourseUploadService(
-      courses as never,
-      {} as never,
-      new EnrolmentService(
-        courses as never,
-        enrolments as never,
-        progress as never,
-        notifications as never,
-      ),
-    ),
-    new EnrolmentService(
-      courses as never,
-      enrolments as never,
-      progress as never,
-      notifications as never,
-    ),
-    new CoursePaymentService(
-      courses as never,
-      enrolments as never,
-      payments as never,
-      {} as never,
-      notifications as never,
-      new EnrolmentService(
-        courses as never,
-        enrolments as never,
-        progress as never,
-        notifications as never,
-      ),
-    ),
+    enrolmentService,
   );
   const student = {
     id: studentId.toString(),
@@ -82,7 +67,7 @@ describe('LearningService free enrolment notifications', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('notifies the course tutor when a new free enrolment is created', async () => {
-    await service.enrolFree(courseId.toString(), student);
+    await enrolmentService.enrolFree(courseId.toString(), student);
 
     expect(notifications.createNotification).toHaveBeenCalledWith({
       recipientId: tutorId.toString(),
@@ -99,7 +84,7 @@ describe('LearningService free enrolment notifications', () => {
   it('does not notify the tutor when the enrolment already exists', async () => {
     enrolments.updateOne.mockResolvedValue({ upsertedCount: 0 });
 
-    await service.enrolFree(courseId.toString(), student);
+    await enrolmentService.enrolFree(courseId.toString(), student);
 
     expect(notifications.createNotification).not.toHaveBeenCalled();
   });
@@ -108,7 +93,7 @@ describe('LearningService free enrolment notifications', () => {
     'enrols a %s in another tutor’s free course using their own user id',
     async (role) => {
       const learner = { ...student, role };
-      await service.enrolFree(courseId.toString(), learner);
+      await enrolmentService.enrolFree(courseId.toString(), learner);
 
       expect(enrolments.updateOne).toHaveBeenCalledWith(
         { userId: studentId, courseId },
@@ -120,7 +105,7 @@ describe('LearningService free enrolment notifications', () => {
 
   it('keeps the tutor’s own course in preview mode', async () => {
     await expect(
-      service.enrolFree(courseId.toString(), {
+      enrolmentService.enrolFree(courseId.toString(), {
         ...student,
         id: tutorId.toString(),
         role: 'tutor',
@@ -183,25 +168,19 @@ describe('LearningService free enrolment notifications', () => {
         priceCents: 2500,
         currency: 'USD',
       });
-      jest
-        .spyOn(
-          (service as unknown as { coursePayments: CoursePaymentService })
-            .coursePayments as never,
-          'stripe' as never,
-        )
-        .mockReturnValue({
-          checkout: {
-            sessions: {
-              create: jest.fn().mockResolvedValue({
-                id: 'cs_learner',
-                url: 'https://checkout.example.test/session',
-              }),
-            },
+      jest.spyOn(paymentService as never, 'stripe' as never).mockReturnValue({
+        checkout: {
+          sessions: {
+            create: jest.fn().mockResolvedValue({
+              id: 'cs_learner',
+              url: 'https://checkout.example.test/session',
+            }),
           },
-        } as never);
+        },
+      } as never);
 
       await expect(
-        service.checkout(courseId.toString(), { ...student, role }),
+        paymentService.checkout(courseId.toString(), { ...student, role }),
       ).resolves.toEqual({
         checkoutUrl: 'https://checkout.example.test/session',
       });

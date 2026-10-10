@@ -5,8 +5,6 @@ import {
   StripeSignatureVerificationException,
 } from '../common/exceptions';
 import { CoursePaymentService } from './services/course-payment.service';
-import { CourseUploadService } from './services/course-upload.service';
-import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
 
 const checkoutEvent = (payment: {
@@ -54,41 +52,17 @@ describe('Stripe webhook fulfilment', () => {
     ),
   };
   const notifications = { createNotification: jest.fn() };
-  const service = new LearningService(
+  const service = new CoursePaymentService(
     courses as never,
-    {} as never,
-    {} as never,
-    {} as never,
+    enrolments as never,
+    payments as never,
+    connection as never,
     notifications as never,
-    {} as never,
-    new CourseUploadService(
-      courses as never,
-      {} as never,
-      new EnrolmentService(
-        courses as never,
-        enrolments as never,
-        {} as never,
-        notifications as never,
-      ),
-    ),
     new EnrolmentService(
       courses as never,
       enrolments as never,
       {} as never,
       notifications as never,
-    ),
-    new CoursePaymentService(
-      courses as never,
-      enrolments as never,
-      payments as never,
-      connection as never,
-      notifications as never,
-      new EnrolmentService(
-        courses as never,
-        enrolments as never,
-        {} as never,
-        notifications as never,
-      ),
     ),
   );
 
@@ -104,15 +78,9 @@ describe('Stripe webhook fulfilment', () => {
       lean: jest.fn().mockResolvedValue({ tutorId }),
     });
     notifications.createNotification.mockResolvedValue(undefined);
-    jest
-      .spyOn(
-        (service as unknown as { coursePayments: CoursePaymentService })
-          .coursePayments as never,
-        'stripe' as never,
-      )
-      .mockReturnValue({
-        webhooks: { constructEvent: () => checkoutEvent(payment) },
-      } as never);
+    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
+      webhooks: { constructEvent: () => checkoutEvent(payment) },
+    } as never);
     process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test';
   });
 
@@ -163,25 +131,19 @@ describe('Stripe webhook fulfilment', () => {
   });
 
   it('rejects checkout data that does not match the stored amount', async () => {
-    jest
-      .spyOn(
-        (service as unknown as { coursePayments: CoursePaymentService })
-          .coursePayments as never,
-        'stripe' as never,
-      )
-      .mockReturnValue({
-        webhooks: {
-          constructEvent: () => ({
-            ...checkoutEvent(payment),
-            data: {
-              object: {
-                ...checkoutEvent(payment).data.object,
-                amount_total: 1,
-              },
+    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
+      webhooks: {
+        constructEvent: () => ({
+          ...checkoutEvent(payment),
+          data: {
+            object: {
+              ...checkoutEvent(payment).data.object,
+              amount_total: 1,
             },
-          }),
-        },
-      } as never);
+          },
+        }),
+      },
+    } as never);
     await expect(
       service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
     ).rejects.toBeInstanceOf(PaymentAmountMismatchException);
@@ -189,25 +151,19 @@ describe('Stripe webhook fulfilment', () => {
   });
 
   it('does not enrol a customer until Stripe reports the payment as paid', async () => {
-    jest
-      .spyOn(
-        (service as unknown as { coursePayments: CoursePaymentService })
-          .coursePayments as never,
-        'stripe' as never,
-      )
-      .mockReturnValue({
-        webhooks: {
-          constructEvent: () => ({
-            ...checkoutEvent(payment),
-            data: {
-              object: {
-                ...checkoutEvent(payment).data.object,
-                payment_status: 'unpaid',
-              },
+    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
+      webhooks: {
+        constructEvent: () => ({
+          ...checkoutEvent(payment),
+          data: {
+            object: {
+              ...checkoutEvent(payment).data.object,
+              payment_status: 'unpaid',
             },
-          }),
-        },
-      } as never);
+          },
+        }),
+      },
+    } as never);
 
     await expect(
       service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
@@ -217,19 +173,13 @@ describe('Stripe webhook fulfilment', () => {
 
   it('preserves the Stripe SDK error when signature verification fails', async () => {
     const cause = new Error('signature mismatch');
-    jest
-      .spyOn(
-        (service as unknown as { coursePayments: CoursePaymentService })
-          .coursePayments as never,
-        'stripe' as never,
-      )
-      .mockReturnValue({
-        webhooks: {
-          constructEvent: () => {
-            throw cause;
-          },
+    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
+      webhooks: {
+        constructEvent: () => {
+          throw cause;
         },
-      } as never);
+      },
+    } as never);
 
     const result = service.fulfilStripeWebhook(
       Buffer.from('event'),
