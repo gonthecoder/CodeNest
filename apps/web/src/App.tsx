@@ -54,6 +54,11 @@ const QuizAttemptPage = lazy(() =>
     default: module.QuizAttemptPage,
   })),
 );
+const AssessmentHistoryPage = lazy(() =>
+  import('./features/assessment/AssessmentHistoryPage').then((module) => ({
+    default: module.AssessmentHistoryPage,
+  })),
+);
 const DashboardPage = lazy(() =>
   import('./features/assessment/AssessmentPages').then((module) => ({
     default: module.DashboardPage,
@@ -148,6 +153,14 @@ export default function App() {
           }
         />
         <Route path="/quizzes" element={<QuizzesPage />} />
+        <Route
+          path="/learning/assessments"
+          element={
+            <ProtectedRoute>
+              <AssessmentHistoryPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/quizzes/:id"
           element={

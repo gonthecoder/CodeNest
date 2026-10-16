@@ -4753,6 +4753,67 @@ h4 {
   line-height: 1.35;
 }
 
+.assessment-workspace {
+  display: grid;
+  gap: 1.5rem;
+}
+.assessment-panel {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.assessment-panel h2 {
+  margin-top: 0;
+}
+.assessment-note,
+.topic-performance-card small,
+.assessment-panel .assessment-history article small {
+  color: var(--color-body);
+  font-size: 0.9rem;
+}
+.topic-performance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 1rem;
+}
+.topic-performance-card {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.topic-performance-card h3 {
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+.topic-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.topic-metrics dt {
+  color: var(--color-body);
+}
+.topic-metrics dd {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.assessment-trend {
+  margin-bottom: 0.25rem;
+}
+.assessment-panel .assessment-history article strong,
+.assessment-panel .attempt-topics span {
+  overflow-wrap: anywhere;
+}
+.assessment-panel .attempt-topics span,
+.assessment-panel .assessment-signal > div {
+  color: var(--color-body);
+  font-size: 0.95rem;
+}
+
 .assessment-signal-grid {
   margin-bottom: 1.2rem;
   display: grid;

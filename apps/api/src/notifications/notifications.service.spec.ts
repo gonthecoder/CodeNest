@@ -34,6 +34,7 @@ describe('NotificationsService ownership and read state', () => {
     updateMany: jest.fn(),
     create: jest.fn(),
     bulkWrite: jest.fn(),
+    deleteMany: jest.fn(),
   };
   const users = { find: jest.fn() };
   const questions = { find: jest.fn() };
@@ -54,6 +55,15 @@ describe('NotificationsService ownership and read state', () => {
   );
 
   beforeEach(() => jest.clearAllMocks());
+
+  it('clears only result notifications belonging to the authenticated user', async () => {
+    const userId = new Types.ObjectId();
+    await service.clearAssessmentResults(userId.toString());
+    expect(notifications.deleteMany).toHaveBeenCalledWith({
+      recipientId: userId,
+      type: NotificationType.QUIZ_RESULT,
+    });
+  });
 
   it('retrieves only the authenticated user notifications', async () => {
     const userId = new Types.ObjectId().toString();

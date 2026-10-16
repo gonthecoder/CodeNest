@@ -39,7 +39,12 @@ import {
 } from '../../components/ui/Feedback';
 import { Modal } from '../../components/ui/Modal';
 import { ProgressBar } from '../../components/ui/ProgressBar';
-import type { Course, Tag } from '../../types/models';
+import type {
+  AssessmentTag,
+  Course,
+  QuizHistoryAttempt,
+  Tag,
+} from '../../types/models';
 import { errorText } from '../../utils/format';
 import { ProfileAvatarRemoval } from './ProfileAvatarRemoval';
 
@@ -59,7 +64,7 @@ type Study = {
   lastActivityAt?: string;
 };
 
-type TopicScore = { tag: Tag; score: number };
+type TopicScore = { tag: AssessmentTag; score: number };
 type Contribution = {
   type: 'question' | 'answer';
   id: string;
@@ -85,13 +90,7 @@ type ProfileOverview = {
   followedSubjects: Tag[];
   suggestedSubjects: (Tag & { reason: string })[];
   assessments: {
-    attempts: {
-      id: string;
-      quiz: { id: string; title: string };
-      score: number;
-      tagScores: TopicScore[];
-      createdAt?: string;
-    }[];
+    attempts: QuizHistoryAttempt[];
     topicScores: TopicScore[];
     strengths: TopicScore[];
     developmentAreas: TopicScore[];
@@ -108,7 +107,7 @@ const clearCopy: Record<ClearScope, { title: string; body: string }> = {
   },
   assessments: {
     title: 'Clear assessment history?',
-    body: 'Your quiz attempts and topic-level assessment evidence will be removed.',
+    body: 'Your quiz attempts, topic-level assessment evidence, and quiz result notifications will be removed.',
   },
   subjects: {
     title: 'Clear followed subjects?',
@@ -116,7 +115,7 @@ const clearCopy: Record<ClearScope, { title: string; body: string }> = {
   },
   all: {
     title: 'Clear all learning data?',
-    body: 'Course progress, assessment history, and followed subjects will be removed. Enrolments and public contributions will remain.',
+    body: 'Course progress, assessment history, quiz result notifications, and followed subjects will be removed. Enrolments and public contributions will remain.',
   },
 };
 
@@ -144,7 +143,7 @@ export function ProfilePage() {
     isLoading,
     error: overviewError,
   } = useQuery({
-    queryKey: ['profile-overview'],
+    queryKey: ['profile-overview', user?.id],
     queryFn: () => request<ProfileOverview>('/me/overview', token),
     enabled: Boolean(token),
   });
@@ -270,10 +269,18 @@ export function ProfilePage() {
         setFollowed([]);
         setSession(token || '', { ...user, followedTags: [] });
       }
+      if (clearScope === 'assessments' || clearScope === 'all') {
+        await Promise.all([
+          queryClient.resetQueries({ queryKey: ['quiz-history'] }),
+          queryClient.resetQueries({ queryKey: ['assessment-performance'] }),
+          queryClient.resetQueries({ queryKey: ['notifications'] }),
+          queryClient.resetQueries({ queryKey: ['notification-count'] }),
+        ]);
+      }
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
+        queryClient.resetQueries({ queryKey: ['profile-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
-        queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+        queryClient.resetQueries({ queryKey: ['recommendations'] }),
       ]);
       setClearScope(null);
       showSuccess(result.message);
@@ -794,6 +801,9 @@ function AssessmentSection({ overview }: { overview?: ProfileOverview }) {
       title="Assessment record"
       icon={<Award />}
     >
+      <Link className="inline-link" to="/learning/assessments">
+        View all quiz history & topic performance <ArrowRight size={16} />
+      </Link>
       {assessments?.attempts.length ? (
         <>
           <div className="assessment-signal-grid">
@@ -823,7 +833,9 @@ function AssessmentSection({ overview }: { overview?: ProfileOverview }) {
                     </span>
                   ))}
                 </div>
-                <strong className="attempt-score">{attempt.score}%</strong>
+                <strong className="attempt-score">
+                  {attempt.score === null ? '—' : `${attempt.score}%`}
+                </strong>
               </article>
             ))}
           </div>

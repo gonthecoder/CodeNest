@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -25,13 +26,31 @@ import {
   QuizDto,
 } from '../dto/assessment.dto';
 import { AssessmentService } from '../services/assessment.service';
-
-
+import { AssessmentAnalyticsService } from '../services/assessment-analytics.service';
+import { AssessmentHistoryQueryDto } from '../dto/assessment-history.dto';
 
 @ApiTags('assessment')
 @Controller()
 export class AssessmentController {
-  constructor(private readonly assessment: AssessmentService) {}
+  constructor(
+    private readonly assessment: AssessmentService,
+    private readonly analytics: AssessmentAnalyticsService,
+  ) {}
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/quiz-history')
+  history(
+    @CurrentUser() user: AuthUser,
+    @Query() query: AssessmentHistoryQueryDto,
+  ) {
+    return this.analytics.history(user.id, query);
+  }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/assessment-performance')
+  performance(@CurrentUser() user: AuthUser) {
+    return this.analytics.performance(user.id);
+  }
   @Get('quizzes') quizzes() {
     return this.assessment.listQuizzes();
   }

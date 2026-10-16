@@ -32,9 +32,14 @@ export function MyLearningPage() {
             engagement signal only.
           </p>
         </div>
-        <Link className="button secondary" to="/courses">
-          Browse courses
-        </Link>
+        <div className="action-row">
+          <Link className="button secondary" to="/learning/assessments">
+            Quiz history
+          </Link>
+          <Link className="button secondary" to="/courses">
+            Browse courses
+          </Link>
+        </div>
       </div>
       {isLoading ? (
         <Loading />

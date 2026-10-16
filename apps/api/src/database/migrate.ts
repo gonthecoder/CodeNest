@@ -13,6 +13,7 @@ import { openReportUniquenessMigration } from './migrations/008-open-report-uniq
 import { notificationsMigration } from './migrations/009-notifications';
 import { courseReviewWorkflowMigration } from './migrations/010-course-review-workflow';
 import { learningProgressTrackingMigration } from './migrations/011-learning-progress-tracking';
+import { quizHistoryMigration } from './migrations/012-quiz-history';
 
 const migrations = [
   baselineMigration,
@@ -26,6 +27,7 @@ const migrations = [
   notificationsMigration,
   courseReviewWorkflowMigration,
   learningProgressTrackingMigration,
+  quizHistoryMigration,
 ];
 
 async function migrate() {

@@ -479,7 +479,10 @@ export class AuthService {
         this.courseProgress.deleteMany({ userId }),
       );
     if (scope === 'assessments' || scope === 'all')
-      tasks.push(this.attempts.deleteMany({ studentId: userId }));
+      tasks.push(
+        this.attempts.deleteMany({ studentId: userId }),
+        this.notifications.clearAssessmentResults(userId),
+      );
     if (scope === 'subjects' || scope === 'all')
       tasks.push(this.users.findByIdAndUpdate(userId, { followedTags: [] }));
     await Promise.all(tasks);

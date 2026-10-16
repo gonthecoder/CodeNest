@@ -95,7 +95,7 @@ function routeFor(notification: Notification) {
     return notification.entityId ? `/questions/${notification.entityId}` : null;
   if (notification.type === 'QUIZ_AVAILABLE')
     return notification.entityId ? `/quizzes/${notification.entityId}` : null;
-  if (notification.type === 'QUIZ_RESULT') return '/dashboard';
+  if (notification.type === 'QUIZ_RESULT') return '/learning/assessments';
   if (
     notification.type === 'COURSE_APPROVED' ||
     notification.type === 'COURSE_REJECTED' ||

@@ -1,4 +1,4 @@
-﻿import { useQuery } from '@tanstack/react-query';
+﻿import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, CircleHelp, Compass } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -72,6 +72,7 @@ export function QuizzesPage() {
 export function QuizAttemptPage() {
   const { id = '' } = useParams();
   const { token } = useAuth();
+  const queryClient = useQueryClient();
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<{
     attempt: { score: number };
@@ -125,6 +126,12 @@ export function QuizAttemptPage() {
         },
       );
       setResult(next);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['quiz-history'] }),
+        queryClient.invalidateQueries({ queryKey: ['assessment-performance'] }),
+        queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+      ]);
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -153,6 +160,9 @@ export function QuizAttemptPage() {
             <small>%</small>
           </div>
           <h1>Here is your next-study evidence</h1>
+          <Link className="inline-link" to="/learning/assessments">
+            View your quiz history <ArrowRight size={16} />
+          </Link>
           <p>
             Review each explanation, then decide whether any suggested course is
             useful for you.
