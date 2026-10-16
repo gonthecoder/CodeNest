@@ -1,8 +1,6 @@
 import { ForbiddenException, Logger } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
-import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
 
 describe('Course upload lifecycle contracts', () => {
@@ -51,41 +49,14 @@ describe('Course upload lifecycle contracts', () => {
         .mockResolvedValue({ message: 'Upload aborted.' }),
       delete: jest.fn().mockResolvedValue(undefined),
     };
-    const service = new LearningService(
+    const service = new CourseUploadService(
       courses as never,
-      {} as never,
-      {} as never,
       storage as never,
-      {} as never,
-      {} as never,
-      new CourseUploadService(
-        courses as never,
-        storage as never,
-        new EnrolmentService(
-          courses as never,
-          {} as never,
-          {} as never,
-          {} as never,
-        ),
-      ),
       new EnrolmentService(
         courses as never,
         {} as never,
         {} as never,
         {} as never,
-      ),
-      new CoursePaymentService(
-        courses as never,
-        {} as never,
-        {} as never,
-        {} as never,
-        {} as never,
-        new EnrolmentService(
-          courses as never,
-          {} as never,
-          {} as never,
-          {} as never,
-        ),
       ),
     );
     function invoke(action: string, actor = user) {

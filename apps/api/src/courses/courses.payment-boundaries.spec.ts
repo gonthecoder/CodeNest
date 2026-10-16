@@ -1,7 +1,5 @@
 import { Types } from 'mongoose';
 import { CoursePaymentService } from './services/course-payment.service';
-import { CourseUploadService } from './services/course-upload.service';
-import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
 
 describe('Course payment boundary contracts', () => {
@@ -94,41 +92,17 @@ describe('Course payment boundary contracts', () => {
         events.push('notification');
       }),
     };
-    const service = new LearningService(
+    const service = new CoursePaymentService(
       courses as never,
-      {} as never,
-      {} as never,
-      {} as never,
+      enrolments as never,
+      payments as never,
+      connection as never,
       notifications as never,
-      {} as never,
-      new CourseUploadService(
-        courses as never,
-        {} as never,
-        new EnrolmentService(
-          courses as never,
-          enrolments as never,
-          {} as never,
-          notifications as never,
-        ),
-      ),
       new EnrolmentService(
         courses as never,
         enrolments as never,
         {} as never,
         notifications as never,
-      ),
-      new CoursePaymentService(
-        courses as never,
-        enrolments as never,
-        payments as never,
-        connection as never,
-        notifications as never,
-        new EnrolmentService(
-          courses as never,
-          enrolments as never,
-          {} as never,
-          notifications as never,
-        ),
       ),
     );
     const create = jest.fn().mockResolvedValue({
@@ -137,11 +111,7 @@ describe('Course payment boundary contracts', () => {
     });
     const constructEvent = jest.fn().mockImplementation(() => event);
     const stripe = jest
-      .spyOn(
-        (service as unknown as { coursePayments: CoursePaymentService })
-          .coursePayments as never,
-        'stripe' as never,
-      )
+      .spyOn(service as never, 'stripe' as never)
       .mockReturnValue({
         checkout: { sessions: { create } },
         webhooks: { constructEvent },

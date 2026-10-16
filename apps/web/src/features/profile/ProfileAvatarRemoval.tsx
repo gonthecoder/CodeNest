@@ -1,43 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { request } from '../../api';
 import { useAuth, type User } from '../../auth';
 import { Modal } from '../../components/ui/Modal';
 import { errorText } from '../../utils/format';
 
-export function ProfileAvatarRemoval() {
+export function ProfileAvatarRemoval({
+  uploading,
+  removing,
+  onRemovingChange,
+}: {
+  uploading: boolean;
+  removing: boolean;
+  onRemovingChange: (value: boolean) => void;
+}) {
   const { user, token, setSession } = useAuth();
   const queryClient = useQueryClient();
-  const [target, setTarget] = useState<Element | null>(null);
-  const [uploading, setUploading] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [removing, setRemoving] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const syncActions = () => {
-      const actions = document.querySelector('.profile-masthead-actions');
-      setTarget(actions);
-      const changePhoto = actions?.querySelector(
-        'button.secondary',
-      ) as HTMLButtonElement | null;
-      setUploading(Boolean(changePhoto?.disabled));
-    };
-
-    syncActions();
-    const observer = new MutationObserver(syncActions);
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['disabled'],
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  if (!user?.hasAvatar || !target) return null;
+  if (!user?.hasAvatar) return null;
 
   const openConfirmation = () => {
     if (uploading || removing) return;
@@ -46,7 +29,8 @@ export function ProfileAvatarRemoval() {
   };
 
   const removeAvatar = async () => {
-    setRemoving(true);
+    if (uploading || removing) return;
+    onRemovingChange(true);
     setError('');
     try {
       const updated = await request<User>('/me/avatar', token, {
@@ -60,11 +44,11 @@ export function ProfileAvatarRemoval() {
     } catch (caught) {
       setError(errorText(caught));
     } finally {
-      setRemoving(false);
+      onRemovingChange(false);
     }
   };
 
-  return createPortal(
+  return (
     <>
       <button
         className="button danger"
@@ -106,7 +90,6 @@ export function ProfileAvatarRemoval() {
           </div>
         </div>
       </Modal>
-    </>,
-    target,
+    </>
   );
 }

@@ -1,4 +1,11 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ValidationPipe,
+} from '@nestjs/common';
+import { createConnection } from 'mongoose';
+import { Tag, TagSchema } from '../database/schemas/tag.schema';
+import { UpdateTagDto } from './dto/admin.dto';
 import { AdminTagsService } from './services/admin-tags.service';
 
 const dto = {
@@ -107,5 +114,71 @@ describe('Admin tag persistence contracts', () => {
       failure,
     );
     expect(tag.active).toBe(false);
+  });
+});
+
+describe('Admin tag updates through DTO transformation and schema validation', () => {
+  const connection = createConnection();
+  const tags = connection.model(Tag.name, TagSchema);
+  const pipe = new ValidationPipe({
+    whitelist: true,
+    transform: true,
+    forbidNonWhitelisted: true,
+  });
+
+  afterAll(async () => {
+    await connection.close();
+  });
+
+  it.each([
+    { label: 'disable', patch: { active: false }, initialActive: true },
+    { label: 'activate', patch: { active: true }, initialActive: false },
+    { label: 'rename', patch: { name: 'Updated topic' }, initialActive: false },
+    {
+      label: 'description only',
+      patch: { description: 'An updated topic description.' },
+      initialActive: false,
+    },
+    { label: 'slug only', patch: { slug: 'TypeScript' }, initialActive: false },
+    {
+      label: 'edit all text fields',
+      patch: {
+        name: 'Updated topic',
+        slug: 'TypeScript',
+        description: 'An updated topic description.',
+      },
+      initialActive: false,
+    },
+    { label: 'empty patch', patch: {}, initialActive: false },
+  ])('preserves omitted fields for $label', async ({ patch, initialActive }) => {
+    const f = fixture();
+    const original = {
+      slug: 'existing-topic',
+      name: dto.name,
+      description: dto.description,
+      active: initialActive,
+    };
+    const tag = new tags(original);
+    const save = jest.spyOn(tag, 'save').mockImplementation(async () => {
+      await tag.validate();
+      return tag;
+    });
+    f.tags.findById.mockResolvedValue(tag);
+    const update: UpdateTagDto = await pipe.transform(patch, {
+      type: 'body',
+      metatype: UpdateTagDto,
+    });
+
+    await expect(
+      f.service.updateTag(tag._id.toString(), update),
+    ).resolves.toBe(tag);
+    expect(tag.toObject()).toEqual(
+      expect.objectContaining({
+        ...original,
+        ...patch,
+        ...('slug' in patch ? { slug: patch.slug?.toLowerCase() } : {}),
+      }),
+    );
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,15 +1,11 @@
 import { Types } from 'mongoose';
-import { CoursePaymentService } from './services/course-payment.service';
-import { CourseUploadService } from './services/course-upload.service';
 import { LearningService } from './services/courses.service';
-import { EnrolmentService } from './services/enrolment.service';
 
 describe('LearningService course review submission', () => {
   const tutorId = new Types.ObjectId();
   const courseId = new Types.ObjectId();
   const courses = { findById: jest.fn() };
   const tags = { countDocuments: jest.fn() };
-  const progress = { deleteMany: jest.fn() };
   const storage = { delete: jest.fn() };
   const notifications = {
     activeAdminIds: jest.fn(),
@@ -20,39 +16,10 @@ describe('LearningService course review submission', () => {
   const service = new LearningService(
     courses as never,
     tags as never,
-    progress as never,
     storage as never,
     notifications as never,
     {} as never,
-    new CourseUploadService(
-      courses as never,
-      storage as never,
-      new EnrolmentService(
-        courses as never,
-        {} as never,
-        progress as never,
-        notifications as never,
-      ),
-    ),
-    new EnrolmentService(
-      courses as never,
-      {} as never,
-      progress as never,
-      notifications as never,
-    ),
-    new CoursePaymentService(
-      courses as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      notifications as never,
-      new EnrolmentService(
-        courses as never,
-        {} as never,
-        progress as never,
-        notifications as never,
-      ),
-    ),
+    {} as never,
   );
 
   beforeEach(() => {

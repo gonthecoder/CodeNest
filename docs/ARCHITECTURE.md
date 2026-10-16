@@ -108,9 +108,11 @@ Defaults, validation, refs, embedded IDs, timestamps, unique/partial/sparse/TTL/
 
 ## Service boundaries and behavior invariants
 
-LearningService retains its name and public facade methods. It owns course CRUD/list/detail/mine/publish and curriculum orchestration, delegating uploads/playback to CourseUploadService, access/free enrolment/listing to EnrolmentService, payment to CoursePaymentService and progress to the existing LearningProgressService. Course edits keep the original order: save course → reconcile progress → clean media → notify.
+LearningService owns course CRUD/list/detail/mine/publish, learning-space access and curriculum orchestration. Controllers call CourseUploadService for uploads/playback, EnrolmentService for free enrolment/listing, CoursePaymentService for checkout/webhooks and LearningProgressService for progress directly. LearningService uses EnrolmentService for its learning-space access check. Course edits keep the original order: save course → reconcile progress → clean media → notify.
 
 Access checks retain their distinct purposes. General course access permits the owner or an enrolled user. Progress requires a published course and enrolment; tutor preview of an owned course does not read or write progress. Student, Tutor and Admin accounts can learn another tutor's course. These predicates are not merged into a new universal policy.
+
+`GET /courses/:id/learn` returns only `{ course, preview }`, without querying lesson progress. Learners fetch completion and resume data from `GET /courses/:id/progress`; owner tutor previews do not fetch progress. API and web must ship together: clients using the removed raw `progress` field must switch to the progress endpoint.
 
 CoursePaymentService uses Payment and Enrolment models directly inside one MongoDB session/transaction, with notifications afterward. Validation, event replay, conditional writes and expiry behavior remain unchanged. CourseUploadService retains await/catch ordering, ownership checks, conditional video replacement/removal, rollback and cleanup. Avatar and video cleanup intentionally retain different failure semantics. R2 algorithms, path formats, URL TTL and Stripe SDK behavior are unchanged.
 

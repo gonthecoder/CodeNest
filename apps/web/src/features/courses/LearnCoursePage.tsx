@@ -13,12 +13,6 @@ import { errorText } from '../../utils/format';
 type LearningData = {
   course: Course;
   preview: boolean;
-  progress: {
-    lessonId: string;
-    watchedSeconds: number;
-    completed: boolean;
-    completedAt?: string;
-  }[];
 };
 
 export function LearnCoursePage() {

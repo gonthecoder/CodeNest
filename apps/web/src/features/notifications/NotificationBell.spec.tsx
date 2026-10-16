@@ -8,6 +8,11 @@ import { NotificationBell } from './NotificationBell';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
+  io: vi.fn(),
+  auth: {
+    token: 'access-token',
+    user: { id: 'user-1', displayName: 'Learner' },
+  },
   socketHandlers: new Map<string, (payload: Notification) => void>(),
 }));
 
@@ -17,19 +22,19 @@ vi.mock('../../api', () => ({
 }));
 
 vi.mock('../../auth', () => ({
-  useAuth: () => ({
-    token: 'access-token',
-    user: { id: 'user-1', displayName: 'Learner' },
-  }),
+  useAuth: () => mocks.auth,
 }));
 
 vi.mock('socket.io-client', () => ({
-  io: () => ({
-    on: (event: string, handler: (payload: Notification) => void) => {
-      mocks.socketHandlers.set(event, handler);
-    },
-    disconnect: vi.fn(),
-  }),
+  io: (...args: unknown[]) => {
+    mocks.io(...args);
+    return {
+      on: (event: string, handler: (payload: Notification) => void) => {
+        mocks.socketHandlers.set(event, handler);
+      },
+      disconnect: vi.fn(),
+    };
+  },
 }));
 
 const item: Notification = {
@@ -47,6 +52,7 @@ const item: Notification = {
 };
 
 let notificationItems: Notification[] = [item];
+let unreadCount = 3;
 
 function LocationProbe() {
   const location = useLocation();
@@ -61,7 +67,7 @@ function renderBell() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <NotificationBell />
@@ -69,24 +75,47 @@ function renderBell() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...view, client };
 }
 
 describe('NotificationBell', () => {
   afterEach(cleanup);
   beforeEach(() => {
     mocks.request.mockReset();
+    mocks.io.mockClear();
+    mocks.auth.user = { id: 'user-1', displayName: 'Learner' };
     mocks.socketHandlers.clear();
     notificationItems = [item];
+    unreadCount = 3;
     mocks.request.mockImplementation((path: string) => {
       if (path === '/notifications/unread-count')
-        return Promise.resolve({ count: 3 });
-      if (path.startsWith('/notifications?'))
+        return Promise.resolve({ count: unreadCount });
+      if (path.startsWith('/notifications?')) {
+        const params = new URL(path, 'http://localhost').searchParams;
+        const page = Number(params.get('page'));
+        const items = notificationItems.filter(
+          (entry) => params.get('filter') !== 'unread' || !entry.isRead,
+        );
         return Promise.resolve({
-          items: notificationItems,
-          page: 1,
-          total: notificationItems.length,
-          pageCount: 1,
+          items: items.slice((page - 1) * 20, page * 20),
+          page,
+          total: items.length,
+          pageCount: Math.max(1, Math.ceil(items.length / 20)),
         });
+      }
+      if (path.endsWith('/read-all')) {
+        notificationItems = notificationItems.map((entry) => ({
+          ...entry,
+          isRead: true,
+        }));
+        unreadCount = 0;
+      } else if (path.endsWith('/read')) {
+        notificationItems = notificationItems.map((entry) => ({
+          ...entry,
+          isRead: entry.id === path.split('/')[2] || entry.isRead,
+        }));
+        unreadCount -= 1;
+      }
       return Promise.resolve({});
     });
   });
@@ -127,7 +156,9 @@ describe('NotificationBell', () => {
       { method: 'PATCH' },
     );
 
-    await user.click(screen.getByRole('button', { name: /notifications/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /notifications, 2 unread/i }),
+    );
     await user.click(screen.getByRole('button', { name: /mark all as read/i }));
     await waitFor(() =>
       expect(mocks.request).toHaveBeenCalledWith(
@@ -136,9 +167,12 @@ describe('NotificationBell', () => {
         { method: 'PATCH' },
       ),
     );
+    expect(
+      await screen.findByRole('button', { name: 'Notifications' }),
+    ).toBeInTheDocument();
   });
 
-  it('prepends a real-time notification and updates the badge', async () => {
+  it('reloads a real-time notification and the server badge', async () => {
     const user = userEvent.setup();
     renderBell();
     await user.click(
@@ -146,6 +180,8 @@ describe('NotificationBell', () => {
     );
     await screen.findByText('Alex Tutor answered your question');
     const live = { ...item, id: 'notification-2', title: 'Another answer' };
+    notificationItems.unshift(live);
+    unreadCount = 4;
 
     act(() => mocks.socketHandlers.get('notification:new')?.(live));
 
@@ -154,6 +190,112 @@ describe('NotificationBell', () => {
       screen.getAllByText('Alex Tutor answered your question'),
     ).toHaveLength(2);
   });
+
+  it.each([false, true])(
+    'keeps 41 notifications distinct across three pages (multiple pages loaded: %s)',
+    async (loadSecondFirst) => {
+      notificationItems = Array.from({ length: 40 }, (_, index) => ({
+        ...item,
+        id: `notification-${index + 1}`,
+        title: `Entry ${index + 1}`,
+      }));
+      unreadCount = 40;
+      const user = userEvent.setup();
+      renderBell();
+      await user.click(
+        await screen.findByRole('button', {
+          name: /notifications, 40 unread/i,
+        }),
+      );
+      await screen.findByText('Entry 1');
+      if (loadSecondFirst) {
+        await user.click(
+          screen.getByRole('button', { name: 'View older notifications' }),
+        );
+        await screen.findByText('Entry 40');
+      }
+      const live = { ...item, id: 'notification-41', title: 'Entry 41' };
+      notificationItems.unshift(live);
+      unreadCount = 41;
+      act(() => {
+        mocks.socketHandlers.get('notification:new')?.(live);
+        mocks.socketHandlers.get('notification:new')?.(live);
+      });
+      await screen.findByText('Entry 41');
+      await screen.findByRole('button', { name: /notifications, 41 unread/i });
+      if (!loadSecondFirst) {
+        await user.click(
+          screen.getByRole('button', { name: 'View older notifications' }),
+        );
+        await screen.findByText('Entry 39');
+      }
+      await user.click(
+        screen.getByRole('button', { name: 'View older notifications' }),
+      );
+      await screen.findByText('Entry 40');
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'View older notifications' }),
+        ).not.toBeInTheDocument(),
+      );
+      for (let index = 1; index <= 41; index++)
+        expect(screen.getAllByText(`Entry ${index}`)).toHaveLength(1);
+    },
+  );
+
+  it('refreshes unread filtering on reconnect without reconnecting for profile edits', async () => {
+    const user = userEvent.setup();
+    const view = renderBell();
+    await user.click(
+      await screen.findByRole('button', { name: /notifications, 3 unread/i }),
+    );
+    await screen.findByText(item.title);
+    await user.click(screen.getByRole('tab', { name: 'Unread' }));
+    notificationItems = [{ ...item, isRead: true }];
+    unreadCount = 0;
+    act(() => mocks.socketHandlers.get('connect')?.(item));
+    await screen.findByText("You're all caught up.");
+    expect(
+      screen.getByRole('button', { name: 'Notifications' }),
+    ).toBeInTheDocument();
+    mocks.auth.user = { ...mocks.auth.user, displayName: 'Updated profile' };
+    view.rerender(
+      <QueryClientProvider client={view.client}>
+        <MemoryRouter>
+          <NotificationBell />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(mocks.io).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['one', 'all'])(
+    'keeps cache and route intact when marking %s read fails',
+    async (scope) => {
+      const user = userEvent.setup();
+      renderBell();
+      await user.click(
+        await screen.findByRole('button', { name: /notifications, 3 unread/i }),
+      );
+      await screen.findByText(item.title);
+      mocks.request.mockRejectedValueOnce(new Error('Unavailable'));
+      await user.click(
+        scope === 'all'
+          ? screen.getByRole('button', { name: /mark all as read/i })
+          : screen.getByText(item.title),
+      );
+      await screen.findByText(
+        scope === 'all'
+          ? 'Notifications could not be updated. Please try again.'
+          : 'That notification could not be updated. Please try again.',
+      );
+      expect(screen.getByText(item.title)).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /notifications, 3 unread/i }),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('location')).toHaveTextContent('/');
+    },
+  );
 
   it('shows review feedback and opens the reviewed course in Tutor Studio', async () => {
     const user = userEvent.setup();

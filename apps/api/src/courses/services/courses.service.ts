@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { AuthUser, assertOwner } from '../../common';
 import {
   CourseAccessDeniedException,
@@ -11,21 +11,9 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { NotificationType } from '../../notifications/types/notification.types';
 import { ObjectStorageService } from '../../storage/object-storage.service';
 import { CourseDto } from '../dto/course.dto';
-import { ProgressDto } from '../dto/progress.dto';
-import {
-  CompleteUploadDto,
-  PartNumbersDto,
-  UploadDto,
-} from '../dto/upload.dto';
 import { Course } from '../schemas/course.schema';
-import { LessonProgress } from '../schemas/lesson-progress.schema';
-import { summarizeLessonProgress } from '../utils/learning-progress';
-import { CoursePaymentService } from './course-payment.service';
-import { CourseUploadService } from './course-upload.service';
 import { EnrolmentService } from './enrolment.service';
 import { LearningProgressService } from './learning-progress.service';
-
-
 
 @Injectable()
 export class LearningService {
@@ -33,14 +21,10 @@ export class LearningService {
   constructor(
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     @InjectModel(Tag.name) private readonly tags: Model<Tag>,
-    @InjectModel(LessonProgress.name)
-    private readonly progress: Model<LessonProgress>,
     private readonly storage: ObjectStorageService,
     private readonly notifications: NotificationsService,
     private readonly progressTracking: LearningProgressService,
-    private readonly courseUploads: CourseUploadService,
     private readonly courseEnrolments: EnrolmentService,
-    private readonly coursePayments: CoursePaymentService,
   ) {}
 
   private async validTags(tagIds: string[]) {
@@ -238,13 +222,6 @@ export class LearningService {
     );
   }
 
-  async hasCourseAccess(
-    course: Course & { _id: Types.ObjectId },
-    user: AuthUser,
-  ) {
-    return this.courseEnrolments.hasCourseAccess(course, user);
-  }
-
   async learningCourse(id: string, user: AuthUser) {
     const course = await this.courses
       .findById(id)
@@ -254,115 +231,10 @@ export class LearningService {
       (course.status !== 'published' && course.tutorId.toString() !== user.id)
     )
       throw new CourseNotFoundException(id);
-    if (!(await this.hasCourseAccess(course, user)))
+    if (!(await this.courseEnrolments.hasCourseAccess(course, user)))
       throw new CourseAccessDeniedException(id);
     const preview =
       user.role === 'tutor' && course.tutorId.toString() === user.id;
-    const progress = preview
-      ? []
-      : await this.progress.find({ userId: user.id, courseId: id });
-    const lessonIds = course.modules
-      .flatMap((module) => module.lessons)
-      .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : []));
-    return {
-      course,
-      preview,
-      progress: summarizeLessonProgress(lessonIds, progress).currentEntries,
-    };
-  }
-
-  async listEnrolments(user: AuthUser) {
-    return this.courseEnrolments.listEnrolments(user);
-  }
-
-  async enrolFree(id: string, user: AuthUser) {
-    return this.courseEnrolments.enrolFree(id, user);
-  }
-
-  async updateProgress(
-    courseId: string,
-    lessonId: string,
-    user: AuthUser,
-    dto: ProgressDto,
-  ) {
-    return this.progressTracking.updateWatchTime(
-      courseId,
-      lessonId,
-      user,
-      dto.watchedSeconds,
-    );
-  }
-
-  async createUpload(
-    courseId: string,
-    lessonId: string,
-    user: AuthUser,
-    dto: UploadDto,
-  ) {
-    return this.courseUploads.createUpload(courseId, lessonId, user, dto);
-  }
-
-  async uploadPartUrls(
-    courseId: string,
-    lessonId: string,
-    uploadId: string,
-    user: AuthUser,
-    dto: PartNumbersDto,
-  ) {
-    return this.courseUploads.uploadPartUrls(
-      courseId,
-      lessonId,
-      uploadId,
-      user,
-      dto,
-    );
-  }
-
-  async completeUpload(
-    courseId: string,
-    lessonId: string,
-    uploadId: string,
-    user: AuthUser,
-    dto: CompleteUploadDto,
-  ) {
-    return this.courseUploads.completeUpload(
-      courseId,
-      lessonId,
-      uploadId,
-      user,
-      dto,
-    );
-  }
-
-  async abortUpload(
-    courseId: string,
-    lessonId: string,
-    uploadId: string,
-    user: AuthUser,
-  ) {
-    return this.courseUploads.abortUpload(courseId, lessonId, uploadId, user);
-  }
-
-  async removeVideo(courseId: string, lessonId: string, user: AuthUser) {
-    return this.courseUploads.removeVideo(courseId, lessonId, user);
-  }
-
-  async videoUrl(courseId: string, lessonId: string, user: AuthUser) {
-    return this.courseUploads.videoUrl(courseId, lessonId, user);
-  }
-
-  async checkout(courseId: string, user: AuthUser) {
-    return this.coursePayments.checkout(courseId, user);
-  }
-
-  async paymentStatus(sessionId: string, user: AuthUser) {
-    return this.coursePayments.paymentStatus(sessionId, user);
-  }
-
-  async fulfilStripeWebhook(
-    rawBody: Buffer | undefined,
-    signature: string | undefined,
-  ) {
-    return this.coursePayments.fulfilStripeWebhook(rawBody, signature);
+    return { course, preview };
   }
 }

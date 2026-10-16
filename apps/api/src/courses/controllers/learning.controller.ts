@@ -26,14 +26,22 @@ import {
   PartNumbersDto,
   UploadDto,
 } from '../dto/upload.dto';
+import { CoursePaymentService } from '../services/course-payment.service';
+import { CourseUploadService } from '../services/course-upload.service';
+import { EnrolmentService } from '../services/enrolment.service';
+import { LearningProgressService } from '../services/learning-progress.service';
 import { LearningService } from '../services/courses.service';
-
-
 
 @ApiTags('courses')
 @Controller('courses')
 export class LearningController {
-  constructor(private readonly learning: LearningService) {}
+  constructor(
+    private readonly learning: LearningService,
+    private readonly enrolments: EnrolmentService,
+    private readonly uploads: CourseUploadService,
+    private readonly payments: CoursePaymentService,
+    private readonly progressTracking: LearningProgressService,
+  ) {}
   @Get() list(@Query() query: ListCoursesQueryDto) {
     return this.learning.list(query);
   }
@@ -85,7 +93,7 @@ export class LearningController {
     @Param('id', ParseMongoIdPipe) id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.learning.enrolFree(id, user);
+    return this.enrolments.enrolFree(id, user);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
@@ -96,7 +104,12 @@ export class LearningController {
     @CurrentUser() user: AuthUser,
     @Body() dto: ProgressDto,
   ) {
-    return this.learning.updateProgress(courseId, lessonId, user, dto);
+    return this.progressTracking.updateWatchTime(
+      courseId,
+      lessonId,
+      user,
+      dto.watchedSeconds,
+    );
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -108,7 +121,7 @@ export class LearningController {
     @CurrentUser() user: AuthUser,
     @Body() dto: UploadDto,
   ) {
-    return this.learning.createUpload(courseId, lessonId, user, dto);
+    return this.uploads.createUpload(courseId, lessonId, user, dto);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -121,13 +134,7 @@ export class LearningController {
     @CurrentUser() user: AuthUser,
     @Body() dto: PartNumbersDto,
   ) {
-    return this.learning.uploadPartUrls(
-      courseId,
-      lessonId,
-      uploadId,
-      user,
-      dto,
-    );
+    return this.uploads.uploadPartUrls(courseId, lessonId, uploadId, user, dto);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -140,13 +147,7 @@ export class LearningController {
     @CurrentUser() user: AuthUser,
     @Body() dto: CompleteUploadDto,
   ) {
-    return this.learning.completeUpload(
-      courseId,
-      lessonId,
-      uploadId,
-      user,
-      dto,
-    );
+    return this.uploads.completeUpload(courseId, lessonId, uploadId, user, dto);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -158,7 +159,7 @@ export class LearningController {
     @Param('uploadId', ParseMongoIdPipe) uploadId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.learning.abortUpload(courseId, lessonId, uploadId, user);
+    return this.uploads.abortUpload(courseId, lessonId, uploadId, user);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -169,7 +170,7 @@ export class LearningController {
     @Param('lessonId', ParseMongoIdPipe) lessonId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.learning.removeVideo(courseId, lessonId, user);
+    return this.uploads.removeVideo(courseId, lessonId, user);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
@@ -179,12 +180,12 @@ export class LearningController {
     @Param('lessonId', ParseMongoIdPipe) lessonId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.learning.videoUrl(courseId, lessonId, user);
+    return this.uploads.videoUrl(courseId, lessonId, user);
   }
   @ApiBearerAuth() @UseGuards(JwtAuthGuard) @Post(':id/checkout') checkout(
     @Param('id', ParseMongoIdPipe) id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.learning.checkout(id, user);
+    return this.payments.checkout(id, user);
   }
 }

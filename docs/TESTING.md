@@ -14,11 +14,34 @@ pnpm test:e2e
 
 Lint covers API/web ESLint; typecheck covers both apps; test runs API Jest and web Vitest/RTL; build produces NestJS and Vite production output; E2E runs Playwright desktop/mobile and axe against E2E_BASE_URL. pnpm smoke:staging separately checks health/readiness/capabilities against STAGING_API_URL and is not evidence of provider integration acceptance.
 
-Authenticated Playwright journeys need both email and password for E2E_STUDENT_*, E2E_TUTOR_* and E2E_ADMIN_*. The current config does not start servers: start API/web beforehand and restart the API from the new build before E2E. Missing credentials cause skips, which are not an acceptable refactor gate. The three intentionally excluded authenticated mobile journeys must be reported separately from credential-related skips.
+Authenticated Playwright journeys need both email and password for E2E_STUDENT_*, E2E_TUTOR_* and E2E_ADMIN_*. The current config does not start servers: start API/web beforehand and restart the API from the new build before E2E. Missing credentials cause skips, which are not an acceptable refactor gate. The four intentionally excluded authenticated mobile journeys must be reported separately from credential-related skips.
 
 Use disposable data and role accounts for enrolment/progress tests. Transaction checks require a replica set. Never point refactor tests or seed at user/production data. Keep secrets and traces out of commits.
 
-## Latest verified refactor evidence — 2026-10-04
+## Ponytail cleanup evidence — 2026-10-10
+
+Baseline was recorded at `aef04e9944c20377aa4b9bd54db6583e913c1c77` before edits: lint, typecheck and production build passed; API had 44 suites / 441 tests / 23 snapshots; web had 21 files / 87 tests; E2E had 20 passes / four intentional authenticated-mobile skips. An initial unconstrained Jest run exceeded the existing five-second HTTP-fixture timeout under parallel load; the sequential baseline rerun passed without changing test timeouts or snapshots.
+
+| Final check | Result |
+| --- | --- |
+| `pnpm install --frozen-lockfile` | Pass, pnpm 10.34.5 |
+| `pnpm lint` / `pnpm typecheck` | Pass, API and web |
+| `pnpm test --maxWorkers=2` | API: 44 suites / 441 tests; web: 21 files / 94 tests |
+| Architecture snapshots | 23 passed, unchanged |
+| `pnpm build` | Pass, production API and web |
+| `pnpm test:e2e --workers=1` | 20 passed; four configured authenticated-mobile skips; no missing-credential skips |
+| Real replica-set payment checks | Three passed: rollback, commit-before-notification, replay |
+| CSS comparisons | 34 desktop/mobile scenes; all computed styles identical |
+
+Notification tests cover 40 → 41 items across three pages with one/two pages initially cached, repeated socket events, unread filtering, reconnect, stable profile edits and failed/successful read actions. Avatar tests render the actual profile page and cover both upload/removal locks, missing avatar, cancellation, retry, session update and public-profile invalidation. The existing service access, payment, upload and cleanup tests now call the owning service. Learning access tests require exactly `{ course, preview }` and assert no lesson-progress read; frontend tests retain completion/resume behavior and ensure tutor previews neither read nor write progress.
+
+All 71 repeated top-level CSS selectors were reviewed. Removed 164 superseded declarations / 210 lines without moving rules; 54 repeated selectors remain to preserve distinct properties and cascade order. Screens cover public catalogue/auth/community pages, profile, studio, admin, learning, notifications, modal, focus, hover and disabled controls at 1280×900 and 393×851. Across 60,393,279 pixels, 50 differ by at most two channel levels at antialiased edges. Native select text briefly rendered differently in one capture; unchanged-CSS control and repeated capture confirmed the baseline rendering.
+
+Production source diff against the baseline is +81 / −533 lines (452 fewer), including CSS and excluding tests, manifests, lockfile and docs. Web drops three direct dependencies (`react-hook-form`, `@hookform/resolvers`, `zod`); the lockfile removes three resolved packages, while API Zod remains for Gemini validation. No dependency versions, schema, indexes or migration files changed.
+
+Evidence is stored outside source in ignored `test-results/ponytail-six/`: baseline/final command logs, `transaction.log`, `css-selector-audit.md`, `visual-summary.json` and `visual/{before,after}/` screenshots/computed styles. Tests use isolated role accounts and a disposable database on the loopback replica set; they do not exercise live Stripe/R2/Google/SMTP/Gemini providers. External clients of `/learn` were not checked: API/web must release together, and any external consumer of the removed raw `progress` field must update.
+
+## Previous refactor evidence — 2026-10-04
 
 | Check | Completed implementation/documentation gate, Phase 7 |
 | --- | --- |

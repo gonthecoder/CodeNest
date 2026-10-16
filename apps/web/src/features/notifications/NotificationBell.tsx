@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -10,7 +11,6 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
-  type InfiniteData,
 } from '@tanstack/react-query';
 import {
   Bell,
@@ -178,7 +178,17 @@ export function NotificationBell() {
   const [actionError, setActionError] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
   const firstTabRef = useRef<HTMLButtonElement>(null);
-  const receivedIds = useRef(new Set<string>());
+  const userId = user?.id;
+  const refreshNotifications = useCallback(
+    () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notifications', userId] }),
+        queryClient.invalidateQueries({
+          queryKey: ['notification-count', userId],
+        }),
+      ]),
+    [queryClient, userId],
+  );
 
   const unread = useQuery({
     queryKey: ['notification-count', user?.id],
@@ -215,61 +225,21 @@ export function NotificationBell() {
   }, [items]);
 
   useEffect(() => {
-    if (!token || !user) return;
+    if (!token || !userId) return;
     const socket = io(apiUrl(''), {
       auth: { token },
       transports: ['websocket', 'polling'],
     });
-    socket.on('notification:new', (notification: Notification) => {
-      const current = queryClient.getQueryData<InfiniteData<NotificationPage>>([
-        'notifications',
-        user.id,
-        'all',
-      ]);
-      const alreadyPresent = current?.pages.some((page) =>
-        page.items.some((item) => item.id === notification.id),
-      );
-      if (alreadyPresent || receivedIds.current.has(notification.id)) return;
-      receivedIds.current.add(notification.id);
-      queryClient.setQueryData<{ count: number }>(
-        ['notification-count', user.id],
-        (current) => ({ count: (current?.count || 0) + 1 }),
-      );
-      for (const listFilter of ['all', 'unread'] as const) {
-        queryClient.setQueryData<InfiniteData<NotificationPage>>(
-          ['notifications', user.id, listFilter],
-          (current) => {
-            if (
-              !current ||
-              current.pages[0].items.some((item) => item.id === notification.id)
-            )
-              return current;
-            const pages = current.pages.map((page, index) =>
-              index === 0
-                ? {
-                    ...page,
-                    items: [notification, ...page.items],
-                    total: page.total + 1,
-                  }
-                : page,
-            );
-            return { ...current, pages };
-          },
-        );
-      }
+    socket.on('notification:new', () => {
+      void refreshNotifications();
     });
     socket.on('connect', () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['notification-count', user.id],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ['notifications', user.id],
-      });
+      void refreshNotifications();
     });
     return () => {
       socket.disconnect();
     };
-  }, [queryClient, token, user]);
+  }, [refreshNotifications, token, userId]);
 
   useEffect(() => {
     if (!open) return;
@@ -281,84 +251,30 @@ export function NotificationBell() {
     return () => document.removeEventListener('pointerdown', handlePointer);
   }, [open]);
 
-  const updateReadCache = (id: string) => {
-    queryClient.setQueryData<InfiniteData<NotificationPage>>(
-      ['notifications', user?.id, 'all'],
-      (current) =>
-        current
-          ? {
-              ...current,
-              pages: current.pages.map((page) => ({
-                ...page,
-                items: page.items.map((item) =>
-                  item.id === id ? { ...item, isRead: true } : item,
-                ),
-              })),
-            }
-          : current,
-    );
-    queryClient.setQueryData<InfiniteData<NotificationPage>>(
-      ['notifications', user?.id, 'unread'],
-      (current) =>
-        current
-          ? {
-              ...current,
-              pages: current.pages.map((page) => ({
-                ...page,
-                items: page.items.filter((item) => item.id !== id),
-                total: Math.max(
-                  0,
-                  page.total -
-                    (page.items.some((item) => item.id === id) ? 1 : 0),
-                ),
-              })),
-            }
-          : current,
-    );
-    queryClient.setQueryData<{ count: number }>(
-      ['notification-count', user?.id],
-      (current) => ({ count: Math.max(0, (current?.count || 0) - 1) }),
-    );
-  };
-
   const markRead = useMutation({
     mutationFn: (id: string) =>
       request<Notification>(`/notifications/${id}/read`, token, {
         method: 'PATCH',
       }),
     onMutate: () => setActionError(''),
+    onSuccess: refreshNotifications,
     onError: () => {
       setActionError(
         'That notification could not be updated. Please try again.',
       );
-      void queryClient.invalidateQueries({
-        queryKey: ['notifications', user?.id],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ['notification-count', user?.id],
-      });
     },
   });
   const markAll = useMutation({
     mutationFn: () =>
       request('/notifications/read-all', token, { method: 'PATCH' }),
     onMutate: () => setActionError(''),
-    onSuccess: () => {
-      queryClient.setQueryData<{ count: number }>(
-        ['notification-count', user?.id],
-        { count: 0 },
-      );
-      void queryClient.invalidateQueries({
-        queryKey: ['notifications', user?.id],
-      });
-    },
+    onSuccess: refreshNotifications,
     onError: () =>
       setActionError('Notifications could not be updated. Please try again.'),
   });
 
   const choose = async (item: Notification) => {
     if (!item.isRead) {
-      updateReadCache(item.id);
       try {
         await markRead.mutateAsync(item.id);
       } catch {
