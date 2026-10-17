@@ -279,6 +279,12 @@ export function ProfilePage() {
       }
       await Promise.all([
         queryClient.resetQueries({ queryKey: ['profile-overview'] }),
+        ...(clearScope === 'progress' || clearScope === 'all'
+          ? [
+              queryClient.resetQueries({ queryKey: ['learning-progress'] }),
+              queryClient.resetQueries({ queryKey: ['course-progress'] }),
+            ]
+          : []),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
         queryClient.resetQueries({ queryKey: ['recommendations'] }),
       ]);

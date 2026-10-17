@@ -115,7 +115,7 @@ function routeFor(notification: Notification) {
     notification.type === 'PAYMENT_FAILED'
   )
     return notification.entityId ? `/courses/${notification.entityId}` : null;
-  if (notification.type === 'AI_RECOMMENDATION') return '/dashboard';
+  if (notification.type === 'AI_RECOMMENDATION') return '/learning';
   return null;
 }
 

@@ -28,14 +28,34 @@ describe('learning route', () => {
                 </ProtectedRoute>
               }
             />
-            <Route path="/dashboard" element={<div>Dashboard</div>} />
+            <Route path="/login" element={<div>Sign in</div>} />
           </Routes>
         </MemoryRouter>,
       );
 
       expect(screen.getByText('My learning')).toBeInTheDocument();
-      expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
       view.unmount();
     }
+  });
+
+  it('returns an account to My Learning when it cannot open a management route', () => {
+    mocks.role = 'admin';
+    render(
+      <MemoryRouter initialEntries={['/studio']}>
+        <Routes>
+          <Route
+            path="/studio"
+            element={
+              <ProtectedRoute roles={['tutor']}>
+                <div>Studio</div>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/learning" element={<div>My learning</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('My learning')).toBeInTheDocument();
+    expect(screen.queryByText('Studio')).not.toBeInTheDocument();
   });
 });

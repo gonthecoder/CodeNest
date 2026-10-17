@@ -297,6 +297,25 @@ describe('NotificationBell', () => {
     },
   );
 
+  it('opens My Learning from a saved recommendation notification', async () => {
+    notificationItems = [
+      {
+        ...item,
+        type: 'AI_RECOMMENDATION',
+        entityType: 'recommendation',
+        title: 'Suggested courses',
+      },
+    ];
+    renderBell();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /notifications, 3 unread/i }),
+    );
+    await userEvent.click(await screen.findByText('Suggested courses'));
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/learning'),
+    );
+  });
+
   it('shows review feedback and opens the reviewed course in Tutor Studio', async () => {
     const user = userEvent.setup();
     notificationItems = [

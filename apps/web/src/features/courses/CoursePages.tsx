@@ -160,7 +160,7 @@ export function CourseDetailPage() {
     queryFn: () => request<Course>(`/courses/${id}`),
   });
   const { data: learningProgress = [], isLoading: progressLoading } = useQuery({
-    queryKey: ['learning-progress'],
+    queryKey: ['learning-progress', user?.id],
     queryFn: () =>
       request<MyLearningProgress[]>('/me/learning-progress', token),
     enabled: Boolean(token && user),

@@ -1,5 +1,5 @@
 ﻿import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, CircleHelp, Compass } from 'lucide-react';
+import { ArrowRight, CircleHelp } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { request } from '../../api';
@@ -9,6 +9,7 @@ import { Page } from '../../components/layout/AppShell';
 import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
 import type { Quiz, Recommendation, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { RecommendationList } from './RecommendationList';
 
 export function QuizzesPage() {
   const {
@@ -233,100 +234,5 @@ export function QuizAttemptPage() {
         </form>
       </div>
     </Page>
-  );
-}
-
-export function DashboardPage() {
-  const { user, token } = useAuth();
-  const {
-    data: recommendations = [],
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ['recommendations'],
-    queryFn: () => request<Recommendation[]>('/recommendations', token),
-    enabled: Boolean(token),
-  });
-  return (
-    <Page>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">Your dashboard</p>
-          <h1>Welcome back, {user?.displayName.split(' ')[0]}</h1>
-          <p>
-            Use your latest assessment, selected topics and learning engagement
-            as a transparent starting point.
-          </p>
-        </div>
-        <Link className="button secondary" to="/quizzes">
-          Take an assessment
-        </Link>
-      </div>
-      {error && <Alert>{errorText(error)}</Alert>}
-      {isLoading ? <Loading /> : <RecommendationList items={recommendations} />}
-    </Page>
-  );
-}
-export function RecommendationList({ items }: { items: Recommendation[] }) {
-  return (
-    <section className="recommendations">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Explainable suggestions</p>
-          <h2>Recommended courses</h2>
-        </div>
-      </div>
-      {items.length ? (
-        <div className="recommendation-grid">
-          {items.map((item) => (
-            <article key={item.course.id} className="recommendation-card">
-              <div className="recommendation-score">
-                <strong>{item.breakdown.total}</strong>
-                <span>/100 suitability</span>
-              </div>
-              <div>
-                <span className="level-pill">{item.course.difficulty}</span>
-                <h3>{item.course.title}</h3>
-                <p>{item.explanation}</p>
-                <ul>
-                  {item.evidence.map((evidence) => (
-                    <li key={evidence}>{evidence}</li>
-                  ))}
-                </ul>
-                <details>
-                  <summary>See score breakdown</summary>
-                  <dl>
-                    <dt>Assessment gap</dt>
-                    <dd>{item.breakdown.assessmentGap} × 45%</dd>
-                    <dt>Followed tags</dt>
-                    <dd>{item.breakdown.tagMatch} × 30%</dd>
-                    <dt>Difficulty fit</dt>
-                    <dd>{item.breakdown.difficultyFit} × 15%</dd>
-                    <dt>Related engagement</dt>
-                    <dd>{item.breakdown.engagement} × 10%</dd>
-                  </dl>
-                </details>
-                <p className="disclaimer">{item.disclaimer}</p>
-                <Link to={`/courses/${item.course.id}`}>
-                  View course <ArrowRight size={16} />
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="empty-state">
-          <Compass size={32} />
-          <h2>Set your study signals</h2>
-          <p>
-            Follow a few tags in your profile or complete a quiz to receive a
-            transparent recommendation.
-          </p>
-          <Link className="button" to="/profile">
-            Update my profile
-          </Link>
-        </div>
-      )}
-    </section>
   );
 }

@@ -9,6 +9,6 @@ export class RecommendationController {
   @ApiBearerAuth() @UseGuards(JwtAuthGuard) @Get() list(
     @CurrentUser() user: AuthUser,
   ) {
-    return this.recommendations.forUser(user);
+    return this.recommendations.forUser(user, false);
   }
 }

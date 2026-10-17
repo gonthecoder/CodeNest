@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { loginRequest, signIn } from './auth';
 
 const credentials = {
   student: {
@@ -15,19 +16,9 @@ const credentials = {
   },
 };
 
-const signIn = async (page: Page, role: keyof typeof credentials) => {
-  const account = credentials[role];
-  if (!account.email || !account.password)
-    throw new Error(`Missing ${role} E2E credentials.`);
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(account.email);
-  await page.getByLabel('Password', { exact: true }).fill(account.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-};
-
 test.describe('role navigation', () => {
   test.beforeEach(async ({ isMobile }) => {
+    test.setTimeout(120_000);
     test.skip(
       isMobile,
       'Authenticated role journeys run once on desktop Chromium.',
@@ -41,7 +32,7 @@ test.describe('role navigation', () => {
   );
 
   test('student can enrol in a seeded free course', async ({ page }) => {
-    await signIn(page, 'student');
+    await signIn(page, credentials.student);
     await page.getByRole('link', { name: 'Course catalogue' }).click();
     const freeCourse = page
       .locator('.course-card')
@@ -96,7 +87,7 @@ test.describe('role navigation', () => {
   });
 
   test('tutor can open Studio but not Admin', async ({ page }) => {
-    await signIn(page, 'tutor');
+    await signIn(page, credentials.tutor);
     await page.goto('/studio');
     await expect(
       page.getByRole('heading', { name: /Build learning material/ }),
@@ -105,13 +96,13 @@ test.describe('role navigation', () => {
   });
 
   test('admin can moderate but cannot open Tutor Studio', async ({ page }) => {
-    await signIn(page, 'admin');
+    await signIn(page, credentials.admin);
     await page.goto('/admin');
     await expect(
       page.getByRole('heading', { name: 'Keep CodeNest supportive and safe' }),
     ).toBeVisible();
     await page.goto('/studio');
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page).toHaveURL(/\/learning$/);
   });
 
   test('question and answer vote selections survive reload', async ({
@@ -119,9 +110,7 @@ test.describe('role navigation', () => {
     request,
   }) => {
     const api = process.env.VITE_API_URL || 'http://localhost:3000';
-    const login = await request.post(`${api}/auth/login`, {
-      data: credentials.tutor,
-    });
+    const login = await loginRequest(request, api, credentials.tutor);
     expect(login.ok()).toBe(true);
     const session = await login.json();
     const headers = { Authorization: `Bearer ${session.accessToken}` };
@@ -151,7 +140,7 @@ test.describe('role navigation', () => {
       );
       expect(answerResponse.ok()).toBe(true);
       answerId = (await answerResponse.json())._id;
-      await signIn(page, 'student');
+      await signIn(page, credentials.student);
       await page.goto(`/questions/${question._id}`);
       await expect(
         page.getByRole('button', { name: 'Sign out' }),

@@ -94,7 +94,7 @@ export class RecommendationService {
     }
   }
 
-  async forUser(authUser: AuthUser) {
+  async forUser(authUser: AuthUser, explainWithAi = true) {
     const user = await this.users.findById(authUser.id);
     if (!user) return [];
     const [enrolments, attempts, progress] = await Promise.all([
@@ -216,11 +216,13 @@ export class RecommendationService {
         },
         breakdown: item.breakdown,
         evidence: item.evidence,
-        explanation: await this.explanation(
-          item.course,
-          item.breakdown,
-          item.evidence,
-        ),
+        explanation: explainWithAi
+          ? await this.explanation(item.course, item.breakdown, item.evidence)
+          : this.fallbackExplanation(
+              item.course,
+              item.breakdown,
+              item.evidence,
+            ),
         disclaimer:
           'This is a transparent study suggestion, not a grade or an access decision.',
       })),

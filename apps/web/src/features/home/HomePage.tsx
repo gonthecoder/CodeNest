@@ -32,8 +32,8 @@ export function HomePage() {
               of inquiry.
             </p>
             <div className="hero-actions">
-              <Link className="button" to={user ? '/dashboard' : '/courses'}>
-                {user ? 'Open student dashboard' : 'Explore the curriculum'}{' '}
+              <Link className="button" to={user ? '/learning' : '/courses'}>
+                {user ? 'Open My Learning' : 'Explore the curriculum'}{' '}
                 <ArrowRight size={18} />
               </Link>
               <Link className="button secondary" to="/questions">
@@ -162,8 +162,8 @@ export function HomePage() {
           </p>
         </div>
         <div>
-          <Link className="button" to={user ? '/dashboard' : '/courses'}>
-            {user ? 'Open dashboard' : 'Browse the catalogue'}{' '}
+          <Link className="button" to={user ? '/learning' : '/courses'}>
+            {user ? 'Open My Learning' : 'Browse the catalogue'}{' '}
             <ArrowRight size={18} />
           </Link>
           <Link className="button ghost" to="/questions">

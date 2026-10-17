@@ -107,6 +107,7 @@ export type CourseProgress = {
 
 export type MyLearningProgress = CourseProgress & {
   title: string;
+  currentLessonTitle: string | null;
   summary: string;
   thumbnail: string | null;
   difficulty: string;

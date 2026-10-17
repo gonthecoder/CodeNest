@@ -59,11 +59,6 @@ const AssessmentHistoryPage = lazy(() =>
     default: module.AssessmentHistoryPage,
   })),
 );
-const DashboardPage = lazy(() =>
-  import('./features/assessment/AssessmentPages').then((module) => ({
-    default: module.DashboardPage,
-  })),
-);
 const TutorStudioPage = lazy(() =>
   import('./features/studio/TutorStudioPage').then((module) => ({
     default: module.TutorStudioPage,
@@ -173,7 +168,7 @@ export default function App() {
           path="/dashboard"
           element={
             <ProtectedRoute>
-              <DashboardPage />
+              <Navigate to="/learning" replace />
             </ProtectedRoute>
           }
         />

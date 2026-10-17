@@ -283,6 +283,40 @@ describe('assessment history and performance', () => {
       screen.getByRole('link', { name: 'View your quiz history' }),
     ).toHaveAttribute('href', '/learning/assessments');
   });
+  it.each(['progress', 'all'] as const)(
+    'resets course caches only after a successful %s clear',
+    async (scope) => {
+      let failure = true;
+      mocks.request.mockImplementation(async (path: string) => {
+        if (path === '/tags') return [];
+        if (path === '/me/overview') return null;
+        if (failure) throw new Error('Clear unavailable');
+        return { message: 'Learning data cleared.' };
+      });
+      const view = renderPage(<ProfilePage />);
+      for (const key of ['learning-progress', 'course-progress'])
+        view.client.setQueryData([key, 'student-1'], { oldProgress: true });
+      const reset = vi.spyOn(view.client, 'resetQueries');
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: scope === 'all' ? 'Clear all data' : 'Reset progress',
+        }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      await screen.findByText('Clear unavailable');
+      expect(reset).not.toHaveBeenCalled();
+      expect(
+        view.client.getQueryData(['learning-progress', 'student-1']),
+      ).toEqual({ oldProgress: true });
+      failure = false;
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      await screen.findByText('Learning data cleared.');
+      for (const key of ['learning-progress', 'course-progress']) {
+        expect(reset).toHaveBeenCalledWith({ queryKey: [key] });
+        expect(view.client.getQueryData([key, 'student-1'])).toBeUndefined();
+      }
+    },
+  );
   it.each([false, true])(
     'resets assessment and notification caches only after successful clear (failure=%s)',
     async (failure) => {
