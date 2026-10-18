@@ -5,7 +5,6 @@ import {
   BookOpenCheck,
   CircleHelp,
   HeartHandshake,
-  LayoutDashboard,
   LibraryBig,
   LogOut,
   Menu,
@@ -82,9 +81,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             </NavLink>
             {user ? (
               <>
-                <NavLink className={navClass} to="/dashboard">
-                  <LayoutDashboard size={18} aria-hidden="true" /> Dashboard
-                </NavLink>
                 <NavLink className={navClass} to="/learning">
                   <BookOpenCheck size={18} aria-hidden="true" /> My learning
                 </NavLink>

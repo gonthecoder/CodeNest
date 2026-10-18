@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AssessmentModule } from '../assessment/assessment.module';
 import { DatabaseModule } from '../database/database.module';
 import { EmailModule } from '../email/email.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -13,7 +14,13 @@ import { UserProfileController } from './controllers/user-profile.controller';
 import { ProfileOverviewService } from './services/profile-overview.service';
 
 @Module({
-  imports: [DatabaseModule, StorageModule, EmailModule, NotificationsModule],
+  imports: [
+    DatabaseModule,
+    StorageModule,
+    EmailModule,
+    NotificationsModule,
+    AssessmentModule,
+  ],
   controllers: [
     AuthController,
     ProfileController,

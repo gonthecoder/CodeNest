@@ -94,6 +94,8 @@ export function LearnCoursePage() {
     )
       .then((progress) => {
         queryClient.setQueryData(['course-progress', id], progress);
+        void queryClient.invalidateQueries({ queryKey: ['learning-progress'] });
+        void queryClient.invalidateQueries({ queryKey: ['profile-overview'] });
       })
       .catch((caught) => {
         lastCurrentSent.current = '';
@@ -222,6 +224,8 @@ export function LearnCoursePage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
+        queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
       ]);
     } catch (caught) {
       setMessage({ text: errorText(caught), tone: 'error' });

@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { QuizAttempt } from '../../assessment/schemas/quiz-attempt.schema';
-import { Quiz } from '../../assessment/schemas/quiz.schema';
+import { AssessmentAnalyticsService } from '../../assessment/services/assessment-analytics.service';
 import { AccountUnavailableException } from '../../common/exceptions';
 import { Answer } from '../../community/schemas/answer.schema';
 import { Question } from '../../community/schemas/question.schema';
@@ -21,9 +20,7 @@ export class ProfileOverviewService {
     @InjectModel(Tag.name) private readonly tags: Model<Tag>,
     @InjectModel(LessonProgress.name)
     private readonly progress: Model<LessonProgress>,
-    @InjectModel(QuizAttempt.name)
-    private readonly attempts: Model<QuizAttempt>,
-    @InjectModel(Quiz.name) private readonly quizzes: Model<Quiz>,
+    private readonly analytics: AssessmentAnalyticsService,
     @InjectModel(Enrolment.name) private readonly enrolments: Model<Enrolment>,
     @InjectModel(Question.name) private readonly questions: Model<Question>,
     @InjectModel(Answer.name) private readonly answers: Model<Answer>,
@@ -34,7 +31,7 @@ export class ProfileOverviewService {
   async profileOverview(userId: string) {
     const user = await this.users.findById(userId);
     if (!user) throw new AccountUnavailableException();
-    const [enrolments, progress, courseProgress, attempts, tags] =
+    const [enrolments, progress, courseProgress, history, performance, tags] =
       await Promise.all([
         this.enrolments
           .find({ userId })
@@ -48,10 +45,8 @@ export class ProfileOverviewService {
           .sort({ createdAt: -1 }),
         this.progress.find({ userId }).sort({ updatedAt: -1 }),
         this.courseProgress.find({ userId }),
-        this.attempts
-          .find({ studentId: userId })
-          .sort({ createdAt: -1 })
-          .limit(12),
+        this.analytics.history(userId, { page: 1, limit: 12 }),
+        this.analytics.performance(userId),
         this.tags.find({ active: true }).sort({ name: 1 }),
       ]);
     const progressByCourse = new Map<string, typeof progress>();
@@ -124,64 +119,21 @@ export class ProfileOverviewService {
       );
 
     const tagById = new Map(tags.map((tag) => [tag._id.toString(), tag]));
-    const topicTotals = new Map<string, { total: number; count: number }>();
-    const assessmentAttempts = await Promise.all(
-      attempts.map(async (attempt) => {
-        const quiz = await this.quizzes.findById(attempt.quizId);
-        const scoreEntries =
-          attempt.tagScores instanceof Map
-            ? [...attempt.tagScores.entries()]
-            : Object.entries(attempt.tagScores || {});
-        const tagScores = scoreEntries.flatMap(([tagId, score]) => {
-          const tag = tagById.get(tagId);
-          if (!tag) return [];
-          const current = topicTotals.get(tagId) || { total: 0, count: 0 };
-          current.total += Number(score);
-          current.count += 1;
-          topicTotals.set(tagId, current);
-          return [
-            {
-              tag: { _id: tag._id, name: tag.name, slug: tag.slug },
-              score: Number(score),
-            },
-          ];
-        });
-        const dates = attempt as unknown as { createdAt?: Date };
-        return {
-          id: attempt._id.toString(),
-          quiz: {
-            id: attempt.quizId.toString(),
-            title: quiz?.title || 'Assessment',
-          },
-          score: attempt.score,
-          tagScores,
-          createdAt: dates.createdAt,
-        };
-      }),
-    );
-    const topicScores = [...topicTotals.entries()]
-      .flatMap(([tagId, value]) => {
-        const tag = tagById.get(tagId);
-        return tag
-          ? [
-              {
-                tag: { _id: tag._id, name: tag.name, slug: tag.slug },
-                score: Math.round(value.total / value.count),
-              },
-            ]
-          : [];
-      })
-      .sort((left, right) => right.score - left.score);
+    const { assessmentSummary } = performance;
+    const asTopicScore = (
+      topic: (typeof assessmentSummary.topicPerformance)[number],
+    ) => ({
+      tag: topic.tag,
+      score: topic.averageScore,
+    });
+    const topicScores = assessmentSummary.topicPerformance.map(asTopicScore);
 
     const followedSet = new Set(user.followedTags.map(String));
     const enrolledTagIds = currentStudies.flatMap((study) =>
       study.course.tags.map((tag) => tag._id.toString()),
     );
     const suggestedIds = [
-      ...topicScores
-        .filter((item) => item.score < 70)
-        .reverse()
-        .map((item) => item.tag._id.toString()),
+      ...assessmentSummary.developmentAreas.map((topic) => topic.tag._id),
       ...enrolledTagIds,
       ...tags.map((tag) => tag._id.toString()),
     ].filter(
@@ -190,8 +142,8 @@ export class ProfileOverviewService {
     const suggestedSubjects = suggestedIds.slice(0, 4).flatMap((id) => {
       const tag = tagById.get(id);
       if (!tag) return [];
-      const assessment = topicScores.find(
-        (item) => item.tag._id.toString() === id,
+      const assessment = assessmentSummary.developmentAreas.find(
+        (topic) => topic.tag._id === id,
       );
       return [
         {
@@ -199,10 +151,9 @@ export class ProfileOverviewService {
           name: tag.name,
           slug: tag.slug,
           description: tag.description,
-          reason:
-            assessment && assessment.score < 70
-              ? `Your recent assessment average is ${assessment.score}% in this subject.`
-              : 'Related to the curriculum available in CodeNest.',
+          reason: assessment
+            ? `Your assessment average is ${assessment.averageScore}% in this subject.`
+            : 'Related to the curriculum available in CodeNest.',
         },
       ];
     });
@@ -229,13 +180,12 @@ export class ProfileOverviewService {
       ),
       suggestedSubjects,
       assessments: {
-        attempts: assessmentAttempts,
+        attempts: history.items,
         topicScores,
-        strengths: topicScores.filter((item) => item.score >= 70).slice(0, 3),
-        developmentAreas: [...topicScores]
-          .reverse()
-          .filter((item) => item.score < 70)
-          .slice(0, 3),
+        strengths: assessmentSummary.strengths.slice(0, 3).map(asTopicScore),
+        developmentAreas: assessmentSummary.developmentAreas
+          .slice(0, 3)
+          .map(asTopicScore),
       },
       contributions,
     };

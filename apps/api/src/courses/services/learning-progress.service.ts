@@ -13,8 +13,6 @@ import { Enrolment } from '../schemas/enrolment.schema';
 import { LessonProgress } from '../schemas/lesson-progress.schema';
 import { summarizeLessonProgress } from '../utils/learning-progress';
 
-
-
 type CourseRecord = Course & { _id: Types.ObjectId };
 
 type TimestampedLessonProgress = LessonProgress & {
@@ -328,6 +326,13 @@ export class LearningProgressService {
           {
             ...progress,
             title: course.title,
+            currentLessonTitle:
+              course.modules
+                .flatMap((module) => module.lessons)
+                .find(
+                  (lesson) =>
+                    lesson._id?.toString() === progress.currentLessonId,
+                )?.title || null,
             summary: course.summary,
             thumbnail: null,
             difficulty: course.difficulty,
@@ -339,7 +344,8 @@ export class LearningProgressService {
       .sort(
         (left, right) =>
           new Date(right.lastAccessedAt || right.enrolledAt || 0).getTime() -
-          new Date(left.lastAccessedAt || left.enrolledAt || 0).getTime(),
+            new Date(left.lastAccessedAt || left.enrolledAt || 0).getTime() ||
+          right.courseId.localeCompare(left.courseId),
       );
   }
 

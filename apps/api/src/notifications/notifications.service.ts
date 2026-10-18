@@ -9,6 +9,7 @@ import { Notification } from './schemas/notification.schema';
 import { NotificationPresenterService } from './services/notification-presenter.service';
 import { CreateNotificationInput } from './types/notification-input';
 import { StoredNotification } from './types/stored-notification';
+import { NotificationType } from './types/notification.types';
 
 @Injectable()
 export class NotificationsService {
@@ -85,6 +86,13 @@ export class NotificationsService {
     const dtos = await this.presenter.present(created);
     for (const dto of dtos) this.gateway.emitToUser(dto.recipientId, dto);
     return dtos;
+  }
+
+  async clearAssessmentResults(userId: string) {
+    await this.notifications.deleteMany({
+      recipientId: new Types.ObjectId(userId),
+      type: NotificationType.QUIZ_RESULT,
+    });
   }
 
   async getNotifications(userId: string, query: NotificationQueryDto) {

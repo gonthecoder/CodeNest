@@ -16,7 +16,6 @@ describe('AuthService profile data', () => {
   const tags = { countDocuments: jest.fn() };
   const progress = { deleteMany: jest.fn() };
   const attempts = { deleteMany: jest.fn() };
-  const quizzes = {};
   const courses = { find: jest.fn() };
   const enrolments = {};
   const questions = {};
@@ -24,7 +23,9 @@ describe('AuthService profile data', () => {
   const jwt = {};
   const storage = { signedGet: jest.fn() };
   const email = { configured: false };
-  const notifications = {};
+  const notifications = {
+    clearAssessmentResults: jest.fn().mockResolvedValue(undefined),
+  };
   const courseProgress = { deleteMany: jest.fn() };
 
   const service = new AuthService(
@@ -43,8 +44,7 @@ describe('AuthService profile data', () => {
       users as never,
       tags as never,
       progress as never,
-      attempts as never,
-      quizzes as never,
+      {} as never,
       enrolments as never,
       questions as never,
       answers as never,
@@ -82,9 +82,33 @@ describe('AuthService profile data', () => {
 
     expect(progress.deleteMany).toHaveBeenCalled();
     expect(attempts.deleteMany).toHaveBeenCalled();
+    expect(notifications.clearAssessmentResults).toHaveBeenCalledWith(
+      'student-1',
+    );
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
       followedTags: [],
     });
+  });
+
+  it('clears assessment evidence and result notifications without changing progress or subjects', async () => {
+    await service.clearLearningData('student-1', 'assessments');
+    expect(attempts.deleteMany).toHaveBeenCalledWith({
+      studentId: 'student-1',
+    });
+    expect(notifications.clearAssessmentResults).toHaveBeenCalledWith(
+      'student-1',
+    );
+    expect(progress.deleteMany).not.toHaveBeenCalled();
+    expect(users.findByIdAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('reports failed assessment deletion rather than claiming success', async () => {
+    attempts.deleteMany.mockRejectedValueOnce(
+      new Error('database unavailable'),
+    );
+    await expect(
+      service.clearLearningData('student-1', 'assessments'),
+    ).rejects.toThrow('database unavailable');
   });
 
   it('normalizes expertise and maps followed subjects to the stored field', async () => {

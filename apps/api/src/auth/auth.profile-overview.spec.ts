@@ -1,3 +1,4 @@
+import { AssessmentAnalyticsService } from '../assessment/services/assessment-analytics.service';
 import { Types } from 'mongoose';
 import { AccountUnavailableException } from '../common/exceptions';
 import { AuthService } from './auth.service';
@@ -14,6 +15,17 @@ const query = <T>(value: T) => {
     populate: jest.fn().mockReturnThis(),
     sort: jest.fn().mockReturnThis(),
     limit: jest.fn().mockReturnThis(),
+    skip: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    lean: jest.fn().mockReturnThis(),
+    cursor: jest.fn(() => {
+      async function* entries() {
+        if (Array.isArray(value)) yield* value;
+      }
+      return Object.assign(entries(), {
+        close: jest.fn().mockResolvedValue(undefined),
+      });
+    }),
     distinct: jest.fn().mockResolvedValue([]),
   };
 };
@@ -110,17 +122,14 @@ function fixture() {
     refreshSessions: {},
     tags: { find: jest.fn().mockReturnValue(tagsQuery) },
     progress: { find: jest.fn().mockReturnValue(progressQuery) },
-    attempts: { find: jest.fn().mockReturnValue(attemptsQuery) },
+    attempts: {
+      find: jest.fn().mockReturnValue(attemptsQuery),
+      countDocuments: jest.fn().mockResolvedValue(2),
+    },
     quizzes: {
-      findById: jest
+      find: jest
         .fn()
-        .mockImplementation((quizId) =>
-          Promise.resolve(
-            quizId.toString() === id(50).toString()
-              ? { title: 'Quiz one' }
-              : null,
-          ),
-        ),
+        .mockReturnValue(query([{ _id: id(50), title: 'Quiz one' }])),
     },
     courses: { find: jest.fn() },
     enrolments: { find: jest.fn().mockReturnValue(enrolmentsQuery) },
@@ -163,8 +172,12 @@ function fixture() {
       dependencies.users as never,
       dependencies.tags as never,
       dependencies.progress as never,
-      dependencies.attempts as never,
-      dependencies.quizzes as never,
+      new AssessmentAnalyticsService(
+        dependencies.attempts as never,
+        dependencies.quizzes as never,
+        dependencies.courses as never,
+        dependencies.tags as never,
+      ),
       dependencies.enrolments as never,
       dependencies.questions as never,
       dependencies.answers as never,
@@ -238,7 +251,10 @@ describe('AuthService profile overview characterization', () => {
     expect(f.dependencies.attempts.find).toHaveBeenCalledWith({
       studentId: f.userId,
     });
-    expect(f.attemptsQuery.sort).toHaveBeenCalledWith({ createdAt: -1 });
+    expect(f.attemptsQuery.sort).toHaveBeenCalledWith({
+      createdAt: -1,
+      _id: -1,
+    });
     expect(f.attemptsQuery.limit).toHaveBeenCalledWith(12);
     expect(f.dependencies.tags.find).toHaveBeenCalledWith({ active: true });
     expect(f.tagsQuery.sort).toHaveBeenCalledWith({ name: 1 });
@@ -280,7 +296,7 @@ describe('AuthService profile overview characterization', () => {
       [id(21).toString(), id(22).toString()],
     );
     expect(result.suggestedSubjects[0].reason).toBe(
-      'Your recent assessment average is 50% in this subject.',
+      'Your assessment average is 50% in this subject.',
     );
     expect(result.suggestedSubjects[1].reason).toBe(
       'Related to the curriculum available in CodeNest.',
@@ -349,7 +365,7 @@ describe('AuthService profile overview characterization', () => {
       acceptedAnswers: 0,
       recent: [],
     });
-    expect(f.dependencies.quizzes.findById).not.toHaveBeenCalled();
+    expect(f.dependencies.quizzes.find).not.toHaveBeenCalled();
   });
 
   it('rejects a missing user before querying the other domains', async () => {
@@ -366,7 +382,9 @@ describe('AuthService profile overview characterization', () => {
   it('preserves cross-domain query failures rather than returning a partial overview', async () => {
     const f = fixture();
     const failure = new Error('quiz lookup failed');
-    f.dependencies.quizzes.findById.mockRejectedValue(failure);
+    f.dependencies.quizzes.find.mockImplementation(() => {
+      throw failure;
+    });
     await expect(f.service.profileOverview(f.userId)).rejects.toBe(failure);
   });
 

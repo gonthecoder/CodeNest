@@ -80,10 +80,11 @@ const initialProgress = {
   completedAt: null,
 };
 
-function renderPage() {
-  const client = new QueryClient({
+function renderPage(
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  }),
+) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/courses/course-1/learn']}>
@@ -151,6 +152,21 @@ describe('LearnCoursePage progress controls', () => {
         name: 'Course progress: 1 of 2 lessons completed',
       }),
     ).toHaveAttribute('aria-valuenow', '50');
+  });
+
+  it('refreshes the learning home when the learner opens a lesson', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    renderPage(client);
+    await screen.findByRole('button', { name: 'Mark as completed' });
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ['learning-progress'],
+      }),
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['profile-overview'] });
   });
 
   it('marks a lesson completed and updates the course progress without reload', async () => {

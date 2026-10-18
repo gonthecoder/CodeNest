@@ -20,6 +20,6 @@ export function ProtectedRoute({
     );
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role))
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/learning" replace />;
   return <>{children}</>;
 }

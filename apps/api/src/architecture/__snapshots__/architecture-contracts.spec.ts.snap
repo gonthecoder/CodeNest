@@ -238,6 +238,61 @@ exports[`Architecture contracts captured before file movement preserves [Functio
   "handlers": [
     {
       "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+        ],
+        "method": 0,
+        "path": "me/quiz-history",
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "history",
+      "parameters": {
+        "__routeArguments__": {
+          "4:1": {
+            "data": undefined,
+            "index": 1,
+            "pipes": [],
+          },
+          "[custom-param]__customRouteArgs__:0": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+        ],
+        "method": 0,
+        "path": "me/assessment-performance",
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "performance",
+      "parameters": {
+        "__routeArguments__": {
+          "[custom-param]__customRouteArgs__:0": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
         "method": 0,
         "path": "quizzes",
       },
@@ -5711,7 +5766,18 @@ exports[`Architecture contracts captured before file movement preserves all sche
     },
   },
   "QuizAttemptSchema": {
-    "indexes": [],
+    "indexes": [
+      [
+        {
+          "_id": -1,
+          "createdAt": -1,
+          "studentId": 1,
+        },
+        {
+          "background": true,
+        },
+      ],
+    ],
     "options": {
       "_id": true,
       "autoIndex": null,

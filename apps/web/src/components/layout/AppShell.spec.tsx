@@ -64,6 +64,15 @@ describe('AppShell account actions', () => {
         'href',
         '/learning',
       );
+      expect(
+        screen.queryByRole('link', { name: 'Dashboard' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('link', { name: 'Tutor studio' }) !== null,
+      ).toBe(role === 'tutor');
+      expect(screen.queryByRole('link', { name: 'Admin' }) !== null).toBe(
+        role === 'admin',
+      );
       view.unmount();
     }
   });

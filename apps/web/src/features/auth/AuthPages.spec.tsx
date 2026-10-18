@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ForgotPasswordPage,
@@ -34,13 +34,20 @@ vi.mock('../../auth', () => ({
   }),
 }));
 
+function LocationProbe() {
+  return <output data-testid="location">{useLocation().pathname}</output>;
+}
+
 const renderPage = (children: ReactNode) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{children}</MemoryRouter>
+      <MemoryRouter>
+        {children}
+        <LocationProbe />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 };
@@ -52,6 +59,37 @@ describe('authentication pages', () => {
   });
 
   afterEach(cleanup);
+
+  it('lands on My Learning after password sign-in', async () => {
+    mocks.signIn.mockResolvedValueOnce(undefined);
+    mocks.request.mockResolvedValue({ google: false, smtp: true });
+    renderPage(<LoginPage />);
+    await userEvent.type(
+      screen.getByLabelText('Email'),
+      'learner@example.test',
+    );
+    await userEvent.type(screen.getByLabelText('Password'), 'strong-password');
+    await userEvent.click(screen.getByRole('button', { name: /Sign in/ }));
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/learning'),
+    );
+  });
+
+  it('lands on My Learning after the Google callback establishes the session', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/auth/callback#access_token=callback-token',
+    );
+    const user = { id: 'tutor-1', displayName: 'Tutor', role: 'tutor' };
+    mocks.request.mockResolvedValue(user);
+    renderPage(<GoogleCallbackPage />);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/learning'),
+    );
+    expect(mocks.setSession).toHaveBeenCalledWith('callback-token', user);
+    expect(window.location.hash).toBe('');
+  });
 
   it('uses the selected registration role for Google onboarding', async () => {
     mocks.request.mockResolvedValue({ google: true, smtp: true });

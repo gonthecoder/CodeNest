@@ -373,6 +373,98 @@ describe('LearningProgressService', () => {
     );
   });
 
+  it('lists only accessible courses with canonical statuses, current lesson titles and activity order', async () => {
+    const pendingId = new Types.ObjectId();
+    const completedId = new Types.ObjectId();
+    enrolments.find.mockReturnValue({
+      populate: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockResolvedValue([
+        { courseId: course, source: 'free', createdAt: new Date('2026-10-01') },
+        {
+          courseId: { ...course, _id: pendingId },
+          source: 'free',
+          createdAt: new Date('2026-10-17'),
+        },
+        {
+          courseId: { ...course, _id: completedId },
+          source: 'paid',
+          createdAt: new Date('2026-10-02'),
+        },
+        { courseId: null, source: 'free', createdAt: new Date('2026-10-18') },
+      ]),
+    });
+    lessonProgress.find.mockResolvedValue(
+      lessonIds.map((lessonId) => ({
+        userId,
+        courseId: completedId,
+        lessonId,
+        completed: true,
+        completedAt: new Date('2026-10-16'),
+      })),
+    );
+    courseProgress.find.mockResolvedValue([
+      {
+        courseId,
+        currentLessonId: lessonIds[1],
+        startedAt: new Date('2026-10-01'),
+        lastAccessedAt: new Date('2026-10-18'),
+      },
+      {
+        courseId: completedId,
+        currentLessonId: lessonIds[1],
+        startedAt: new Date('2026-10-02'),
+        lastAccessedAt: new Date('2026-10-16'),
+      },
+    ]);
+    const result = await service.listMyLearningProgress(student);
+    expect(result.map((item) => item.courseId)).toEqual([
+      courseId.toString(),
+      pendingId.toString(),
+      completedId.toString(),
+    ]);
+    expect(result.map((item) => item.status)).toEqual([
+      'IN_PROGRESS',
+      'NOT_STARTED',
+      'COMPLETED',
+    ]);
+    expect(result[0]).toMatchObject({
+      currentLessonId: lessonIds[1].toString(),
+      currentLessonTitle: 'Lesson 2',
+    });
+    expect(result[2]).toMatchObject({
+      progressPercentage: 100,
+      completedLessonsCount: 2,
+    });
+  });
+
+  it('breaks equal activity timestamps by course ID and handles no courses or lessons', async () => {
+    const firstId = new Types.ObjectId('000000000000000000000001');
+    const secondId = new Types.ObjectId('000000000000000000000002');
+    const query = { populate: jest.fn().mockReturnThis(), sort: jest.fn() };
+    enrolments.find.mockReturnValue(query);
+    lessonProgress.find.mockResolvedValue([]);
+    courseProgress.find.mockResolvedValue([]);
+    query.sort.mockResolvedValueOnce([]);
+    await expect(service.listMyLearningProgress(student)).resolves.toEqual([]);
+    query.sort.mockResolvedValueOnce(
+      [firstId, secondId].map((_id) => ({
+        courseId: { ...course, _id, modules: [] },
+        source: 'free',
+        createdAt: new Date('2026-10-17'),
+      })),
+    );
+    const result = await service.listMyLearningProgress(student);
+    expect(result.map((item) => item.courseId)).toEqual([
+      secondId.toString(),
+      firstId.toString(),
+    ]);
+    expect(result[0]).toMatchObject({
+      currentLessonId: null,
+      currentLessonTitle: null,
+      totalLessons: 0,
+    });
+  });
+
   it.each(['student', 'tutor', 'admin'] as const)(
     'returns the %s own compact My Learning projection without N+1 queries',
     async (role) => {

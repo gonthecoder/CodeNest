@@ -40,7 +40,7 @@ export function LoginPage() {
       const nextEmail = String(data.get('email'));
       setEmail(nextEmail);
       await signIn(nextEmail, String(data.get('password')));
-      navigate('/dashboard');
+      navigate('/learning');
     } catch (caught) {
       const message = errorText(caught);
       setError(message);
@@ -597,7 +597,7 @@ export function GoogleCallbackPage() {
     request<User>('/me', callback.token)
       .then((user) => {
         setSession(callback.token || '', user);
-        navigate('/dashboard', { replace: true });
+        navigate('/learning', { replace: true });
       })
       .catch((error) => setMessage(errorText(error)));
   }, [callback, navigate, setSession]);

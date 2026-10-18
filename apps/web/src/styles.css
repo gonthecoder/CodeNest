@@ -1584,8 +1584,8 @@ svg {
   font-weight: 800;
 }
 .disclaimer {
-  color: #728783 !important;
-  font-size: 0.74rem;
+  color: var(--color-body);
+  font-size: 0.9rem;
 }
 
 .auth-layout {
@@ -2112,6 +2112,141 @@ svg {
 .learning-card p {
   color: #5b7471;
   line-height: 1.6;
+}
+
+.learning-workspace {
+  display: grid;
+  gap: 2rem;
+}
+.learning-workspace > *,
+.learning-evidence-grid > *,
+.learning-course-footer > * {
+  min-width: 0;
+}
+.learning-continue-card {
+  min-height: 0;
+  border-left: 4px solid var(--color-primary);
+}
+.learning-card h3 {
+  margin: 0.8rem 0 0.45rem;
+  color: var(--color-primary);
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.learning-course-meta,
+.learning-course-footer,
+.learning-course-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.learning-course-meta {
+  justify-content: flex-start;
+  color: var(--color-body);
+  font-size: 0.9rem;
+}
+.learning-summary,
+.learning-assessment-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+.learning-summary > div {
+  padding: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.learning-summary dt,
+.learning-assessment-stats dt {
+  color: var(--color-body);
+}
+.learning-summary dd,
+.learning-assessment-stats dd {
+  margin: 0.3rem 0 0;
+  color: var(--color-primary);
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.learning-note,
+.learning-card .learning-note {
+  margin: 0.6rem 0;
+  color: var(--color-body);
+  font-size: 0.9rem;
+}
+.learning-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.learning-filter select {
+  min-height: 44px;
+  padding: 0.5rem;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.learning-evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+.learning-assessment-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 1.25rem;
+}
+.learning-assessment-stats dd {
+  font-size: 1.4rem;
+}
+.learning-quiz-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.learning-quiz-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.learning-quiz-list h3,
+.learning-quiz-list p {
+  margin: 0 0 0.3rem;
+  overflow-wrap: anywhere;
+}
+.learning-quiz-list h3 {
+  font-family: inherit;
+  font-size: 1rem;
+}
+.learning-quiz-list time {
+  color: var(--color-body);
+  font-size: 0.9rem;
+}
+.learning-quiz-list strong {
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 820px) {
+  .learning-evidence-grid {
+    grid-template-columns: 1fr;
+  }
+  .learning-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 580px) {
+  .learning-course-footer .button {
+    width: 100%;
+  }
+  .learning-workspace .assessment-signal-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .workspace-tabs {
@@ -4751,6 +4886,67 @@ h4 {
   color: #786b54;
   font-size: 0.68rem;
   line-height: 1.35;
+}
+
+.assessment-workspace {
+  display: grid;
+  gap: 1.5rem;
+}
+.assessment-panel {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.assessment-panel h2 {
+  margin-top: 0;
+}
+.assessment-note,
+.topic-performance-card small,
+.assessment-panel .assessment-history article small {
+  color: var(--color-body);
+  font-size: 0.9rem;
+}
+.topic-performance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 1rem;
+}
+.topic-performance-card {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.topic-performance-card h3 {
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+.topic-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.topic-metrics dt {
+  color: var(--color-body);
+}
+.topic-metrics dd {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.assessment-trend {
+  margin-bottom: 0.25rem;
+}
+.assessment-panel .assessment-history article strong,
+.assessment-panel .attempt-topics span {
+  overflow-wrap: anywhere;
+}
+.assessment-panel .attempt-topics span,
+.assessment-panel .assessment-signal > div {
+  color: var(--color-body);
+  font-size: 0.95rem;
 }
 
 .assessment-signal-grid {

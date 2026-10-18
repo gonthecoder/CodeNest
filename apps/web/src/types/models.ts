@@ -107,6 +107,7 @@ export type CourseProgress = {
 
 export type MyLearningProgress = CourseProgress & {
   title: string;
+  currentLessonTitle: string | null;
   summary: string;
   thumbnail: string | null;
   difficulty: string;
@@ -115,6 +116,39 @@ export type MyLearningProgress = CourseProgress & {
 };
 
 export type Quiz = { _id: string; title: string; tagIds: Tag[] };
+
+export type AssessmentTag = Pick<Tag, '_id' | 'name' | 'slug'>;
+export type QuizHistoryAttempt = {
+  id: string;
+  quiz: { id: string | null; title: string };
+  course: { id: string; title: string } | null;
+  score: number | null;
+  tagScores: { tag: AssessmentTag; score: number }[];
+  createdAt?: string;
+};
+export type QuizHistory = {
+  items: QuizHistoryAttempt[];
+  page: number;
+  total: number;
+  pageCount: number;
+};
+export type TopicPerformance = {
+  tag: AssessmentTag;
+  averageScore: number;
+  latestScore: number;
+  bestScore: number;
+  attemptCount: number;
+  trend: 'IMPROVING' | 'STABLE' | 'DECLINING' | 'INSUFFICIENT_DATA';
+};
+export type AssessmentPerformance = {
+  assessmentSummary: {
+    attemptCount: number;
+    averageScore: number | null;
+    topicPerformance: TopicPerformance[];
+    strengths: TopicPerformance[];
+    developmentAreas: TopicPerformance[];
+  };
+};
 
 export type BankItem = {
   _id: string;
