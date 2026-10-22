@@ -14,6 +14,8 @@ import {
 } from '../../components/ui/Feedback';
 import type { Course, MyLearningProgress, Tag } from '../../types/models';
 import { errorText, formatPrice } from '../../utils/format';
+import { CourseRating } from './CourseRating';
+import { CourseStudentReviews } from './CourseStudentReviews';
 
 export function CoursesPage() {
   const [search, setSearch] = useState('');
@@ -127,6 +129,10 @@ export function CourseCard({
       <h2>{course.title}</h2>
       <p>{course.summary}</p>
       <TagPills tags={course.tagIds} />
+      <CourseRating
+        averageRating={course.averageRating}
+        reviewCount={course.reviewCount}
+      />
       {typeof progress === 'number' && (
         <div className="card-progress">
           <span style={{ width: `${progress}%` }} />
@@ -232,6 +238,10 @@ export function CourseDetailPage() {
           <h1>{course.title}</h1>
           <p>{course.summary}</p>
           <TagPills tags={course.tagIds} />
+          <CourseRating
+            averageRating={course.averageRating}
+            reviewCount={course.reviewCount}
+          />
           <p className="muted">
             Created by{' '}
             {course.tutorId?._id ? (
@@ -271,7 +281,7 @@ export function CourseDetailPage() {
               {ownsCourse
                 ? 'Preview learning space'
                 : enrolment?.status === 'COMPLETED'
-                  ? 'Review course'
+                  ? 'Revisit course'
                   : enrolment?.status === 'IN_PROGRESS'
                     ? `Continue learning · ${enrolment.progressPercentage}%`
                     : 'Start learning'}
@@ -308,6 +318,7 @@ export function CourseDetailPage() {
         <h2>About this course</h2>
         <Markdown>{course.description}</Markdown>
       </section>
+      <CourseStudentReviews key={id} courseId={id} />
     </Page>
   );
 }

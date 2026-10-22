@@ -6,6 +6,7 @@ exports[`Nest feature/provider wiring compiles and initializes the real module g
   "Comment": "comments",
   "Course": "courses",
   "CourseProgress": "courseprogresses",
+  "CourseStudentReview": "coursestudentreviews",
   "Enrolment": "enrolments",
   "LessonProgress": "lessonprogresses",
   "MediaUpload": "mediauploads",
@@ -77,12 +78,14 @@ exports[`Nest feature/provider wiring preserves course JSON serialization and th
 [
   {
     "_id": "111111111111111111111111",
+    "averageRating": null,
     "createdAt": "2026-01-01T00:00:00.000Z",
     "currency": "USD",
     "description": "A fixed serialization fixture.",
     "difficulty": "beginner",
     "modules": [],
     "priceCents": 0,
+    "reviewCount": 0,
     "reviewNote": "",
     "status": "published",
     "summary": "Contract summary",

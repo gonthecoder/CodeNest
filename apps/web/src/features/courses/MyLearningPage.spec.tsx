@@ -187,7 +187,7 @@ describe('My Learning dashboard', () => {
       region('Your courses').getByRole('link', { name: 'Start learning' }),
     ).toHaveAttribute('href', '/courses/not-started/learn');
     expect(
-      region('Your courses').getByRole('link', { name: 'Review course' }),
+      region('Your courses').getByRole('link', { name: 'Revisit course' }),
     ).toHaveAttribute('href', '/courses/completed/learn');
     expect(region('Your courses').getByText(/Completed:/)).toBeInTheDocument();
   });
@@ -229,7 +229,7 @@ describe('My Learning dashboard', () => {
   it('never offers completed courses in Continue Learning', async () => {
     progressData = [courses[2]];
     renderPage();
-    await screen.findByRole('link', { name: 'Review course' });
+    await screen.findByRole('link', { name: 'Revisit course' });
     expect(
       screen.queryByRole('region', { name: 'Continue Learning' }),
     ).not.toBeInTheDocument();

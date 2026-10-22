@@ -85,6 +85,7 @@ describe('Course enrolment and access contracts', () => {
       notifications as never,
       {} as never,
       enrolmentService,
+      {} as never,
     );
     return {
       course,

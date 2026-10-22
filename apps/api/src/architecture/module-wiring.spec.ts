@@ -18,6 +18,7 @@ import { CommunityService } from '../community/services/community.service';
 import { CoursePaymentService } from '../courses/services/course-payment.service';
 import { CourseUploadService } from '../courses/services/course-upload.service';
 import { LearningService } from '../courses/services/courses.service';
+import { CourseStudentReviewsService } from '../courses/services/course-student-reviews.service';
 import { EnrolmentService } from '../courses/services/enrolment.service';
 import { LearningProgressService } from '../courses/services/learning-progress.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -32,6 +33,7 @@ import { CommentSchema } from '../community/schemas/comment.schema';
 import { VoteSchema } from '../community/schemas/vote.schema';
 import { ReportSchema } from '../community/schemas/report.schema';
 import { CourseSchema } from '../courses/schemas/course.schema';
+import { CourseStudentReviewSchema } from '../courses/schemas/course-student-review.schema';
 import { CourseProgressSchema } from '../courses/schemas/course-progress.schema';
 import { EnrolmentSchema } from '../courses/schemas/enrolment.schema';
 import { PaymentSchema } from '../courses/schemas/payment.schema';
@@ -53,6 +55,7 @@ const registeredSchemas = {
   VoteSchema,
   ReportSchema,
   CourseSchema,
+  CourseStudentReviewSchema,
   CourseProgressSchema,
   EnrolmentSchema,
   PaymentSchema,
@@ -83,6 +86,7 @@ describe('Nest feature/provider wiring', () => {
         'Vote',
         'Report',
         'Course',
+        'CourseStudentReview',
         'CourseProgress',
         'Enrolment',
         'Payment',
@@ -107,6 +111,7 @@ describe('Nest feature/provider wiring', () => {
       ).toMatchSnapshot('model collection mapping');
       for (const service of [
         LearningService,
+        CourseStudentReviewsService,
         LearningProgressService,
         CourseUploadService,
         EnrolmentService,
@@ -168,6 +173,9 @@ describe('Nest feature/provider wiring', () => {
     jest
       .spyOn(connection.models.Course, 'find')
       .mockReturnValue(query as never);
+    jest
+      .spyOn(connection.models.CourseStudentReview, 'aggregate')
+      .mockResolvedValue([]);
     const missing = Object.assign(Promise.resolve(null), {
       populate: jest.fn().mockReturnThis(),
     });

@@ -17,6 +17,7 @@ import * as reportSchemas from '../community/schemas/report.schema';
 import * as userSchemas from '../auth/schemas/user.schema';
 import * as refreshSessionSchemas from '../auth/schemas/refresh-session.schema';
 import * as courseSchemas from '../courses/schemas/course.schema';
+import * as studentReviewSchemas from '../courses/schemas/course-student-review.schema';
 import * as courseProgressSchemas from '../courses/schemas/course-progress.schema';
 import * as enrolmentSchemas from '../courses/schemas/enrolment.schema';
 import * as lessonProgressSchemas from '../courses/schemas/lesson-progress.schema';
@@ -47,6 +48,7 @@ describe('Canonical schema ownership and centralized model registration', () => 
     ['notification types', notificationTypes] as const,
     ['notification schema', notificationSchemas] as const,
     ['course schemas', courseSchemas] as const,
+    ['student review schema', studentReviewSchemas] as const,
     ['enrolment schemas', enrolmentSchemas] as const,
     ['course progress schemas', courseProgressSchemas] as const,
     ['lesson progress schemas', lessonProgressSchemas] as const,
@@ -65,7 +67,7 @@ describe('Canonical schema ownership and centralized model registration', () => 
     ['quiz attempt schema', quizAttemptSchemas] as const,
   ])('registers the canonical runtime contracts from %s', (_name, source) => {
     expect(Object.keys(source).length).toBeGreaterThan(0);
-    expect(Object.keys(connection.models)).toHaveLength(18);
+    expect(Object.keys(connection.models)).toHaveLength(19);
     const registeredSchemas = Object.values(connection.models).map(
       (model) => model.schema,
     );

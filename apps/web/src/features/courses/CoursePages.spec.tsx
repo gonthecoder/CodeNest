@@ -63,6 +63,23 @@ describe('CourseDetailPage feedback', () => {
     mocks.userId = 'student-1';
     mocks.request.mockReset();
     mocks.request.mockImplementation((path: string) => {
+      if (path.includes('/student-reviews/me'))
+        return Promise.resolve({
+          review: null,
+          eligible: false,
+          reason:
+            'Enrol and start learning this course before sharing a review.',
+        });
+      if (path.includes('/student-reviews'))
+        return Promise.resolve({
+          items: [],
+          averageRating: null,
+          reviewCount: 0,
+          page: 1,
+          pageCount: 1,
+          total: 0,
+          limit: 10,
+        });
       if (path === '/courses/course-1') return Promise.resolve(course);
       if (path === '/me/learning-progress') return Promise.resolve([]);
       if (path === '/courses/course-1/enrol')

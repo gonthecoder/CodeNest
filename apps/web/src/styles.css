@@ -1326,7 +1326,7 @@ svg {
   border-top: 1px solid #e1edeb;
 }
 .course-outcomes span {
-  color: #6b817e;
+  color: var(--color-muted);
   font-size: 0.78rem;
 }
 .content-section {
@@ -6072,5 +6072,142 @@ h4 {
 
   .admin-course-card > .user-management-actions .button {
     width: 100%;
+  }
+}
+
+.course-rating,
+.student-review-stars,
+.student-review-stars > span:first-child,
+.student-review-author {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.course-rating,
+.student-review-stars {
+  color: var(--color-accent);
+}
+
+.course-rating {
+  font-size: 0.9rem;
+}
+
+.student-reviews,
+.student-review-form,
+.student-review-list {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.student-review-heading {
+  flex-wrap: wrap;
+  align-items: start;
+}
+
+.student-review-sort {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.student-review-own,
+.student-review-card {
+  min-width: 0;
+  padding: 1.2rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+
+.student-review-own > h3,
+.student-review-form > h3 {
+  margin-top: 0;
+}
+
+.student-review-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.student-rating-input {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.student-rating-input > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.student-rating-input label {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  color: var(--color-muted);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.student-rating-input label.selected {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.student-rating-input label:has(input:focus-visible) {
+  outline: 3px solid var(--color-primary-bright);
+  outline-offset: 3px;
+}
+
+.student-rating-input:disabled label {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.student-review-comment,
+.student-review-author {
+  overflow-wrap: anywhere;
+}
+
+.student-review-comment {
+  white-space: pre-wrap;
+}
+
+.student-review-author img,
+.student-review-avatar {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.student-review-avatar {
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+  background: var(--color-primary-soft);
+}
+
+.student-review-date {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 580px) {
+  .student-review-sort,
+  .student-review-sort select {
+    width: 100%;
+  }
+
+  .student-review-stars {
+    flex-wrap: wrap;
   }
 }

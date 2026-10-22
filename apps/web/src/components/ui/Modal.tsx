@@ -25,6 +25,7 @@ export function Modal({
     <dialog
       ref={dialogRef}
       className="modal-dialog"
+      aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
         onClose();

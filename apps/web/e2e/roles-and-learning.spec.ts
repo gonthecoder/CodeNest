@@ -42,7 +42,7 @@ test.describe('role navigation', () => {
     await freeCourse.click();
     const enrol = page.getByRole('button', { name: 'Enrol free' });
     const continueLearning = page.getByRole('link', {
-      name: /^(Start learning|Continue learning|Review course)/,
+      name: /^(Start learning|Continue learning|Revisit course)/,
     });
     await expect(continueLearning.or(enrol)).toBeVisible();
     if (await enrol.isVisible()) {

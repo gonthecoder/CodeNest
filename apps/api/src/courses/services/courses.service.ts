@@ -14,6 +14,7 @@ import { CourseDto } from '../dto/course.dto';
 import { Course } from '../schemas/course.schema';
 import { EnrolmentService } from './enrolment.service';
 import { LearningProgressService } from './learning-progress.service';
+import { CourseStudentReviewsService } from './course-student-reviews.service';
 
 @Injectable()
 export class LearningService {
@@ -25,6 +26,7 @@ export class LearningService {
     private readonly notifications: NotificationsService,
     private readonly progressTracking: LearningProgressService,
     private readonly courseEnrolments: EnrolmentService,
+    private readonly studentReviews: CourseStudentReviewsService,
   ) {}
 
   private async validTags(tagIds: string[]) {
@@ -40,11 +42,18 @@ export class LearningService {
     const filter: Record<string, unknown> = { status: 'published' };
     if (query.tag) filter.tagIds = query.tag;
     if (query.q) filter.$text = { $search: query.q };
-    return this.courses
+    const courses = await this.courses
       .find(filter)
       .populate('tutorId', 'displayName')
       .populate('tagIds', 'name slug')
       .sort({ createdAt: -1 });
+    const summaries = await this.studentReviews.summaries(
+      courses.map((course) => course._id.toString()),
+    );
+    return courses.map((course) => ({
+      ...course.toObject(),
+      ...summaries.get(course._id.toString()),
+    }));
   }
 
   async detail(id: string) {
@@ -53,7 +62,10 @@ export class LearningService {
       .populate('tutorId', 'displayName')
       .populate('tagIds', 'name slug description');
     if (!course) throw new CourseNotFoundException(id);
-    return course;
+    const summaries = await this.studentReviews.summaries([
+      course._id.toString(),
+    ]);
+    return { ...course.toObject(), ...summaries.get(course._id.toString()) };
   }
 
   async mine(user: AuthUser) {
