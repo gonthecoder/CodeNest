@@ -110,6 +110,74 @@ describe('community vote feedback', () => {
     });
   });
 
+  it('edits topic cards with existing selections, keyboard support and saved topic IDs', async () => {
+    const tags = [
+      {
+        _id: 'javascript',
+        name: 'JavaScript',
+        slug: 'javascript',
+        description: 'JavaScript fundamentals.',
+      },
+      {
+        _id: 'react',
+        name: 'React',
+        slug: 'react',
+        description: 'Build component-based interfaces.',
+      },
+    ];
+    mocks.userId = 'author-1';
+    mocks.request.mockImplementation(
+      (path: string, _token: string, options?: RequestInit) => {
+        if (path === '/tags') return Promise.resolve(tags);
+        if (path.endsWith('/my-votes')) return Promise.resolve({});
+        if (path === '/questions/question-1')
+          return Promise.resolve(
+            options?.method === 'PATCH'
+              ? {}
+              : {
+                  ...detail,
+                  question: { ...detail.question, tagIds: [tags[0]] },
+                },
+          );
+        throw new Error(`Unexpected request: ${path}`);
+      },
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+
+    const javascript = screen.getByRole('checkbox', {
+      name: /JavaScript fundamentals/,
+    });
+    const react = screen.getByRole('checkbox', {
+      name: /Build component-based interfaces/,
+    });
+    expect(javascript).toBeChecked();
+    expect(javascript.closest('label')).toHaveClass('tag-choice', 'selected');
+    expect(react).not.toBeChecked();
+
+    await user.click(javascript.closest('label')!);
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await user.tab();
+    expect(react).toHaveFocus();
+    await user.keyboard(' ');
+    expect(react).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/questions/question-1',
+      'access-token',
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: detail.question.title,
+          body: detail.question.body,
+          tagIds: ['react'],
+        }),
+      },
+    );
+  });
+
   it('removes a restored upvote using the persisted selection for the optimistic score', async () => {
     storedVotes = { 'answer-1': 1 };
     renderPage();

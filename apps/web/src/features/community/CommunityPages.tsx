@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   MessageCircleQuestion,
   Plus,
 } from 'lucide-react';
@@ -16,6 +15,7 @@ import { ProtectedRoute } from '../../components/routing/ProtectedRoute';
 import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
 import type { Question, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { QuestionTopics } from './QuestionTopics';
 
 type QuestionPage = {
   items: Question[];
@@ -264,44 +264,11 @@ export function AskQuestionPage() {
                 }
               />
             </label>
-            <fieldset>
-              <legend>Topics</legend>
-              <p className="field-hint">
-                Choose the topics that best describe the problem.
-              </p>
-              <div className="tag-choice-grid">
-                {tags.map((tag) => (
-                  <label
-                    key={tag._id}
-                    className={
-                      selected.includes(tag._id)
-                        ? 'tag-choice selected'
-                        : 'tag-choice'
-                    }
-                    title={tag.description}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(tag._id)}
-                      onChange={() =>
-                        setSelected((current) =>
-                          current.includes(tag._id)
-                            ? current.filter((id) => id !== tag._id)
-                            : [...current, tag._id],
-                        )
-                      }
-                    />
-                    <span className="tag-choice-copy">
-                      <strong>{tag.name}</strong>
-                      <small>{tag.description}</small>
-                    </span>
-                    <span className="tag-choice-indicator" aria-hidden="true">
-                      <Check size={15} strokeWidth={2.5} />
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <QuestionTopics
+              tags={tags}
+              selected={selected}
+              onChange={setSelected}
+            />
             <button
               className="button"
               disabled={!selected.length || submitting}

@@ -27,6 +27,7 @@ import type {
   Tag,
 } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { QuestionTopics } from './QuestionTopics';
 
 type ReportTarget = {
   type: 'questions' | 'answers' | 'comments';
@@ -843,34 +844,7 @@ function QuestionEditor({
           rows={9}
         />
       </label>
-      <fieldset>
-        <legend>Topics</legend>
-        <div className="tag-select">
-          {tags.map((tag) => (
-            <label
-              key={tag._id}
-              className={
-                selected.includes(tag._id)
-                  ? 'tag-toggle selected'
-                  : 'tag-toggle'
-              }
-            >
-              <input
-                type="checkbox"
-                checked={selected.includes(tag._id)}
-                onChange={() =>
-                  setSelected((current) =>
-                    current.includes(tag._id)
-                      ? current.filter((id) => id !== tag._id)
-                      : [...current, tag._id],
-                  )
-                }
-              />
-              {tag.name}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <QuestionTopics tags={tags} selected={selected} onChange={setSelected} />
       <div className="action-row">
         <button className="button small" disabled={!selected.length}>
           Save changes
