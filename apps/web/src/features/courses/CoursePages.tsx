@@ -242,7 +242,7 @@ export function CourseDetailPage() {
             averageRating={course.averageRating}
             reviewCount={course.reviewCount}
           />
-          <p className="muted">
+          <p className="muted course-author">
             Created by{' '}
             {course.tutorId?._id ? (
               <Link

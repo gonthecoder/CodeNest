@@ -6099,6 +6099,18 @@ h4 {
   margin-top: 1rem;
 }
 
+.course-hero > div > .tag-pills {
+  margin-top: 1.25rem;
+}
+
+.course-hero .course-rating {
+  margin-block: 1.25rem;
+}
+
+.course-hero .course-author {
+  margin: 0 0 1.5rem;
+}
+
 .student-reviews,
 .student-review-form,
 .student-review-list {
