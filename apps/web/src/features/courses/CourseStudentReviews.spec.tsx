@@ -242,6 +242,7 @@ describe('CourseStudentReviews', () => {
       ['my-student-review', 'course-1'],
       ['course', 'course-1'],
       ['courses'],
+      ['tutor-analytics'],
     ])
       expect(invalidate).toHaveBeenCalledWith({ queryKey });
     expect(screen.getByText('5.0 / 5 · 1 rating')).toBeInTheDocument();

@@ -24,3 +24,4 @@ export class QuizAttempt {
 
 export const QuizAttemptSchema = SchemaFactory.createForClass(QuizAttempt);
 QuizAttemptSchema.index({ studentId: 1, createdAt: -1, _id: -1 });
+QuizAttemptSchema.index({ quizId: 1, studentId: 1, createdAt: -1, _id: -1 });

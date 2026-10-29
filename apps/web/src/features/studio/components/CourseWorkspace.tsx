@@ -219,7 +219,10 @@ export function CourseWorkspace({
     setError('');
   }, [initialCourseId, initialCourseIsAvailable]);
   const reload = () =>
-    queryClient.invalidateQueries({ queryKey: ['my-courses'] });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['my-courses'] }),
+      queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
+    ]);
   const select = (course: Course) => {
     setSelectedId(course._id);
     setCreating(false);

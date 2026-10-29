@@ -8,12 +8,14 @@ import { LearningController } from './controllers/learning.controller';
 import { MyLearningProgressController } from './controllers/my-learning-progress.controller';
 import { PaymentController } from './controllers/payment.controller';
 import { StudentReviewsController } from './controllers/student-reviews.controller';
+import { TutorAnalyticsController } from './controllers/tutor-analytics.controller';
 import { CourseStudentReviewsService } from './services/course-student-reviews.service';
 import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
 import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
 import { LearningProgressService } from './services/learning-progress.service';
+import { TutorAnalyticsService } from './services/tutor-analytics.service';
 
 @Module({
   imports: [DatabaseModule, StorageModule, NotificationsModule],
@@ -24,6 +26,7 @@ import { LearningProgressService } from './services/learning-progress.service';
     EnrolmentController,
     PaymentController,
     StudentReviewsController,
+    TutorAnalyticsController,
   ],
   providers: [
     LearningService,
@@ -32,6 +35,7 @@ import { LearningProgressService } from './services/learning-progress.service';
     EnrolmentService,
     CoursePaymentService,
     CourseStudentReviewsService,
+    TutorAnalyticsService,
   ],
   exports: [LearningService, LearningProgressService],
 })

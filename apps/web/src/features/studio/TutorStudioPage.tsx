@@ -1,6 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, CircleHelp, FileCheck2, ListChecks } from 'lucide-react';
-import { useState } from 'react';
+import {
+  BarChart3,
+  BookOpen,
+  CircleHelp,
+  FileCheck2,
+  ListChecks,
+} from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
@@ -11,30 +16,46 @@ import { errorText } from '../../utils/format';
 import { CourseWorkspace } from './components/CourseWorkspace';
 import { QuestionBankWorkspace } from './components/QuestionBankWorkspace';
 import { QuizBuilder } from './components/QuizBuilder';
+import { TutorAnalytics } from './components/TutorAnalytics';
 
-type StudioTab = 'courses' | 'questions' | 'quizzes';
+const tabs = [
+  { id: 'courses', label: 'Courses', Icon: BookOpen },
+  { id: 'questions', label: 'Question bank', Icon: CircleHelp },
+  { id: 'quizzes', label: 'Quiz builder', Icon: ListChecks },
+  { id: 'analytics', label: 'Analytics', Icon: BarChart3 },
+] as const;
+type StudioTab = (typeof tabs)[number]['id'];
 
 export function TutorStudioPage() {
   const { token } = useAuth();
-  const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState<StudioTab>('courses');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab =
+    tabs.find((item) => item.id === searchParams.get('tab'))?.id || 'courses';
+  const setTab = (value: StudioTab) => {
+    setSearchParams((current) => {
+      current.set('tab', value);
+      return current;
+    });
+  };
   const tagsQuery = useQuery({
     queryKey: ['tags'],
     queryFn: () => request<Tag[]>('/tags'),
+    enabled: tab !== 'analytics',
   });
   const coursesQuery = useQuery({
     queryKey: ['my-courses'],
     queryFn: () => request<Course[]>('/courses/mine', token),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && tab !== 'analytics',
   });
   const bankQuery = useQuery({
     queryKey: ['question-bank'],
     queryFn: () => request<BankItem[]>('/question-bank', token),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && tab !== 'analytics',
   });
   const quizzesQuery = useQuery({
     queryKey: ['quizzes'],
     queryFn: () => request<Quiz[]>('/quizzes'),
+    enabled: tab !== 'analytics',
   });
   const loadError =
     tagsQuery.error ||
@@ -62,117 +83,130 @@ export function TutorStudioPage() {
           </p>
         </div>
       </div>
-      {loadError && <Alert>{errorText(loadError)}</Alert>}
-      {isLoading ? (
-        <Loading />
-      ) : (
-        <>
-          <section
-            className="workspace-summary"
-            aria-label="Tutor workspace summary"
-          >
-            <div>
-              <BookOpen aria-hidden="true" />
-              <span>
-                <strong>{courses.length}</strong>
-                <small>Courses</small>
-              </span>
-            </div>
-            <div>
-              <CircleHelp aria-hidden="true" />
-              <span>
-                <strong>
-                  {bank.filter((item) => item.status === 'draft').length}
-                </strong>
-                <small>Draft questions</small>
-              </span>
-            </div>
-            <div>
-              <FileCheck2 aria-hidden="true" />
-              <span>
-                <strong>{quizzes.length}</strong>
-                <small>Published quizzes</small>
-              </span>
-            </div>
-          </section>
-          <div
-            className="workspace-tabs"
-            role="tablist"
-            aria-label="Tutor studio sections"
-          >
-            <Tab
-              active={tab === 'courses'}
-              icon={<BookOpen />}
-              onClick={() => setTab('courses')}
-            >
-              Courses
-            </Tab>
-            <Tab
-              active={tab === 'questions'}
-              icon={<CircleHelp />}
-              onClick={() => setTab('questions')}
-            >
-              Question bank
-            </Tab>
-            <Tab
-              active={tab === 'quizzes'}
-              icon={<ListChecks />}
-              onClick={() => setTab('quizzes')}
-            >
-              Quiz builder
-            </Tab>
+      {tab !== 'analytics' && !isLoading && (
+        <section
+          className="workspace-summary"
+          aria-label="Tutor workspace summary"
+        >
+          <div>
+            <BookOpen aria-hidden="true" />
+            <span>
+              <strong>{courses.length}</strong>
+              <small>Courses</small>
+            </span>
           </div>
-          {tab === 'courses' && (
-            <CourseWorkspace
-              courses={courses}
-              tags={tagsQuery.data ?? []}
-              token={token}
-              initialCourseId={searchParams.get('course') || undefined}
-            />
-          )}
-          {tab === 'questions' && (
-            <QuestionBankWorkspace
-              items={bank}
-              tags={tagsQuery.data ?? []}
-              token={token}
-            />
-          )}
-          {tab === 'quizzes' && (
-            <QuizBuilder
-              items={bank}
-              courses={courses}
-              tags={tagsQuery.data ?? []}
-              quizzes={quizzes}
-              token={token}
-            />
-          )}
-        </>
+          <div>
+            <CircleHelp aria-hidden="true" />
+            <span>
+              <strong>
+                {bank.filter((item) => item.status === 'draft').length}
+              </strong>
+              <small>Draft questions</small>
+            </span>
+          </div>
+          <div>
+            <FileCheck2 aria-hidden="true" />
+            <span>
+              <strong>{quizzes.length}</strong>
+              <small>Published quizzes</small>
+            </span>
+          </div>
+        </section>
       )}
+      <div
+        className="workspace-tabs"
+        role="tablist"
+        aria-label="Tutor studio sections"
+        onKeyDown={(event) => {
+          const index = tabs.findIndex((item) => item.id === tab);
+          const next =
+            event.key === 'ArrowRight'
+              ? (index + 1) % tabs.length
+              : event.key === 'ArrowLeft'
+                ? (index + tabs.length - 1) % tabs.length
+                : event.key === 'Home'
+                  ? 0
+                  : event.key === 'End'
+                    ? tabs.length - 1
+                    : null;
+          if (next === null) return;
+          event.preventDefault();
+          setTab(tabs[next].id);
+          event.currentTarget
+            .querySelectorAll<HTMLButtonElement>('[role="tab"]')
+            .item(next)
+            ?.focus();
+        }}
+      >
+        {tabs.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            id={`studio-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={`studio-panel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            className={tab === id ? 'workspace-tab active' : 'workspace-tab'}
+            onClick={() => setTab(id)}
+          >
+            <Icon aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </div>
+      {tabs.map(({ id }) => (
+        <div
+          key={id}
+          id={`studio-panel-${id}`}
+          className="studio-tab-panel"
+          role="tabpanel"
+          aria-labelledby={`studio-tab-${id}`}
+          tabIndex={0}
+          hidden={tab !== id}
+        >
+          {tab === id &&
+            (id === 'analytics' ? (
+              <TutorAnalytics onManageCourses={() => setTab('courses')} />
+            ) : (
+              <>
+                {loadError && <Alert>{errorText(loadError)}</Alert>}
+                {isLoading ? (
+                  <Loading />
+                ) : (
+                  <>
+                    {id === 'courses' && (
+                      <CourseWorkspace
+                        courses={courses}
+                        tags={tagsQuery.data ?? []}
+                        token={token}
+                        initialCourseId={
+                          searchParams.get('course') || undefined
+                        }
+                      />
+                    )}
+                    {id === 'questions' && (
+                      <QuestionBankWorkspace
+                        items={bank}
+                        tags={tagsQuery.data ?? []}
+                        token={token}
+                      />
+                    )}
+                    {id === 'quizzes' && (
+                      <QuizBuilder
+                        items={bank}
+                        courses={courses}
+                        tags={tagsQuery.data ?? []}
+                        quizzes={quizzes}
+                        token={token}
+                      />
+                    )}
+                  </>
+                )}
+              </>
+            ))}
+        </div>
+      ))}
     </Page>
-  );
-}
-
-function Tab({
-  active,
-  icon,
-  children,
-  onClick,
-}: {
-  active: boolean;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      className={active ? 'workspace-tab active' : 'workspace-tab'}
-      onClick={onClick}
-    >
-      {icon}
-      {children}
-    </button>
   );
 }

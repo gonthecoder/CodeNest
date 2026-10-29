@@ -1,8 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 
-
-
 @Schema({ timestamps: true })
 export class LessonProgress {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
@@ -23,3 +21,4 @@ LessonProgressSchema.index(
   { userId: 1, courseId: 1, lessonId: 1 },
   { unique: true },
 );
+LessonProgressSchema.index({ courseId: 1, completed: 1, userId: 1 });

@@ -1,8 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 
-
-
 @Schema({ timestamps: true })
 export class Quiz {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
@@ -21,3 +19,4 @@ export class Quiz {
 }
 
 export const QuizSchema = SchemaFactory.createForClass(Quiz);
+QuizSchema.index({ tutorId: 1, courseId: 1 });

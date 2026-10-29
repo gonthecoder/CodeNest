@@ -167,6 +167,7 @@ describe('LearnCoursePage progress controls', () => {
       }),
     );
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['profile-overview'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['tutor-analytics'] });
   });
 
   it('marks a lesson completed and updates the course progress without reload', async () => {

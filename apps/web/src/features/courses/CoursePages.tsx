@@ -189,9 +189,10 @@ export function CourseDetailPage() {
           token,
           { method: 'POST' },
         );
-        await queryClient.invalidateQueries({
-          queryKey: ['learning-progress'],
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
+          queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
+        ]);
         setFeedback({ message: result.message, tone: 'success' });
       } else {
         const result = await request<{

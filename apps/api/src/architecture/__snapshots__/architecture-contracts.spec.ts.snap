@@ -2856,6 +2856,53 @@ exports[`Architecture contracts captured before file movement preserves [Functio
 }
 `;
 
+exports[`Architecture contracts captured before file movement preserves [Function TutorAnalyticsController] route, validation, authorization and Swagger metadata: TutorAnalyticsController 1`] = `
+{
+  "controller": {
+    "__controller__": true,
+    "__guards__": [
+      "[Function JwtAuthGuard]",
+      "[Function RolesGuard]",
+    ],
+    "__version__": undefined,
+    "host": undefined,
+    "path": "tutor/analytics",
+    "roles": [
+      "tutor",
+    ],
+    "scope:options": undefined,
+    "swagger/apiSecurity": [
+      {
+        "bearer": [],
+      },
+    ],
+    "swagger/apiUseTags": [
+      "tutor-analytics",
+    ],
+  },
+  "handlers": [
+    {
+      "handler": {
+        "method": 0,
+        "path": "/",
+      },
+      "name": "overview",
+      "parameters": {
+        "__routeArguments__": {
+          "[custom-param]__customRouteArgs__:0": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+  ],
+  "name": "TutorAnalyticsController",
+}
+`;
+
 exports[`Architecture contracts captured before file movement preserves [Function TutorProfileController] route, validation, authorization and Swagger metadata: TutorProfileController 1`] = `
 {
   "controller": {
@@ -4617,6 +4664,15 @@ exports[`Architecture contracts captured before file movement preserves all sche
           "unique": true,
         },
       ],
+      [
+        {
+          "courseId": 1,
+          "userId": 1,
+        },
+        {
+          "background": true,
+        },
+      ],
     ],
     "options": {
       "_id": true,
@@ -4736,6 +4792,16 @@ exports[`Architecture contracts captured before file movement preserves all sche
         {
           "background": true,
           "unique": true,
+        },
+      ],
+      [
+        {
+          "completed": 1,
+          "courseId": 1,
+          "userId": 1,
+        },
+        {
+          "background": true,
         },
       ],
     ],
@@ -6131,6 +6197,17 @@ exports[`Architecture contracts captured before file movement preserves all sche
           "background": true,
         },
       ],
+      [
+        {
+          "_id": -1,
+          "createdAt": -1,
+          "quizId": 1,
+          "studentId": 1,
+        },
+        {
+          "background": true,
+        },
+      ],
     ],
     "options": {
       "_id": true,
@@ -6351,7 +6428,17 @@ exports[`Architecture contracts captured before file movement preserves all sche
     },
   },
   "QuizSchema": {
-    "indexes": [],
+    "indexes": [
+      [
+        {
+          "courseId": 1,
+          "tutorId": 1,
+        },
+        {
+          "background": true,
+        },
+      ],
+    ],
     "options": {
       "_id": true,
       "autoIndex": null,

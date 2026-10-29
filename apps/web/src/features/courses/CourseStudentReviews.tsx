@@ -60,6 +60,7 @@ export function CourseStudentReviews({ courseId }: { courseId: string }) {
       }),
       queryClient.invalidateQueries({ queryKey: ['course', courseId] }),
       queryClient.invalidateQueries({ queryKey: ['courses'] }),
+      queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
     ]);
   };
   const save = useMutation({

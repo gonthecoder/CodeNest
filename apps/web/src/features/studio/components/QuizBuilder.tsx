@@ -57,7 +57,10 @@ export function QuizBuilder({
           questionIds,
         }),
       });
-      await queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['quizzes'] }),
+        queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
+      ]);
       setQuestionIds([]);
       setTagIds([]);
       formElement.reset();

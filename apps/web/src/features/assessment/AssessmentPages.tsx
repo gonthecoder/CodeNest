@@ -132,6 +132,7 @@ export function QuizAttemptPage() {
         queryClient.invalidateQueries({ queryKey: ['assessment-performance'] }),
         queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+        queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
       ]);
     } catch (caught) {
       setError(errorText(caught));

@@ -48,6 +48,10 @@ const existingAuthors: PipelineStage[] = [
   },
   { $unwind: '$author' },
 ];
+const ratingFields = {
+  averageRating: { $avg: '$rating' },
+  reviewCount: { $sum: 1 },
+};
 
 @Injectable()
 export class CourseStudentReviewsService {
@@ -123,14 +127,71 @@ export class CourseStudentReviewsService {
       {
         $group: {
           _id: '$courseId',
-          averageRating: { $avg: '$rating' },
-          reviewCount: { $sum: 1 },
+          ...ratingFields,
         },
       },
     ]);
     for (const group of groups)
       summaries.set(group._id.toString(), this.summary(group));
     return summaries;
+  }
+
+  async analytics(courseIds: string[]) {
+    const courses = new Map(courseIds.map((id) => [id, this.summary()]));
+    if (!courseIds.length)
+      return { summary: this.summary(), courses, recentReviews: [] };
+    const [result] = await this.reviews.aggregate<{
+      summary: RatingSummary[];
+      courses: (RatingSummary & { _id: Types.ObjectId })[];
+      recentReviews: Pick<
+        ReviewRecord,
+        '_id' | 'courseId' | 'rating' | 'comment' | 'createdAt'
+      >[];
+    }>([
+      {
+        $match: {
+          courseId: { $in: courseIds.map((id) => new Types.ObjectId(id)) },
+          $expr: {
+            $and: [
+              { $eq: [{ $type: '$courseId' }, 'objectId'] },
+              { $eq: [{ $type: '$userId' }, 'objectId'] },
+            ],
+          },
+        },
+      },
+      ...existingAuthors,
+      {
+        $facet: {
+          summary: [{ $group: { _id: null, ...ratingFields } }],
+          courses: [{ $group: { _id: '$courseId', ...ratingFields } }],
+          recentReviews: [
+            { $sort: { createdAt: -1, _id: -1 } },
+            { $limit: 5 },
+            {
+              $project: {
+                courseId: 1,
+                rating: 1,
+                comment: 1,
+                createdAt: 1,
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    for (const course of result?.courses || [])
+      courses.set(course._id.toString(), this.summary(course));
+    return {
+      summary: this.summary(result?.summary[0]),
+      courses,
+      recentReviews: (result?.recentReviews || []).map((review) => ({
+        id: review._id.toString(),
+        courseId: review.courseId.toString(),
+        rating: review.rating,
+        comment: [...review.comment].slice(0, 240).join(''),
+        createdAt: review.createdAt,
+      })),
+    };
   }
 
   async list(courseId: string, query: ListStudentReviewsQueryDto) {
@@ -159,8 +220,7 @@ export class CourseStudentReviewsService {
             {
               $group: {
                 _id: null,
-                averageRating: { $avg: '$rating' },
-                reviewCount: { $sum: 1 },
+                ...ratingFields,
               },
             },
           ],

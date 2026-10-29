@@ -62,6 +62,7 @@ import { LearningController } from '../courses/controllers/learning.controller';
 import { MyLearningProgressController } from '../courses/controllers/my-learning-progress.controller';
 import { PaymentController } from '../courses/controllers/payment.controller';
 import { StudentReviewsController } from '../courses/controllers/student-reviews.controller';
+import { TutorAnalyticsController } from '../courses/controllers/tutor-analytics.controller';
 import {
   CreateStudentReviewDto,
   UpdateStudentReviewDto,
@@ -191,6 +192,7 @@ describe('Architecture contracts captured before file movement', () => {
     EnrolmentController,
     PaymentController,
     StudentReviewsController,
+    TutorAnalyticsController,
     HealthController,
     NotificationsController,
     RecommendationController,

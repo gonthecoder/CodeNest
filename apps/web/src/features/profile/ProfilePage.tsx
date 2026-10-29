@@ -286,6 +286,7 @@ export function ProfilePage() {
             ]
           : []),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
+        queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
         queryClient.resetQueries({ queryKey: ['recommendations'] }),
       ]);
       setClearScope(null);

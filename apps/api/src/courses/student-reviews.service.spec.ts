@@ -300,6 +300,122 @@ describe('CourseStudentReviewsService', () => {
     expect(await service.summaries([])).toEqual(new Map());
     expect(reviews.aggregate).not.toHaveBeenCalled();
   });
+  it('returns null ratings for empty courses and skips the query when no courses are owned', async () => {
+    expect(await service.analytics([String(courseId)])).toEqual({
+      summary: { averageRating: null, reviewCount: 0 },
+      courses: new Map([
+        [String(courseId), { averageRating: null, reviewCount: 0 }],
+      ]),
+      recentReviews: [],
+    });
+    expect(reviews.aggregate).toHaveBeenCalledTimes(1);
+    reviews.aggregate.mockClear();
+    expect(await service.analytics([])).toEqual({
+      summary: { averageRating: null, reviewCount: 0 },
+      courses: new Map(),
+      recentReviews: [],
+    });
+    expect(reviews.aggregate).not.toHaveBeenCalled();
+  });
+  it('uses the raw weighted overall rating rather than averaging rounded course ratings', async () => {
+    const secondId = new Types.ObjectId();
+    const unratedId = String(new Types.ObjectId());
+    reviews.aggregate.mockResolvedValue([
+      {
+        summary: [{ averageRating: 17 / 8, reviewCount: 8 }],
+        courses: [
+          { _id: courseId, averageRating: 7 / 6, reviewCount: 6 },
+          { _id: secondId, averageRating: 5, reviewCount: 2 },
+        ],
+        recentReviews: [],
+      },
+    ]);
+    const result = await service.analytics([
+      String(courseId),
+      String(secondId),
+      unratedId,
+    ]);
+    expect(result.summary).toEqual({ averageRating: 2.1, reviewCount: 8 });
+    expect(result.courses).toEqual(
+      new Map([
+        [String(courseId), { averageRating: 1.2, reviewCount: 6 }],
+        [String(secondId), { averageRating: 5, reviewCount: 2 }],
+        [unratedId, { averageRating: null, reviewCount: 0 }],
+      ]),
+    );
+    const pipeline = reviews.aggregate.mock.calls[0][0];
+    expect(pipeline[0]).toEqual({
+      $match: {
+        courseId: { $in: [courseId, secondId, new Types.ObjectId(unratedId)] },
+        $expr: {
+          $and: [
+            { $eq: [{ $type: '$courseId' }, 'objectId'] },
+            { $eq: [{ $type: '$userId' }, 'objectId'] },
+          ],
+        },
+      },
+    });
+    expect(pipeline.at(-1).$facet.summary).toEqual([
+      {
+        $group: {
+          _id: null,
+          averageRating: { $avg: '$rating' },
+          reviewCount: { $sum: 1 },
+        },
+      },
+    ]);
+    expect(reviews.aggregate).toHaveBeenCalledTimes(1);
+    expect(courses.findOne).not.toHaveBeenCalled();
+    expect(progress.getCourseProgress).not.toHaveBeenCalled();
+  });
+  it('uses the canonical missing-author exclusion without filtering deactivated authors', async () => {
+    await service.analytics([String(courseId)]);
+    const analyticsPipeline = reviews.aggregate.mock.calls[0][0];
+    await service.summaries([String(courseId)]);
+    const summariesPipeline = reviews.aggregate.mock.calls[1][0];
+    expect(analyticsPipeline.slice(1, 3)).toEqual(
+      summariesPipeline.slice(1, 3),
+    );
+    expect(analyticsPipeline[2]).toEqual({ $unwind: '$author' });
+    expect(JSON.stringify(analyticsPipeline)).not.toContain(
+      '"deactivated":false',
+    );
+    expect(storage.signedGet).not.toHaveBeenCalled();
+  });
+  it('bounds recent reviews, uses stable newest ordering and returns only anonymous Unicode-safe excerpts', async () => {
+    const comment = `${'🙂'.repeat(239)}A🙂private suffix`;
+    reviews.aggregate.mockResolvedValue([
+      {
+        summary: [{ averageRating: 5, reviewCount: 1 }],
+        courses: [{ _id: courseId, averageRating: 5, reviewCount: 1 }],
+        recentReviews: [
+          { ...record, comment, author, privateProfile: 'secret' },
+        ],
+      },
+    ]);
+    const result = await service.analytics([String(courseId)]);
+    expect(result.recentReviews).toEqual([
+      {
+        id: String(record._id),
+        courseId: String(courseId),
+        rating: 5,
+        comment: `${'🙂'.repeat(239)}A`,
+        createdAt: record.createdAt,
+      },
+    ]);
+    expect([...result.recentReviews[0].comment]).toHaveLength(240);
+    expect(JSON.stringify(result)).not.toMatch(
+      /email|author|avatar|userId|privateProfile|private suffix/,
+    );
+    const recentPipeline =
+      reviews.aggregate.mock.calls[0][0].at(-1).$facet.recentReviews;
+    expect(recentPipeline).toEqual([
+      { $sort: { createdAt: -1, _id: -1 } },
+      { $limit: 5 },
+      { $project: { courseId: 1, rating: 1, comment: 1, createdAt: 1 } },
+    ]);
+    expect(storage.signedGet).not.toHaveBeenCalled();
+  });
   it('adds shared canonical ratings to catalogue and detail with one batch per response', async () => {
     const course = {
       _id: courseId,

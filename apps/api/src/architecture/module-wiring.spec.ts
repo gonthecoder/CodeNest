@@ -21,6 +21,7 @@ import { LearningService } from '../courses/services/courses.service';
 import { CourseStudentReviewsService } from '../courses/services/course-student-reviews.service';
 import { EnrolmentService } from '../courses/services/enrolment.service';
 import { LearningProgressService } from '../courses/services/learning-progress.service';
+import { TutorAnalyticsService } from '../courses/services/tutor-analytics.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationPresenterService } from '../notifications/services/notification-presenter.service';
 import { RecommendationService } from '../recommendations/recommendation.service';
@@ -112,6 +113,7 @@ describe('Nest feature/provider wiring', () => {
       for (const service of [
         LearningService,
         CourseStudentReviewsService,
+        TutorAnalyticsService,
         LearningProgressService,
         CourseUploadService,
         EnrolmentService,

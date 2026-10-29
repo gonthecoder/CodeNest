@@ -270,7 +270,7 @@ svg {
 }
 .avatar-copy small {
   margin-top: 0.25rem;
-  color: #6d817f;
+  color: var(--color-body);
   font-size: 0.62rem;
   text-transform: capitalize;
 }
@@ -4888,6 +4888,162 @@ h4 {
   color: #786b54;
   font-size: 0.68rem;
   line-height: 1.35;
+}
+
+.studio-tab-panel,
+.tutor-analytics {
+  min-width: 0;
+}
+.tutor-analytics {
+  display: grid;
+  gap: 1.25rem;
+}
+.analytics-heading,
+.analytics-reviews li > div {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.analytics-heading h2 {
+  margin: 0;
+}
+.analytics-heading p {
+  margin: 0.5rem 0 0;
+  color: var(--color-body);
+}
+.analytics-heading .eyebrow {
+  margin: 0 0 0.4rem;
+}
+.analytics-heading button {
+  flex-shrink: 0;
+}
+.analytics-metrics {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.analytics-metric {
+  padding: 1.2rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.analytics-metric dt {
+  color: var(--color-body);
+  font-weight: 600;
+}
+.analytics-metric dd {
+  margin: 0.5rem 0;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 700;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+.analytics-metric p {
+  margin: 0.5rem 0 0;
+  color: var(--color-body);
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.analytics-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.analytics-table-scroll:focus-visible,
+.studio-tab-panel:focus-visible {
+  outline: 3px solid var(--color-primary-bright);
+  outline-offset: 3px;
+}
+.analytics-table {
+  width: 100%;
+  min-width: 940px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.analytics-table caption {
+  padding: 0.75rem 1rem;
+  color: var(--color-body);
+  text-align: left;
+}
+.analytics-table th,
+.analytics-table td {
+  padding: 1rem;
+  border-top: 1px solid var(--color-border);
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+}
+.analytics-table thead {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.analytics-table tbody th {
+  min-width: 180px;
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}
+.analytics-table td {
+  white-space: nowrap;
+}
+.analytics-table a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.analytics-table small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--color-body);
+}
+.analytics-course-status {
+  text-transform: capitalize;
+}
+.tutor-analytics .progress-label {
+  color: var(--color-body);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.tutor-analytics .progress-label strong {
+  color: var(--color-primary);
+}
+.analytics-reviews {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.analytics-reviews li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+.analytics-reviews h3,
+.analytics-reviews p {
+  margin: 0 0 0.5rem;
+}
+.analytics-reviews strong {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+.analytics-reviews time {
+  color: var(--color-body);
+  font-size: 0.9rem;
+}
+@media (max-width: 900px) {
+  .analytics-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .analytics-heading {
+    flex-direction: column;
+  }
+  .analytics-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .assessment-workspace {

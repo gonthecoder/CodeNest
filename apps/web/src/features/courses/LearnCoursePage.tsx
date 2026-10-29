@@ -96,6 +96,7 @@ export function LearnCoursePage() {
         queryClient.setQueryData(['course-progress', id], progress);
         void queryClient.invalidateQueries({ queryKey: ['learning-progress'] });
         void queryClient.invalidateQueries({ queryKey: ['profile-overview'] });
+        void queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] });
       })
       .catch((caught) => {
         lastCurrentSent.current = '';
@@ -197,6 +198,7 @@ export function LearnCoursePage() {
         queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
         queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
       ]);
     },
   });
@@ -226,6 +228,7 @@ export function LearnCoursePage() {
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
         queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+        queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
       ]);
     } catch (caught) {
       setMessage({ text: errorText(caught), tone: 'error' });
