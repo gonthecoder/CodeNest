@@ -6091,6 +6091,13 @@ h4 {
   color: var(--color-accent);
 }
 
+.course-rating svg[fill='currentColor'],
+.student-review-stars svg[fill='currentColor'],
+.student-rating-input svg[fill='currentColor'] {
+  color: #facc15;
+  stroke: var(--color-accent);
+}
+
 .course-rating {
   font-size: 0.9rem;
 }
