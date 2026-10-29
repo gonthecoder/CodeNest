@@ -6169,15 +6169,14 @@ h4 {
   height: 44px;
   margin: 0;
   color: var(--color-muted);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  background: transparent;
+  border: 0;
   border-radius: 0.5rem;
   cursor: pointer;
 }
 
 .student-rating-input label.selected {
   color: var(--color-accent);
-  background: var(--color-accent-soft);
 }
 
 .student-rating-input label:has(input:focus-visible) {
