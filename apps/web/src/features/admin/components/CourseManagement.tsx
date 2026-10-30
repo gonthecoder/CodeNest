@@ -136,7 +136,7 @@ export function CourseManagement({ token }: { token: string | null }) {
         onDismiss={() => setMessage('')}
       />
       <Toast
-        message={actionError}
+        message={confirmation ? '' : actionError}
         tone="error"
         onDismiss={() => setActionError('')}
       />
@@ -236,7 +236,7 @@ export function CourseManagement({ token }: { token: string | null }) {
                 <article className="admin-course-card" key={course._id}>
                   <div className="admin-course-card-heading">
                     <div>
-                      <span className={`status-pill ${courseStatus}`}>
+                      <span className={`status-pill course-${courseStatus}`}>
                         {statusLabels[courseStatus]}
                       </span>
                       <h3>{course.title}</h3>
@@ -308,6 +308,7 @@ export function CourseManagement({ token }: { token: string | null }) {
                           type="button"
                           disabled={Boolean(busy)}
                           onClick={() => {
+                            setActionError('');
                             setNote('');
                             setConfirmation({ course, action: 'reject' });
                           }}
@@ -322,6 +323,7 @@ export function CourseManagement({ token }: { token: string | null }) {
                         type="button"
                         disabled={Boolean(busy)}
                         onClick={() => {
+                          setActionError('');
                           setNote('');
                           setConfirmation({ course, action: 'hide' });
                         }}
@@ -374,7 +376,7 @@ export function CourseManagement({ token }: { token: string | null }) {
         title={
           confirmation?.action === 'reject' ? 'Reject course?' : 'Hide course?'
         }
-        onClose={() => setConfirmation(null)}
+        onClose={() => !busy && setConfirmation(null)}
       >
         {confirmation && (
           <form
@@ -386,6 +388,7 @@ export function CourseManagement({ token }: { token: string | null }) {
                 ? `Return ${confirmation.course.title} to its tutor for changes.`
                 : `Remove ${confirmation.course.title} from the public catalogue.`}
             </p>
+            {actionError && <Alert>{actionError}</Alert>}
             <label>
               Reason
               <textarea

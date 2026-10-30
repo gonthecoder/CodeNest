@@ -133,6 +133,18 @@ function detailFor(notification: Notification) {
   return label;
 }
 
+function NotificationAvatar({ item }: { item: Notification }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const url = item.actor?.avatarUrl;
+  return url && url !== failedUrl ? (
+    <img src={url} alt="" onError={() => setFailedUrl(url)} />
+  ) : item.actor ? (
+    item.actor.displayName.slice(0, 1).toUpperCase()
+  ) : (
+    iconFor(item.type)
+  );
+}
+
 function relativeTime(value: string) {
   const seconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
   const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
@@ -177,7 +189,7 @@ export function NotificationBell() {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [actionError, setActionError] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
-  const firstTabRef = useRef<HTMLButtonElement>(null);
+  const firstFilterRef = useRef<HTMLButtonElement>(null);
   const userId = user?.id;
   const refreshNotifications = useCallback(
     () =>
@@ -243,7 +255,7 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (!open) return;
-    firstTabRef.current?.focus();
+    firstFilterRef.current?.focus();
     const handlePointer = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -288,7 +300,9 @@ export function NotificationBell() {
     }
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
       rootRef.current
         ?.querySelector<HTMLButtonElement>('.notification-trigger')
@@ -339,16 +353,15 @@ export function NotificationBell() {
           </header>
           <div
             className="notification-tabs"
-            role="tablist"
+            role="group"
             aria-label="Notification filter"
           >
             {(['all', 'unread'] as const).map((value, index) => (
               <button
                 key={value}
-                ref={index === 0 ? firstTabRef : undefined}
+                ref={index === 0 ? firstFilterRef : undefined}
                 type="button"
-                role="tab"
-                aria-selected={filter === value}
+                aria-pressed={filter === value}
                 className={filter === value ? 'active' : ''}
                 onClick={() => setFilter(value)}
               >
@@ -362,18 +375,29 @@ export function NotificationBell() {
                 {actionError}
               </p>
             )}
+            {notifications.isError && (
+              <div className="notification-error" role="alert">
+                <p>Notifications could not be loaded.</p>
+                <button
+                  className="button secondary small"
+                  type="button"
+                  disabled={notifications.isFetching}
+                  onClick={() => void notifications.refetch()}
+                >
+                  {notifications.isFetching ? 'Retrying…' : 'Try again'}
+                </button>
+              </div>
+            )}
             {notifications.isLoading ? (
               <p className="notification-empty">Loading notifications…</p>
-            ) : notifications.isError ? (
-              <p className="notification-empty">
-                Notifications could not be loaded.
-              </p>
             ) : !items.length ? (
-              <p className="notification-empty">
-                {filter === 'unread'
-                  ? "You're all caught up."
-                  : 'No notifications yet.'}
-              </p>
+              !notifications.isError && (
+                <p className="notification-empty">
+                  {filter === 'unread'
+                    ? "You're all caught up."
+                    : 'No notifications yet.'}
+                </p>
+              )
             ) : (
               groups.map(([name, group]) => (
                 <section
@@ -390,13 +414,7 @@ export function NotificationBell() {
                       onClick={() => void choose(item)}
                     >
                       <span className="notification-avatar" aria-hidden="true">
-                        {item.actor?.avatarUrl ? (
-                          <img src={item.actor.avatarUrl} alt="" />
-                        ) : item.actor ? (
-                          item.actor.displayName.slice(0, 1).toUpperCase()
-                        ) : (
-                          iconFor(item.type)
-                        )}
+                        <NotificationAvatar item={item} />
                       </span>
                       <span className="notification-copy">
                         <strong>

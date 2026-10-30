@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,6 +101,16 @@ describe('community vote feedback', () => {
   afterEach(cleanup);
 
   beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.setAttribute('open', '');
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function (
+      this: HTMLDialogElement,
+    ) {
+      this.removeAttribute('open');
+    });
     mocks.signedIn = true;
     mocks.userId = 'reader-1';
     mocks.request.mockReset();
@@ -176,6 +192,142 @@ describe('community vote feedback', () => {
         }),
       },
     );
+  });
+
+  it('keeps report failures inside the dialog with the reason preserved for retry', async () => {
+    const original = mocks.request.getMockImplementation()!;
+    let failed = true;
+    mocks.request.mockImplementation((path: string, ...args: unknown[]) =>
+      path.endsWith('/report')
+        ? failed
+          ? Promise.reject(new Error('Report unavailable.'))
+          : Promise.resolve({})
+        : original(path, ...args),
+    );
+    renderPage();
+    await userEvent.click(
+      (await screen.findAllByRole('button', { name: 'Report' }))[0],
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Report this question' });
+    await userEvent.type(
+      within(dialog).getByLabelText('Reason'),
+      'This content is unsafe.',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Submit report' }),
+    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Report unavailable.',
+    );
+    expect(within(dialog).getByLabelText('Reason')).toHaveValue(
+      'This content is unsafe.',
+    );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    failed = false;
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Submit report' }),
+    );
+    expect(
+      await screen.findByText(
+        'Thank you. Your report is now in the moderation queue.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['question', 'questions', 'question-1', 'author-1'],
+    ['answer', 'answers', 'answer-1', 'author-2'],
+    ['comment', 'comments', 'comment-1', 'reader-1'],
+  ] as const)(
+    'confirms %s removal and leaves a failed removal available for retry',
+    async (label, type, targetId, owner) => {
+      mocks.userId = owner;
+      const original = mocks.request.getMockImplementation()!;
+      mocks.request.mockImplementation((path: string, ...args: unknown[]) => {
+        const options = args[1] as RequestInit | undefined;
+        if (options?.method === 'DELETE')
+          return Promise.reject(new Error('Removal unavailable.'));
+        if (path === '/questions/question-1')
+          return Promise.resolve({
+            ...detail,
+            comments: [
+              {
+                _id: 'comment-1',
+                parentType: 'question',
+                parentId: 'question-1',
+                body: 'A useful comment.',
+                authorId: {
+                  _id: 'reader-1',
+                  displayName: 'Reader',
+                  role: 'student',
+                },
+                createdAt: '2026-10-01T00:00:00Z',
+              },
+            ],
+          });
+        return original(path, ...args);
+      });
+      renderPage();
+      const remove = (
+        await screen.findAllByRole('button', { name: /^Delete$/ })
+      )[0];
+      await userEvent.click(remove);
+      expect(
+        mocks.request.mock.calls.filter((call) => call[2]?.method === 'DELETE'),
+      ).toHaveLength(0);
+      let dialog = screen.getByRole('dialog', {
+        name: `Delete this ${label}?`,
+      });
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Cancel' }),
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await userEvent.click(remove);
+      dialog = screen.getByRole('dialog', { name: `Delete this ${label}?` });
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: `Delete ${label}` }),
+      );
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Removal unavailable.',
+      );
+      expect(
+        within(dialog).getByRole('button', { name: `Delete ${label}` }),
+      ).toBeEnabled();
+      expect(mocks.request).toHaveBeenCalledWith(
+        `/${type}/${targetId}`,
+        'access-token',
+        { method: 'DELETE' },
+      );
+    },
+  );
+
+  it('disables a pending comment and preserves its draft when posting fails', async () => {
+    const original = mocks.request.getMockImplementation()!;
+    const response = deferredVote();
+    mocks.request.mockImplementation((path: string, ...args: unknown[]) =>
+      path.endsWith('/comments') ? response.promise : original(path, ...args),
+    );
+    renderPage();
+    await userEvent.click(
+      (await screen.findAllByRole('button', { name: 'Add comment' }))[0],
+    );
+    const thread = screen.getByRole('region', { name: 'question comments' });
+    const comment = within(thread).getByRole('textbox', { name: 'Comment' });
+    await userEvent.type(comment, 'Please clarify this example.');
+    await userEvent.click(
+      within(thread).getByRole('button', { name: 'Post comment' }),
+    );
+    expect(
+      within(thread).getByRole('button', { name: 'Posting…' }),
+    ).toBeDisabled();
+    expect(comment).toBeDisabled();
+    response.reject(new Error('Comment unavailable.'));
+    await waitFor(() => expect(comment).toBeEnabled());
+    expect(comment).toHaveValue('Please clarify this example.');
+    expect(
+      within(thread).getByRole('button', { name: 'Post comment' }),
+    ).toBeEnabled();
   });
 
   it('removes a restored upvote using the persisted selection for the optimistic score', async () => {

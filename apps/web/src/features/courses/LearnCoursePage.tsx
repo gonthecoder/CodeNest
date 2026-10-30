@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CheckCircle2, Circle, PlayCircle } from 'lucide-react';
+import {
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  Circle,
+  PlayCircle,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { request } from '../../api';
@@ -21,13 +27,15 @@ export function LearnCoursePage() {
   const { token, user } = useAuth();
   const queryClient = useQueryClient();
   const [selectedLessonId, setSelectedLessonId] = useState('');
+  const [lessonsOpen, setLessonsOpen] = useState(false);
+  const lessonToggle = useRef<HTMLButtonElement>(null);
   const [message, setMessage] = useState<{
     text: string;
     tone: 'success' | 'error';
   } | null>(null);
   const lastSent = useRef<Record<string, number>>({});
   const lastCurrentSent = useRef('');
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['learn', id],
     queryFn: () => request<LearningData>(`/courses/${id}/learn`, token),
     enabled: Boolean(token),
@@ -38,6 +46,8 @@ export function LearnCoursePage() {
     data: courseProgress,
     isLoading: progressLoading,
     error: progressError,
+    refetch: refetchProgress,
+    isFetching: progressFetching,
   } = useQuery({
     queryKey: ['course-progress', id],
     queryFn: () => request<CourseProgress>(`/courses/${id}/progress`, token),
@@ -108,6 +118,8 @@ export function LearnCoursePage() {
     data: video,
     isLoading: videoLoading,
     error: videoError,
+    refetch: refetchVideo,
+    isFetching: videoFetching,
   } = useQuery({
     queryKey: ['video-url', id, selected?._id],
     queryFn: () =>
@@ -239,6 +251,8 @@ export function LearnCoursePage() {
     setSelectedLessonId(lessonId);
     setSearchParams({ lesson: lessonId });
     setMessage(null);
+    setLessonsOpen(false);
+    lessonToggle.current?.focus();
   };
 
   if (isLoading || (tracksProgress && progressLoading))
@@ -251,6 +265,13 @@ export function LearnCoursePage() {
     return (
       <Page>
         <Alert>{errorText(error || progressError)}</Alert>
+        <button
+          className="button secondary"
+          disabled={isFetching || progressFetching}
+          onClick={() => void (error || !data ? refetch() : refetchProgress())}
+        >
+          Retry learning space
+        </button>
         <Link className="button secondary" to={`/courses/${id}`}>
           Back to course
         </Link>
@@ -283,44 +304,63 @@ export function LearnCoursePage() {
         onDismiss={() => setMessage(null)}
       />
       <div className="lesson-layout">
-        <aside className="lesson-nav" aria-label="Course lessons">
-          {data.course.modules?.map((module) => (
-            <div key={module._id}>
-              <h3>{module.title}</h3>
-              {module.lessons.map((lesson) => {
-                const lessonCompleted = completedLessonIds.has(lesson._id);
-                const active = selected?._id === lesson._id;
-                return (
-                  <button
-                    className={active ? 'active' : ''}
-                    key={lesson._id}
-                    aria-current={active ? 'true' : undefined}
-                    onClick={() => chooseLesson(lesson._id)}
-                  >
-                    {lessonCompleted ? (
-                      <CheckCircle2 size={17} aria-hidden="true" />
-                    ) : active ? (
-                      <PlayCircle size={17} aria-hidden="true" />
-                    ) : (
-                      <Circle size={17} aria-hidden="true" />
-                    )}
-                    <span>
-                      <strong>{lesson.title}</strong>
-                      <small>
-                        {lessonCompleted
-                          ? active
-                            ? 'Completed · Current lesson'
-                            : 'Completed'
-                          : active
-                            ? 'Current lesson'
-                            : 'Not completed'}
-                      </small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+        <aside
+          className={lessonsOpen ? 'lesson-nav is-expanded' : 'lesson-nav'}
+          aria-label="Course lessons"
+        >
+          <button
+            className="button secondary lesson-nav-toggle"
+            ref={lessonToggle}
+            type="button"
+            aria-expanded={lessonsOpen}
+            aria-controls="course-lesson-list"
+            aria-label={
+              lessonsOpen ? 'Hide course lessons' : 'Show course lessons'
+            }
+            onClick={() => setLessonsOpen((value) => !value)}
+          >
+            <span>Lessons · {selected?.title || 'Choose a lesson'}</span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
+          <div id="course-lesson-list" className="lesson-nav-list">
+            {data.course.modules?.map((module) => (
+              <div key={module._id}>
+                <h3>{module.title}</h3>
+                {module.lessons.map((lesson) => {
+                  const lessonCompleted = completedLessonIds.has(lesson._id);
+                  const active = selected?._id === lesson._id;
+                  return (
+                    <button
+                      className={active ? 'active' : ''}
+                      key={lesson._id}
+                      aria-current={active ? 'true' : undefined}
+                      onClick={() => chooseLesson(lesson._id)}
+                    >
+                      {lessonCompleted ? (
+                        <CheckCircle2 size={17} aria-hidden="true" />
+                      ) : active ? (
+                        <PlayCircle size={17} aria-hidden="true" />
+                      ) : (
+                        <Circle size={17} aria-hidden="true" />
+                      )}
+                      <span>
+                        <strong>{lesson.title}</strong>
+                        <small>
+                          {lessonCompleted
+                            ? active
+                              ? 'Completed · Current lesson'
+                              : 'Completed'
+                            : active
+                              ? 'Current lesson'
+                              : 'Not completed'}
+                        </small>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </aside>
         <section className="lesson-content">
           {selected ? (
@@ -371,6 +411,13 @@ export function LearnCoursePage() {
               {videoError && (
                 <div className="video-placeholder">
                   <Alert>{errorText(videoError)}</Alert>
+                  <button
+                    className="button secondary"
+                    disabled={videoFetching}
+                    onClick={() => void refetchVideo()}
+                  >
+                    Retry video
+                  </button>
                 </div>
               )}
               <article className="transcript-card">

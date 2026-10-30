@@ -76,4 +76,40 @@ describe('AppShell account actions', () => {
       view.unmount();
     }
   });
+
+  it('closes navigation with Escape and restores focus to its toggle', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <AppShell>Page content</AppShell>
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const toggle = screen.getByRole('button', { name: 'Close navigation' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('link', { name: 'My learning' }));
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    await user.tab();
+    await user.keyboard('{Escape}');
+    expect(
+      screen.getByRole('button', { name: 'Open navigation' }),
+    ).toHaveFocus();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes navigation when the user clicks outside it', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <AppShell>
+          <button>Page action</button>
+        </AppShell>
+      </MemoryRouter>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    await user.click(screen.getByRole('button', { name: 'Page action' }));
+    expect(
+      screen.getByRole('button', { name: 'Open navigation' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
 });

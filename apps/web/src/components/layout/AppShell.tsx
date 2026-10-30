@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
@@ -21,11 +21,36 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const logout = async () => {
     await signOut();
     navigate('/');
   };
   useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      setOpen(false);
+      menuRef.current?.focus();
+    };
+    const closeOutside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !navRef.current?.contains(event.target) &&
+        !menuRef.current?.contains(event.target)
+      )
+        setOpen(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOutside);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOutside);
+    };
+  }, [open]);
   useEffect(() => {
     document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [location.pathname]);
@@ -56,6 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <button
+            ref={menuRef}
             className="icon-button mobile-menu"
             type="button"
             aria-label={open ? 'Close navigation' : 'Open navigation'}
@@ -66,6 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
           </button>
           <nav
+            ref={navRef}
             id="main-navigation"
             className={open ? 'nav-links is-open' : 'nav-links'}
             aria-label="Main navigation"

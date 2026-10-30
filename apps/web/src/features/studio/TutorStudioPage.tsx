@@ -57,16 +57,17 @@ export function TutorStudioPage() {
     queryFn: () => request<Quiz[]>('/quizzes'),
     enabled: tab !== 'analytics',
   });
-  const loadError =
-    tagsQuery.error ||
-    coursesQuery.error ||
-    bankQuery.error ||
-    quizzesQuery.error;
-  const isLoading =
-    tagsQuery.isLoading ||
-    coursesQuery.isLoading ||
-    bankQuery.isLoading ||
-    quizzesQuery.isLoading;
+  const workspaceQueries =
+    tab === 'courses'
+      ? [tagsQuery, coursesQuery]
+      : tab === 'questions'
+        ? [tagsQuery, bankQuery]
+        : [tagsQuery, coursesQuery, bankQuery, quizzesQuery];
+  const loadError = workspaceQueries.find((query) => query.error)?.error;
+  const isLoading = workspaceQueries.some((query) => query.isLoading);
+  const missingData = workspaceQueries.some(
+    (query) => query.data === undefined,
+  );
   const courses = coursesQuery.data ?? [];
   const bank = bankQuery.data ?? [];
   const quizzes = quizzesQuery.data ?? [];
@@ -91,7 +92,7 @@ export function TutorStudioPage() {
           <div>
             <BookOpen aria-hidden="true" />
             <span>
-              <strong>{courses.length}</strong>
+              <strong>{coursesQuery.data ? courses.length : '—'}</strong>
               <small>Courses</small>
             </span>
           </div>
@@ -99,7 +100,9 @@ export function TutorStudioPage() {
             <CircleHelp aria-hidden="true" />
             <span>
               <strong>
-                {bank.filter((item) => item.status === 'draft').length}
+                {bankQuery.data
+                  ? bank.filter((item) => item.status === 'draft').length
+                  : '—'}
               </strong>
               <small>Draft questions</small>
             </span>
@@ -107,7 +110,7 @@ export function TutorStudioPage() {
           <div>
             <FileCheck2 aria-hidden="true" />
             <span>
-              <strong>{quizzes.length}</strong>
+              <strong>{quizzesQuery.data ? quizzes.length : '—'}</strong>
               <small>Published quizzes</small>
             </span>
           </div>
@@ -170,10 +173,24 @@ export function TutorStudioPage() {
               <TutorAnalytics onManageCourses={() => setTab('courses')} />
             ) : (
               <>
-                {loadError && <Alert>{errorText(loadError)}</Alert>}
+                {loadError && (
+                  <Alert>
+                    {errorText(loadError)}{' '}
+                    <button
+                      type="button"
+                      className="button small secondary"
+                      onClick={() => {
+                        for (const query of workspaceQueries)
+                          if (query.error) void query.refetch();
+                      }}
+                    >
+                      Retry workspace
+                    </button>
+                  </Alert>
+                )}
                 {isLoading ? (
                   <Loading />
-                ) : (
+                ) : missingData ? null : (
                   <>
                     {id === 'courses' && (
                       <CourseWorkspace

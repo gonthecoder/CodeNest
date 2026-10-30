@@ -5,13 +5,15 @@ export function QuestionTopics({
   tags,
   selected,
   onChange,
+  disabled = false,
 }: {
   tags: Tag[];
   selected: string[];
   onChange: (selected: string[]) => void;
+  disabled?: boolean;
 }) {
   return (
-    <fieldset>
+    <fieldset disabled={disabled}>
       <legend>Topics</legend>
       <p className="field-hint">
         Choose the topics that best describe the problem.

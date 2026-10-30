@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth, type User } from '../../auth';
 import { Page } from '../layout/AppShell';
 import { Loading } from '../ui/Feedback';
+import { RouteErrorPage } from '../errors/RouteErrorPage';
 
 export function ProtectedRoute({
   children,
@@ -20,6 +21,6 @@ export function ProtectedRoute({
     );
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.role))
-    return <Navigate to="/learning" replace />;
+    return <RouteErrorPage status={403} />;
   return <>{children}</>;
 }

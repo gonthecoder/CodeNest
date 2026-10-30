@@ -170,7 +170,9 @@ export function TutorAnalytics({
                             </Link>
                           </th>
                           <td>
-                            <span className="status-pill analytics-course-status">
+                            <span
+                              className={`status-pill analytics-course-status course-${course.status}`}
+                            >
                               {course.status.replaceAll('_', ' ')}
                             </span>
                           </td>

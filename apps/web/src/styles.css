@@ -56,6 +56,13 @@ body {
   margin: 0;
   min-height: 100vh;
 }
+h1,
+h2,
+h3,
+p,
+blockquote {
+  overflow-wrap: anywhere;
+}
 button,
 input,
 textarea,
@@ -254,6 +261,7 @@ svg {
   border: 1px solid #d3ebe7;
 }
 .avatar-link > span:first-child {
+  flex-shrink: 0;
   width: 34px;
   height: 34px;
   display: grid;
@@ -262,10 +270,15 @@ svg {
   font-weight: 800;
 }
 .avatar-copy {
+  min-width: 0;
   display: grid;
   line-height: 1.05;
 }
 .avatar-copy strong {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.75rem;
 }
 .avatar-copy small {
@@ -659,6 +672,7 @@ svg {
 .question-list,
 .answers,
 .lesson-content {
+  min-width: 0;
   display: grid;
   gap: 0.85rem;
 }
@@ -897,7 +911,7 @@ svg {
 .form-card-heading p,
 .panel-heading p {
   margin: 0.3rem 0 0;
-  color: #687f7c;
+  color: var(--color-muted);
   font-size: 0.76rem;
   font-weight: 500;
   line-height: 1.5;
@@ -1346,13 +1360,19 @@ svg {
   grid-template-columns: 280px minmax(0, 1fr);
   gap: 1.2rem;
 }
+.lesson-layout > * {
+  min-width: 0;
+}
+.lesson-nav .lesson-nav-toggle {
+  display: none;
+}
 .lesson-nav {
   padding: 1rem;
   align-self: start;
 }
 .lesson-nav h3 {
   margin: 0.8rem 0 0.35rem;
-  color: #54706c;
+  color: var(--color-muted);
   font-size: 0.8rem;
 }
 .lesson-nav h3:first-child {
@@ -1366,7 +1386,7 @@ svg {
   align-items: center;
   gap: 0.5rem;
   text-align: left;
-  color: #365b57;
+  color: var(--color-body);
   background: transparent;
   border: 0;
   border-radius: 0.65rem;
@@ -1378,20 +1398,18 @@ svg {
   text-align: left;
 }
 .lesson-nav button strong {
-  overflow: hidden;
   font: inherit;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .lesson-nav button small {
-  color: #65758a;
+  color: var(--color-body);
   font-size: 0.72rem;
   line-height: 1.3;
 }
 .lesson-nav button:hover {
   color: var(--color-primary);
-  background: #e5f6f3;
+  background: var(--color-primary-soft);
 }
 .lesson-completion-button {
   width: fit-content;
@@ -1405,10 +1423,10 @@ svg {
   place-content: center;
   justify-items: center;
   gap: 0.7rem;
-  color: #c9ebe5;
+  color: #d6dfeb;
   background:
-    radial-gradient(circle at 80% 20%, rgb(45 212 191 / 18%), transparent 30%),
-    #102f2c;
+    radial-gradient(circle at 80% 20%, rgb(40 93 143 / 18%), transparent 30%),
+    #102c4b;
   border-radius: 1.2rem;
   text-align: center;
 }
@@ -1460,9 +1478,9 @@ svg {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  color: #45635f;
-  background: #fbfefd;
-  border: 1px solid #d7e5e3;
+  color: var(--color-body);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 0.7rem;
   cursor: pointer;
   transition:
@@ -1471,12 +1489,12 @@ svg {
     border-color 180ms ease;
 }
 .option:hover {
-  border-color: #8cc9c2;
+  border-color: #8fa2b7;
 }
 .option.selected {
-  color: #075f58;
-  background: #e0f5f1;
-  border-color: #4eafa5;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-color: #8fa2b7;
   box-shadow: inset 3px 0 var(--color-primary);
 }
 .option input {
@@ -1695,7 +1713,7 @@ svg {
   font-size: 1rem;
 }
 .workspace-summary small {
-  color: #6c817e;
+  color: var(--color-muted);
   font-size: 0.7rem;
 }
 .governance-note {
@@ -1720,14 +1738,17 @@ svg {
 }
 .status-pill {
   padding: 0.34rem 0.55rem;
-  color: #3f625e !important;
-  background: #eff7f5;
+  color: var(--color-primary) !important;
+  background: var(--color-primary-soft);
   border-radius: 99px;
   white-space: nowrap;
 }
-.status-pill.approved {
-  color: #08705a !important;
-  background: #e1f7ef;
+.status-pill.approved,
+.status-pill.published,
+.status-pill.course-published {
+  color: var(--color-success-text) !important;
+  background: var(--color-success-surface);
+  border-color: var(--color-success-border);
 }
 .admin-panel {
   align-self: start;
@@ -1990,6 +2011,10 @@ svg {
 .modal-dialog {
   width: min(540px, calc(100% - 32px));
   max-height: min(760px, calc(100vh - 32px));
+  max-height: min(760px, calc(100dvh - 32px));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
   padding: 1.4rem;
   color: var(--color-body);
   background: white;
@@ -2356,7 +2381,7 @@ svg {
 }
 .workspace-list-item small,
 .workspace-list-item > span:last-child {
-  color: #6b817e;
+  color: var(--color-body);
   font-size: 0.67rem;
 }
 .workspace-editor {
@@ -2547,7 +2572,7 @@ svg {
   gap: 0.2rem;
 }
 .upload-control small {
-  color: #6d817e;
+  color: var(--color-body);
   font-size: 0.68rem;
   font-weight: 500;
 }
@@ -2556,6 +2581,16 @@ svg {
   width: 1px;
   height: 1px;
   opacity: 0;
+}
+.upload-control:has(input:focus-visible) {
+  outline: 3px solid #b47b1b;
+  outline-offset: 3px;
+}
+.course-editor-content {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .lesson-video-actions {
   margin-top: 0.75rem;
@@ -2830,7 +2865,7 @@ svg {
   grid-template-columns: auto 1fr auto 1fr;
   align-items: center;
   gap: 0.4rem;
-  color: #5d7773;
+  color: var(--color-body);
   background: #eef8f6;
   border-radius: 0.75rem;
   font-size: 0.72rem;
@@ -2847,7 +2882,7 @@ svg {
   color: var(--color-ink);
 }
 .published-quizzes > div > p:not(.eyebrow) {
-  color: #667e7b;
+  color: var(--color-muted);
   font-size: 0.76rem;
   line-height: 1.5;
 }
@@ -2876,7 +2911,7 @@ svg {
   font-size: 0.78rem;
 }
 .published-quizzes article small {
-  color: #6d817e;
+  color: var(--color-muted);
   font-size: 0.65rem;
 }
 
@@ -2891,7 +2926,7 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  color: #6b817e;
+  color: var(--color-muted);
   font-size: 0.68rem;
 }
 .report-card > strong {
@@ -2946,7 +2981,7 @@ svg {
   gap: 0.5rem;
 }
 .tag-admin-row small {
-  color: #718481;
+  color: var(--color-muted);
   font-size: 0.68rem;
 }
 .tag-admin-row p {
@@ -3033,6 +3068,17 @@ svg {
   }
 }
 
+@media (min-width: 821px) {
+  .nav-row > .brand {
+    flex-shrink: 0;
+  }
+  .nav-links {
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
 @media (max-width: 820px) {
   .container {
     width: min(100% - 36px, 1180px);
@@ -3055,7 +3101,7 @@ svg {
   }
   .nav-links.is-open {
     display: grid;
-    animation: rise-in 180ms ease both;
+    animation: rise-in 180ms ease;
   }
   .nav-link,
   .sign-in-link {
@@ -3127,10 +3173,32 @@ svg {
     justify-self: start;
   }
   .lesson-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .lesson-nav {
     display: block;
+  }
+  .lesson-nav .lesson-nav-toggle {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .lesson-nav-toggle span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .lesson-nav-toggle svg {
+    flex-shrink: 0;
+  }
+  .lesson-nav-list {
+    display: none;
+    max-height: 50dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .lesson-nav.is-expanded .lesson-nav-list {
+    display: block;
+    margin-top: 0.75rem;
   }
   .page-heading {
     align-items: flex-start;
@@ -3528,7 +3596,7 @@ svg {
   overflow-wrap: anywhere;
 }
 .notification-copy time {
-  color: var(--color-muted);
+  color: var(--color-body);
   font-size: 0.72rem;
 }
 .notification-dot {
@@ -3553,6 +3621,9 @@ svg {
   border-radius: var(--radius-md);
   font-size: 0.78rem;
   line-height: 1.4;
+}
+.notification-error p {
+  margin: 0 0 0.5rem;
 }
 .notification-load-more {
   width: 100%;
@@ -3591,6 +3662,8 @@ svg {
   }
   .notification-panel {
     position: fixed;
+    display: flex;
+    flex-direction: column;
     top: 82px;
     right: 12px;
     left: 12px;
@@ -3598,6 +3671,8 @@ svg {
     max-height: calc(100dvh - 96px);
   }
   .notification-scroll {
+    min-height: 0;
+    flex: 1;
     max-height: calc(100dvh - 224px);
   }
 }
@@ -4341,7 +4416,11 @@ h4 {
   }
 
   .nav-links {
-    top: 101px;
+    top: 100%;
+    max-height: calc(100vh - 128px);
+    max-height: calc(100dvh - 128px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: rgb(255 255 255 / 99%);
     border-radius: 0.35rem;
   }
@@ -4724,7 +4803,7 @@ h4 {
 .profile-study-card small {
   display: block;
   margin-top: 0.65rem;
-  color: #768194;
+  color: var(--color-muted);
 }
 
 .profile-form {
@@ -4772,7 +4851,7 @@ h4 {
 }
 
 .profile-form label > small {
-  color: #717d8e;
+  color: var(--color-muted);
   font-size: 0.69rem;
   font-weight: 400;
 }
@@ -5909,6 +5988,7 @@ h4 {
 }
 
 .status-pill.rejected,
+.status-pill.course-rejected,
 .status-pill.deactivated {
   color: #8b2f3c !important;
   background: #faeaec;
@@ -6178,13 +6258,14 @@ h4 {
   margin-top: 0.85rem;
 }
 
-.status-pill.pending_review {
+.status-pill.pending_review,
+.status-pill.course-pending_review {
   color: #755112 !important;
   background: #fbf1d9;
   border-color: #e7cf99;
 }
 
-.status-pill.hidden {
+.status-pill.course-hidden {
   color: #6b4553 !important;
   background: #f4e9ed;
   border-color: #dec4cd;

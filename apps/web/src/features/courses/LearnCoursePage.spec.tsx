@@ -8,6 +8,7 @@ import { LearnCoursePage } from './LearnCoursePage';
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   completionFails: false,
+  progressFails: false,
   role: 'student' as 'student' | 'tutor' | 'admin',
   userId: 'student-1',
 }));
@@ -101,6 +102,7 @@ describe('LearnCoursePage progress controls', () => {
 
   beforeEach(() => {
     mocks.completionFails = false;
+    mocks.progressFails = false;
     mocks.role = 'student';
     mocks.userId = 'student-1';
     mocks.request.mockReset();
@@ -112,7 +114,9 @@ describe('LearnCoursePage progress controls', () => {
             preview: mocks.role === 'tutor' && mocks.userId === 'tutor-1',
           });
         if (path === '/courses/course-1/progress')
-          return Promise.resolve(initialProgress);
+          return mocks.progressFails
+            ? Promise.reject(new Error('Course progress unavailable.'))
+            : Promise.resolve(initialProgress);
         if (path === '/courses/course-1/progress/current-lesson')
           return Promise.resolve(initialProgress);
         if (
@@ -152,6 +156,43 @@ describe('LearnCoursePage progress controls', () => {
         name: 'Course progress: 1 of 2 lessons completed',
       }),
     ).toHaveAttribute('aria-valuenow', '50');
+  });
+
+  it('expands the lesson chooser and closes it after selecting a lesson', async () => {
+    renderPage();
+    const toggle = await screen.findByRole('button', {
+      name: 'Show course lessons',
+    });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-controls', 'course-lesson-list');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(
+      screen.getByRole('button', { name: /Types.*Completed/ }),
+    );
+    expect(screen.getByRole('heading', { name: 'Types' })).toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveFocus();
+  });
+
+  it('retries progress failure while preserving the existing fatal loading behavior', async () => {
+    mocks.progressFails = true;
+    renderPage();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Course progress unavailable.',
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Mark as completed' }),
+    ).not.toBeInTheDocument();
+    mocks.progressFails = false;
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry learning space' }),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: /Mark as (completed|incomplete)/,
+      }),
+    ).toBeEnabled();
   });
 
   it('refreshes the learning home when the learner opens a lesson', async () => {

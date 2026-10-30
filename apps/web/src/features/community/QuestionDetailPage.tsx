@@ -34,6 +34,7 @@ type ReportTarget = {
   id: string;
   label: string;
 };
+type RemovalTarget = ReportTarget & { verb: 'Delete' | 'Hide' };
 
 function updateVoteScore(
   detail: QuestionDetail | undefined,
@@ -63,6 +64,9 @@ export function QuestionDetailPage() {
   const [notice, setNotice] = useState('');
   const [editingQuestion, setEditingQuestion] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [removalTarget, setRemovalTarget] = useState<RemovalTarget | null>(
+    null,
+  );
   const votesQueryKey = ['question-votes', id, user?.id];
   const {
     data: activeVotes = {},
@@ -85,6 +89,8 @@ export function QuestionDetailPage() {
     data,
     isLoading,
     error: loadError,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['question', id],
     queryFn: ({ signal }) =>
@@ -242,18 +248,22 @@ export function QuestionDetailPage() {
     );
     if (ok) setAnswer('');
   };
-  const removeQuestion = async () => {
-    if (
-      !window.confirm(
-        'Hide this question? This action removes it from the community.',
-      )
-    )
-      return;
+  const confirmRemoval = (target: RemovalTarget) => {
+    setError('');
+    setRemovalTarget(target);
+  };
+  const removeContent = async () => {
+    if (!removalTarget) return;
+    const target = removalTarget;
     const ok = await action(
-      () => request(`/questions/${id}`, token, { method: 'DELETE' }),
-      'Question hidden.',
+      () =>
+        request(`/${target.type}/${target.id}`, token, { method: 'DELETE' }),
+      `${target.label[0].toUpperCase()}${target.label.slice(1)} hidden.`,
     );
-    if (ok) navigate('/questions');
+    if (ok) {
+      setRemovalTarget(null);
+      if (target.type === 'questions') navigate('/questions');
+    }
   };
 
   if (isLoading)
@@ -266,6 +276,13 @@ export function QuestionDetailPage() {
     return (
       <Page>
         <Alert>{errorText(loadError)}</Alert>
+        <button
+          className="button secondary"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          Retry question
+        </button>
       </Page>
     );
   const canManageQuestion = owns(data.question.authorId?._id, user);
@@ -276,7 +293,11 @@ export function QuestionDetailPage() {
         ← Back to community
       </Link>
       <Toast message={notice} tone="success" onDismiss={() => setNotice('')} />
-      <Toast message={error} tone="error" onDismiss={() => setError('')} />
+      <Toast
+        message={removalTarget ? '' : error}
+        tone="error"
+        onDismiss={() => setError('')}
+      />
       {votesError && <Alert>{errorText(votesError)}</Alert>}
       <article className="detail-card">
         <div className="detail-grid">
@@ -293,6 +314,7 @@ export function QuestionDetailPage() {
               <QuestionEditor
                 question={data.question}
                 tags={tags}
+                pending={actionPending}
                 onCancel={() => setEditingQuestion(false)}
                 onSave={async (values) => {
                   const ok = await action(
@@ -324,6 +346,7 @@ export function QuestionDetailPage() {
                 {canManageQuestion && (
                   <ActionButton
                     icon={<Pencil />}
+                    disabled={actionPending}
                     onClick={() => setEditingQuestion(true)}
                   >
                     Edit
@@ -333,7 +356,15 @@ export function QuestionDetailPage() {
                   <ActionButton
                     icon={<Trash2 />}
                     tone="danger"
-                    onClick={removeQuestion}
+                    disabled={actionPending}
+                    onClick={() =>
+                      confirmRemoval({
+                        type: 'questions',
+                        id,
+                        label: 'question',
+                        verb: canManageQuestion ? 'Delete' : 'Hide',
+                      })
+                    }
                   >
                     {canManageQuestion ? 'Delete' : 'Hide'}
                   </ActionButton>
@@ -341,6 +372,7 @@ export function QuestionDetailPage() {
                 {user && !canManageQuestion && user.role !== 'admin' && (
                   <ActionButton
                     icon={<Flag />}
+                    disabled={actionPending}
                     onClick={() =>
                       setReportTarget({
                         type: 'questions',
@@ -361,6 +393,8 @@ export function QuestionDetailPage() {
               user={user}
               token={token}
               action={action}
+              pending={actionPending}
+              onRemove={confirmRemoval}
               onReport={setReportTarget}
             />
           </div>
@@ -389,6 +423,8 @@ export function QuestionDetailPage() {
               })
             }
             action={action}
+            pending={actionPending}
+            onRemove={confirmRemoval}
             onReport={setReportTarget}
           />
         ))}
@@ -404,6 +440,7 @@ export function QuestionDetailPage() {
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}
             required
+            disabled={actionPending}
             minLength={2}
             rows={8}
             aria-label="Your answer"
@@ -430,8 +467,44 @@ export function QuestionDetailPage() {
           setReportTarget(null);
           setNotice('Thank you. Your report is now in the moderation queue.');
         }}
-        onError={setError}
       />
+      <Modal
+        open={Boolean(removalTarget)}
+        title={`${removalTarget?.verb || 'Delete'} this ${removalTarget?.label || 'content'}?`}
+        onClose={() => {
+          if (!actionPending) {
+            setRemovalTarget(null);
+            setError('');
+          }
+        }}
+      >
+        <p>
+          This removes the {removalTarget?.label || 'content'} from the
+          community.
+        </p>
+        {removalTarget && error && <Alert>{error}</Alert>}
+        <div className="action-row">
+          <button
+            className="button secondary"
+            disabled={actionPending}
+            onClick={() => {
+              setRemovalTarget(null);
+              setError('');
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            className="button danger"
+            disabled={actionPending}
+            onClick={() => void removeContent()}
+          >
+            {actionPending
+              ? 'Removing…'
+              : `${removalTarget?.verb || 'Delete'} ${removalTarget?.label || 'content'}`}
+          </button>
+        </div>
+      </Modal>
     </Page>
   );
 }
@@ -446,6 +519,8 @@ function AnswerCard({
   votePending,
   onVote,
   action,
+  pending,
+  onRemove,
   onReport,
 }: {
   answer: Answer;
@@ -457,6 +532,8 @@ function AnswerCard({
   votePending: boolean;
   onVote: (value: 1 | -1) => void;
   action: (work: () => Promise<unknown>, success: string) => Promise<boolean>;
+  pending: boolean;
+  onRemove: (target: RemovalTarget) => void;
   onReport: (target: ReportTarget) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -477,13 +554,6 @@ function AnswerCard({
       'Answer updated.',
     );
     if (ok) setEditing(false);
-  };
-  const remove = async () => {
-    if (!window.confirm('Hide this answer?')) return;
-    await action(
-      () => request(`/answers/${answer._id}`, token, { method: 'DELETE' }),
-      'Answer hidden.',
-    );
   };
   return (
     <article
@@ -507,22 +577,26 @@ function AnswerCard({
             </p>
           )}
           {editing ? (
-            <form className="inline-editor" onSubmit={save}>
+            <form className="inline-editor" onSubmit={save} aria-busy={pending}>
               <label>
                 Edit answer
                 <textarea
                   value={body}
                   onChange={(event) => setBody(event.target.value)}
                   required
+                  disabled={pending}
                   minLength={2}
                   rows={6}
                 />
               </label>
               <div className="action-row">
-                <button className="button small">Save answer</button>
+                <button className="button small" disabled={pending}>
+                  {pending ? 'Saving…' : 'Save answer'}
+                </button>
                 <button
                   className="button secondary small"
                   type="button"
+                  disabled={pending}
                   onClick={() => {
                     setEditing(false);
                     setBody(answer.body);
@@ -543,6 +617,7 @@ function AnswerCard({
               {canAccept && (
                 <ActionButton
                   icon={<CheckCircle2 />}
+                  disabled={pending}
                   onClick={() =>
                     action(
                       () =>
@@ -561,19 +636,33 @@ function AnswerCard({
               {canManage && (
                 <ActionButton
                   icon={<Pencil />}
+                  disabled={pending}
                   onClick={() => setEditing(true)}
                 >
                   Edit
                 </ActionButton>
               )}
               {canHide && (
-                <ActionButton icon={<Trash2 />} tone="danger" onClick={remove}>
+                <ActionButton
+                  icon={<Trash2 />}
+                  tone="danger"
+                  disabled={pending}
+                  onClick={() =>
+                    onRemove({
+                      type: 'answers',
+                      id: answer._id,
+                      label: 'answer',
+                      verb: canManage ? 'Delete' : 'Hide',
+                    })
+                  }
+                >
                   {canManage ? 'Delete' : 'Hide'}
                 </ActionButton>
               )}
               {user && !canManage && user.role !== 'admin' && (
                 <ActionButton
                   icon={<Flag />}
+                  disabled={pending}
                   onClick={() =>
                     onReport({
                       type: 'answers',
@@ -594,6 +683,8 @@ function AnswerCard({
             user={user}
             token={token}
             action={action}
+            pending={pending}
+            onRemove={onRemove}
             onReport={onReport}
           />
         </div>
@@ -609,6 +700,8 @@ function CommentThread({
   user,
   token,
   action,
+  pending,
+  onRemove,
   onReport,
 }: {
   parentType: 'question' | 'answer';
@@ -617,6 +710,8 @@ function CommentThread({
   user: User | null;
   token: string | null;
   action: (work: () => Promise<unknown>, success: string) => Promise<boolean>;
+  pending: boolean;
+  onRemove: (target: RemovalTarget) => void;
   onReport: (target: ReportTarget) => void;
 }) {
   const [body, setBody] = useState('');
@@ -655,6 +750,7 @@ function CommentThread({
           <button
             className="button ghost small"
             type="button"
+            disabled={pending}
             onClick={() => setOpen((value) => !value)}
           >
             {open ? 'Cancel' : 'Add comment'}
@@ -668,11 +764,13 @@ function CommentThread({
           user={user}
           token={token}
           action={action}
+          pending={pending}
+          onRemove={onRemove}
           onReport={onReport}
         />
       ))}
       {open && (
-        <form className="comment-form" onSubmit={submit}>
+        <form className="comment-form" onSubmit={submit} aria-busy={pending}>
           <label>
             Comment
             <textarea
@@ -681,10 +779,13 @@ function CommentThread({
               minLength={1}
               maxLength={1200}
               required
+              disabled={pending}
               rows={3}
             />
           </label>
-          <button className="button small">Post comment</button>
+          <button className="button small" disabled={pending}>
+            {pending ? 'Posting…' : 'Post comment'}
+          </button>
         </form>
       )}
     </section>
@@ -696,12 +797,16 @@ function CommentItem({
   user,
   token,
   action,
+  pending,
+  onRemove,
   onReport,
 }: {
   comment: Comment;
   user: User | null;
   token: string | null;
   action: (work: () => Promise<unknown>, success: string) => Promise<boolean>;
+  pending: boolean;
+  onRemove: (target: RemovalTarget) => void;
   onReport: (target: ReportTarget) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -720,31 +825,28 @@ function CommentItem({
     );
     if (ok) setEditing(false);
   };
-  const remove = async () => {
-    if (!window.confirm('Hide this comment?')) return;
-    await action(
-      () => request(`/comments/${comment._id}`, token, { method: 'DELETE' }),
-      'Comment hidden.',
-    );
-  };
   return (
     <div className="comment-item">
       {editing ? (
-        <form className="comment-form" onSubmit={save}>
+        <form className="comment-form" onSubmit={save} aria-busy={pending}>
           <label>
             Edit comment
             <textarea
               value={body}
               onChange={(event) => setBody(event.target.value)}
               required
+              disabled={pending}
               rows={3}
             />
           </label>
           <div className="action-row">
-            <button className="button small">Save</button>
+            <button className="button small" disabled={pending}>
+              {pending ? 'Saving…' : 'Save'}
+            </button>
             <button
               className="button secondary small"
               type="button"
+              disabled={pending}
               onClick={() => {
                 setEditing(false);
                 setBody(comment.body);
@@ -763,19 +865,33 @@ function CommentItem({
               {canManage && (
                 <ActionButton
                   icon={<Pencil />}
+                  disabled={pending}
                   onClick={() => setEditing(true)}
                 >
                   Edit
                 </ActionButton>
               )}
               {canHide && (
-                <ActionButton icon={<Trash2 />} tone="danger" onClick={remove}>
+                <ActionButton
+                  icon={<Trash2 />}
+                  tone="danger"
+                  disabled={pending}
+                  onClick={() =>
+                    onRemove({
+                      type: 'comments',
+                      id: comment._id,
+                      label: 'comment',
+                      verb: canManage ? 'Delete' : 'Hide',
+                    })
+                  }
+                >
                   {canManage ? 'Delete' : 'Hide'}
                 </ActionButton>
               )}
               {user && !canManage && user.role !== 'admin' && (
                 <ActionButton
                   icon={<Flag />}
+                  disabled={pending}
                   onClick={() =>
                     onReport({
                       type: 'comments',
@@ -798,11 +914,13 @@ function CommentItem({
 function QuestionEditor({
   question,
   tags,
+  pending,
   onSave,
   onCancel,
 }: {
   question: Question;
   tags: Tag[];
+  pending: boolean;
   onSave: (values: {
     title: string;
     body: string;
@@ -823,13 +941,14 @@ function QuestionEditor({
     });
   };
   return (
-    <form className="inline-editor" onSubmit={submit}>
+    <form className="inline-editor" onSubmit={submit} aria-busy={pending}>
       <label>
         Title
         <input
           name="title"
           defaultValue={question.title}
           required
+          disabled={pending}
           minLength={8}
           maxLength={180}
         />
@@ -840,18 +959,25 @@ function QuestionEditor({
           name="body"
           defaultValue={question.body}
           required
+          disabled={pending}
           minLength={12}
           rows={9}
         />
       </label>
-      <QuestionTopics tags={tags} selected={selected} onChange={setSelected} />
+      <QuestionTopics
+        tags={tags}
+        selected={selected}
+        onChange={setSelected}
+        disabled={pending}
+      />
       <div className="action-row">
-        <button className="button small" disabled={!selected.length}>
-          Save changes
+        <button className="button small" disabled={!selected.length || pending}>
+          {pending ? 'Saving…' : 'Save changes'}
         </button>
         <button
           className="button secondary small"
           type="button"
+          disabled={pending}
           onClick={onCancel}
         >
           Cancel
@@ -866,19 +992,24 @@ function ReportDialog({
   token,
   onClose,
   onSubmitted,
-  onError,
 }: {
   target: ReportTarget | null;
   token: string | null;
   onClose: () => void;
   onSubmitted: () => void;
-  onError: (message: string) => void;
 }) {
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const close = () => {
+    if (submitting) return;
+    setError('');
+    onClose();
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!target || submitting) return;
     const data = new FormData(event.currentTarget);
+    setError('');
     setSubmitting(true);
     try {
       await request(`/${target.type}/${target.id}/report`, token, {
@@ -887,7 +1018,7 @@ function ReportDialog({
       });
       onSubmitted();
     } catch (caught) {
-      onError(errorText(caught));
+      setError(errorText(caught));
     } finally {
       setSubmitting(false);
     }
@@ -896,12 +1027,18 @@ function ReportDialog({
     <Modal
       open={Boolean(target)}
       title={`Report this ${target?.label || 'content'}`}
-      onClose={onClose}
+      onClose={close}
     >
-      <form className="modal-form" onSubmit={submit} aria-busy={submitting}>
+      <form
+        key={target ? `${target.type}/${target.id}` : 'closed'}
+        className="modal-form"
+        onSubmit={submit}
+        aria-busy={submitting}
+      >
         <p>
           Tell the moderation team what is unsafe, misleading, or inappropriate.
         </p>
+        {error && <Alert>{error}</Alert>}
         <label>
           Reason
           <textarea
@@ -909,6 +1046,7 @@ function ReportDialog({
             minLength={4}
             maxLength={500}
             required
+            disabled={submitting}
             rows={5}
             autoFocus
           />
@@ -920,7 +1058,7 @@ function ReportDialog({
           <button
             className="button secondary"
             type="button"
-            onClick={onClose}
+            onClick={close}
             disabled={submitting}
           >
             Cancel
@@ -939,17 +1077,20 @@ function ActionButton({
   icon,
   tone,
   onClick,
+  disabled,
 }: {
   children: React.ReactNode;
   icon: React.ReactElement<{ size?: number; 'aria-hidden'?: string }>;
   tone?: 'danger';
   onClick: () => void | Promise<unknown>;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
       className={`content-action ${tone || ''}`}
       onClick={onClick}
+      disabled={disabled}
     >
       {icon} {children}
     </button>

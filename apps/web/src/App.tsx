@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Page } from './components/layout/AppShell';
 import { ProtectedRoute } from './components/routing/ProtectedRoute';
 import { Loading } from './components/ui/Feedback';
+import { RouteErrorPage } from './components/errors/RouteErrorPage';
 
 const HomePage = lazy(() =>
   import('./features/home/HomePage').then((module) => ({
@@ -212,7 +213,7 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<RouteErrorPage status={404} />} />
       </Routes>
     </Suspense>
   );

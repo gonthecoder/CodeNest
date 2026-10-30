@@ -32,6 +32,8 @@ export function CoursesPage() {
     data: courses = [],
     isLoading,
     error,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['courses', search, tag],
     queryFn: () =>
@@ -69,8 +71,18 @@ export function CoursesPage() {
           ))}
         </select>
       </div>
-      {error && <Alert>{errorText(error)}</Alert>}
-      {isLoading ? (
+      {error ? (
+        <>
+          <Alert>{errorText(error)}</Alert>
+          <button
+            className="button secondary"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            Retry courses
+          </button>
+        </>
+      ) : isLoading ? (
         <Loading />
       ) : (
         <>
@@ -161,6 +173,8 @@ export function CourseDetailPage() {
     data: course,
     isLoading,
     error,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['course', id],
     queryFn: () => request<Course>(`/courses/${id}`),
@@ -223,6 +237,13 @@ export function CourseDetailPage() {
     return (
       <Page>
         <Alert>{errorText(error)}</Alert>
+        <button
+          className="button secondary"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          Retry course
+        </button>
       </Page>
     );
   return (

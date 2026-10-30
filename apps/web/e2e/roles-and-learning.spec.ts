@@ -102,6 +102,10 @@ test.describe('role navigation', () => {
       page.getByRole('heading', { name: 'Keep CodeNest supportive and safe' }),
     ).toBeVisible();
     await page.goto('/studio');
+    await expect(
+      page.getByRole('heading', { name: "You don't have access to this page" }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Go to My Learning' }).click();
     await expect(page).toHaveURL(/\/learning$/);
   });
 

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { request } from '../../api';
 import { useAuth, type User } from '../../auth';
 import { Modal } from '../../components/ui/Modal';
+import { Alert } from '../../components/ui/Feedback';
 import { errorText } from '../../utils/format';
 
 export function ProfileAvatarRemoval({
@@ -69,7 +70,7 @@ export function ProfileAvatarRemoval({
             Your current profile photo will be removed and your default avatar
             will be shown instead.
           </p>
-          {error ? <p className="error-message">{error}</p> : null}
+          {error && <Alert>{error}</Alert>}
           <div className="action-row">
             <button
               className="button secondary"

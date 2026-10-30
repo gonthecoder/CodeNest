@@ -336,6 +336,7 @@ describe('Tutor analytics', () => {
   it('supports a direct link, ignores unrelated errors and opens the selected course', async () => {
     mocks.request.mockImplementation(async (path: string) => {
       if (path === '/tutor/analytics') return response;
+      if (path === '/tags' || path === '/courses/mine') return [];
       throw new Error('Question bank unavailable');
     });
     mount({ studio: true, path: '/studio?tab=analytics' });
@@ -353,6 +354,22 @@ describe('Tutor analytics', () => {
       'aria-selected',
       'true',
     );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('does not turn missing required workspace data into an empty editable collection', async () => {
+    mocks.request.mockImplementation(async (path: string) => {
+      if (path === '/courses/mine') throw new Error('Courses unavailable');
+      return [];
+    });
+    mount({ studio: true });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Courses unavailable',
+    );
+    expect(screen.queryByText('Course workspace: all')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Retry workspace' }),
+    ).toBeEnabled();
   });
 
   it('supports roving keyboard tabs and refetches when reentering Analytics', async () => {

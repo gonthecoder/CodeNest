@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CourseDetailPage } from './CoursePages';
+import { CourseDetailPage, CoursesPage } from './CoursePages';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -103,6 +103,37 @@ describe('CourseDetailPage feedback', () => {
     const toast = await screen.findByRole('status');
     expect(toast).toHaveClass('feedback-toast', 'success');
     expect(toast).toHaveTextContent('You are enrolled in this free course.');
+  });
+
+  it('retries a failed catalogue without claiming no matching courses', async () => {
+    let failed = true;
+    mocks.request.mockImplementation((path: string) =>
+      path === '/tags'
+        ? Promise.resolve([])
+        : failed
+          ? Promise.reject(new Error('Catalogue unavailable.'))
+          : Promise.resolve([]),
+    );
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <MemoryRouter>
+          <CoursesPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Catalogue unavailable.',
+    );
+    expect(screen.queryByText('No matching courses')).not.toBeInTheDocument();
+    failed = false;
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry courses' }),
+    );
+    expect(await screen.findByText('No matching courses')).toBeInTheDocument();
   });
 
   it('shows failed enrolment as a red error toast', async () => {

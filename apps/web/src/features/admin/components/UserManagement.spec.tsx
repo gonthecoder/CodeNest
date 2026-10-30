@@ -44,7 +44,7 @@ const renderDirectory = () => {
     defaultOptions: { queries: { retry: false } },
   });
   const onTutorDecision = vi.fn().mockResolvedValue(undefined);
-  const onStatusChange = vi.fn().mockResolvedValue(undefined);
+  const onStatusChange = vi.fn().mockResolvedValue(true);
 
   render(
     <QueryClientProvider client={client}>
@@ -137,6 +137,25 @@ describe('UserManagement', () => {
     expect(handlers.onStatusChange).toHaveBeenCalledWith(
       'student-1',
       'deactivate',
+    );
+  });
+
+  it('keeps the confirmation open with retry feedback after a failed status change', async () => {
+    const handlers = renderDirectory();
+    handlers.onStatusChange.mockResolvedValueOnce(false);
+    const user = userEvent.setup();
+    await screen.findByText('Sam Student');
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Deactivate account' }),
+    );
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Please try again.');
+    await user.click(
+      screen.getByRole('button', { name: 'Deactivate account' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
   });
 });

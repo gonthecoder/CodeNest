@@ -8,7 +8,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../auth', () => ({
-  useAuth: () => ({ user: { role: mocks.role }, loading: false }),
+  useAuth: () => ({
+    user: { role: mocks.role, displayName: 'Member' },
+    loading: false,
+  }),
+}));
+
+vi.mock('../../features/notifications/NotificationBell', () => ({
+  NotificationBell: () => null,
 }));
 
 describe('learning route', () => {
@@ -38,7 +45,7 @@ describe('learning route', () => {
     }
   });
 
-  it('returns an account to My Learning when it cannot open a management route', () => {
+  it('explains denied access and offers My Learning without rendering the workspace', () => {
     mocks.role = 'admin';
     render(
       <MemoryRouter initialEntries={['/studio']}>
@@ -55,7 +62,12 @@ describe('learning route', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByText('My learning')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      "You don't have access to this page",
+    );
+    expect(
+      screen.getByRole('link', { name: 'Go to My Learning' }),
+    ).toHaveAttribute('href', '/learning');
     expect(screen.queryByText('Studio')).not.toBeInTheDocument();
   });
 });
