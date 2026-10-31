@@ -20,6 +20,7 @@ describe('LearningService course review submission', () => {
     notifications as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 
   beforeEach(() => {

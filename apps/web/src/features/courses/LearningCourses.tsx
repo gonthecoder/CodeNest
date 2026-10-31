@@ -172,7 +172,7 @@ function CourseProgressCard({
       : `/courses/${course.courseId}/learn`;
   const action =
     course.status === 'COMPLETED'
-      ? 'Review course'
+      ? 'Revisit course'
       : course.status === 'IN_PROGRESS'
         ? 'Continue learning'
         : 'Start learning';

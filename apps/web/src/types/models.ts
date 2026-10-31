@@ -51,6 +51,47 @@ export type QuestionDetail = {
 export type CourseStatus =
   'draft' | 'pending_review' | 'published' | 'rejected' | 'hidden';
 
+export type TutorAnalyticsResponse = {
+  summary: {
+    totalCourses: number;
+    uniqueStudents: number;
+    totalEnrollments: number;
+    eligibleEnrollments: number;
+    completedEnrollments: number;
+    completionRate: number | null;
+    averageQuizScore: number | null;
+    quizAttemptCount: number;
+    averageRating: number | null;
+    reviewCount: number;
+  };
+  courses: {
+    courseId: string;
+    title: string;
+    status: CourseStatus;
+    enrollments: number;
+    eligibleEnrollments: number;
+    completedEnrollments: number;
+    completionRate: number | null;
+    averageQuizScore: number | null;
+    quizAttemptCount: number;
+    averageRating: number | null;
+    reviewCount: number;
+  }[];
+  topics: {
+    topicId: string;
+    name: string;
+    averageScore: number;
+    attemptCount: number;
+  }[];
+  recentReviews: {
+    id: string;
+    courseId: string;
+    rating: number;
+    comment: string;
+    createdAt: string;
+  }[];
+};
+
 export type Course = {
   _id: string;
   title: string;
@@ -66,6 +107,8 @@ export type Course = {
   submittedAt?: string;
   publishedAt?: string;
   reviewedAt?: string;
+  averageRating?: number | null;
+  reviewCount?: number;
   modules?: {
     _id: string;
     title: string;
@@ -78,6 +121,32 @@ export type Course = {
       storagePath?: string;
     }[];
   }[];
+};
+
+export type CourseStudentReview = {
+  id: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MyStudentReview = {
+  review: CourseStudentReview | null;
+  eligible: boolean;
+  reason: string | null;
+};
+
+export type StudentReviewPage = {
+  items: (CourseStudentReview & {
+    author: { id?: string; displayName: string; avatarUrl?: string };
+  })[];
+  averageRating: number | null;
+  reviewCount: number;
+  page: number;
+  limit: number;
+  total: number;
+  pageCount: number;
 };
 
 export type Enrolment = {

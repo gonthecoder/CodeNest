@@ -130,11 +130,19 @@ export function ProfilePage() {
   const [uploading, setUploading] = useState(false);
   const [removingAvatar, setRemovingAvatar] = useState(false);
   const [clearScope, setClearScope] = useState<ClearScope | null>(null);
+  const [clearError, setClearError] = useState('');
   const [clearing, setClearing] = useState(false);
 
   useEffect(() => setFollowed(user?.followedTags || []), [user?.followedTags]);
+  useEffect(() => setClearError(''), [clearScope]);
 
-  const { data: tags = [] } = useQuery({
+  const {
+    data: tags = [],
+    isLoading: tagsLoading,
+    error: tagsError,
+    isFetching: tagsFetching,
+    refetch: refetchTags,
+  } = useQuery({
     queryKey: ['tags'],
     queryFn: () => request<Tag[]>('/tags'),
   });
@@ -142,6 +150,8 @@ export function ProfilePage() {
     data: overview,
     isLoading,
     error: overviewError,
+    isFetching: overviewFetching,
+    refetch: refetchOverview,
   } = useQuery({
     queryKey: ['profile-overview', user?.id],
     queryFn: () => request<ProfileOverview>('/me/overview', token),
@@ -185,7 +195,7 @@ export function ProfilePage() {
   };
 
   const saveSubjects = async () => {
-    if (!user) return;
+    if (!user || tagsLoading || tagsError) return;
     setSaving(true);
     setMessage('');
     setError('');
@@ -259,6 +269,7 @@ export function ProfilePage() {
     setClearing(true);
     setMessage('');
     setError('');
+    setClearError('');
     try {
       const result = await request<{ message: string }>(
         `/me/learning-data/${clearScope}`,
@@ -286,12 +297,13 @@ export function ProfilePage() {
             ]
           : []),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
+        queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
         queryClient.resetQueries({ queryKey: ['recommendations'] }),
       ]);
       setClearScope(null);
       showSuccess(result.message);
     } catch (caught) {
-      setError(errorText(caught));
+      setClearError(errorText(caught));
     } finally {
       setClearing(false);
     }
@@ -371,7 +383,18 @@ export function ProfilePage() {
         <Toast message={error} tone="error" onDismiss={() => setError('')} />
         {overviewError && (
           <div className="profile-feedback">
-            <Alert>{errorText(overviewError)}</Alert>
+            <Alert>
+              Your learning overview could not be loaded.{' '}
+              {errorText(overviewError)}
+            </Alert>
+            <button
+              className="button secondary small"
+              type="button"
+              disabled={overviewFetching}
+              onClick={() => void refetchOverview()}
+            >
+              {overviewFetching ? 'Retrying…' : 'Retry learning overview'}
+            </button>
           </div>
         )}
 
@@ -379,26 +402,32 @@ export function ProfilePage() {
           <Loading />
         ) : (
           <>
-            <ProfileStats overview={overview} />
+            {!overviewError && <ProfileStats overview={overview} />}
             <div className="profile-layout">
               <aside className="profile-section-nav">
                 <strong>Profile sections</strong>
                 <nav aria-label="Profile sections">
-                  <a href="#overview">
-                    <LibraryBig /> Overview
-                  </a>
+                  {!overviewError && (
+                    <a href="#overview">
+                      <LibraryBig /> Overview
+                    </a>
+                  )}
                   <a href="#academic-profile">
                     <GraduationCap /> Academic profile
                   </a>
                   <a href="#interests">
                     <Target /> Learning interests
                   </a>
-                  <a href="#assessments">
-                    <Award /> Assessments
-                  </a>
-                  <a href="#contributions">
-                    <MessageSquareText /> Contributions
-                  </a>
+                  {!overviewError && (
+                    <a href="#assessments">
+                      <Award /> Assessments
+                    </a>
+                  )}
+                  {!overviewError && (
+                    <a href="#contributions">
+                      <MessageSquareText /> Contributions
+                    </a>
+                  )}
                   <a href="#account">
                     <ShieldCheck /> Account & privacy
                   </a>
@@ -406,55 +435,61 @@ export function ProfilePage() {
               </aside>
 
               <div className="profile-sections">
-                <ProfileSection
-                  id="overview"
-                  eyebrow="Current studies"
-                  title="Continue your academic work"
-                  icon={<BookOpenCheck />}
-                >
-                  {overview?.currentStudies.length ? (
-                    <div className="profile-study-list">
-                      {overview.currentStudies.slice(0, 4).map((study) => (
-                        <article key={study.id} className="profile-study-card">
-                          <div>
-                            <span className="level-pill">
-                              {study.course.difficulty}
-                            </span>
-                            <h3>{study.course.title}</h3>
-                            <p>{study.course.summary}</p>
-                            {study.course.tutor && (
-                              <small>
-                                Led by {study.course.tutor.displayName}
-                              </small>
-                            )}
-                          </div>
-                          <ProgressBar
-                            value={study.progressPercent}
-                            label={`${study.completedLessons} of ${study.lessonCount} lessons complete`}
-                          />
-                          <Link
-                            className="button small"
-                            to={`/courses/${study.course.id}/learn`}
+                {!overviewError && (
+                  <ProfileSection
+                    id="overview"
+                    eyebrow="Current studies"
+                    title="Continue your academic work"
+                    icon={<BookOpenCheck />}
+                  >
+                    {overview?.currentStudies.length ? (
+                      <div className="profile-study-list">
+                        {overview.currentStudies.slice(0, 4).map((study) => (
+                          <article
+                            key={study.id}
+                            className="profile-study-card"
                           >
-                            Continue course <ArrowRight size={15} />
+                            <div>
+                              <span className="level-pill">
+                                {study.course.difficulty}
+                              </span>
+                              <h3>{study.course.title}</h3>
+                              <p>{study.course.summary}</p>
+                              {study.course.tutor && (
+                                <small>
+                                  Led by {study.course.tutor.displayName}
+                                </small>
+                              )}
+                            </div>
+                            <ProgressBar
+                              value={study.progressPercent}
+                              label={`${study.completedLessons} of ${study.lessonCount} lessons complete`}
+                            />
+                            <Link
+                              className="button small"
+                              to={`/courses/${study.course.id}/learn`}
+                            >
+                              Continue course <ArrowRight size={15} />
+                            </Link>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        icon={<BookOpenCheck />}
+                        title="No current studies"
+                        action={
+                          <Link className="button" to="/courses">
+                            Explore the catalogue
                           </Link>
-                        </article>
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState
-                      icon={<BookOpenCheck />}
-                      title="No current studies"
-                      action={
-                        <Link className="button" to="/courses">
-                          Explore the catalogue
-                        </Link>
-                      }
-                    >
-                      Enrol in a course to begin building your learning record.
-                    </EmptyState>
-                  )}
-                </ProfileSection>
+                        }
+                      >
+                        Enrol in a course to begin building your learning
+                        record.
+                      </EmptyState>
+                    )}
+                  </ProfileSection>
+                )}
 
                 <ProfileSection
                   id="academic-profile"
@@ -514,8 +549,8 @@ export function ProfilePage() {
                           placeholder="Describe your academic background and current interests."
                         />
                         <small>
-                          Up to 600 characters. Tutor biographies appear
-                          publicly.
+                          Up to 600 characters. Public on your member profile;
+                          tutor profiles require approval.
                         </small>
                       </label>
                       <label className="profile-form-wide">
@@ -546,6 +581,23 @@ export function ProfilePage() {
                     Follow subjects to shape course recommendations. These
                     signals remain guidance, not evidence of mastery.
                   </p>
+                  {tagsLoading && <p role="status">Loading subjects…</p>}
+                  {tagsError && (
+                    <>
+                      <Alert>
+                        Subjects could not be loaded. Your saved interests have
+                        not changed.
+                      </Alert>
+                      <button
+                        className="button secondary small"
+                        type="button"
+                        disabled={tagsFetching}
+                        onClick={() => void refetchTags()}
+                      >
+                        {tagsFetching ? 'Retrying…' : 'Retry subjects'}
+                      </button>
+                    </>
+                  )}
                   <div className="profile-interest-list">
                     {tags.map((tag) => (
                       <label
@@ -599,15 +651,19 @@ export function ProfilePage() {
                   <button
                     className="button"
                     type="button"
-                    disabled={saving}
+                    disabled={saving || tagsLoading || Boolean(tagsError)}
                     onClick={saveSubjects}
                   >
                     {saving ? 'Saving…' : 'Save learning interests'}
                   </button>
                 </ProfileSection>
 
-                <AssessmentSection overview={overview} />
-                <ContributionSection contributions={overview?.contributions} />
+                {!overviewError && <AssessmentSection overview={overview} />}
+                {!overviewError && (
+                  <ContributionSection
+                    contributions={overview?.contributions}
+                  />
+                )}
 
                 <ProfileSection
                   id="account"
@@ -656,8 +712,12 @@ export function ProfilePage() {
                         Your private learning record remains private.
                       </strong>
                       <p>
-                        Email, enrolments, progress, and assessment history are
-                        never shown on the public tutor profile.
+                        Your name, role, photo, biography, institution, field of
+                        study, expertise, and community contributions are
+                        public. Email, enrolments, progress, assessment history,
+                        and learning interests remain private. Approved tutors
+                        also show their published courses; tutor profiles remain
+                        unavailable until approval.
                       </p>
                     </div>
                   </div>
@@ -705,6 +765,7 @@ export function ProfilePage() {
       >
         <div className="modal-form">
           <p>{clearScope ? clearCopy[clearScope].body : ''}</p>
+          {clearError && <Alert>{clearError}</Alert>}
           <div className="action-row">
             <button
               className="button secondary"
@@ -1000,13 +1061,19 @@ function Avatar({
   url?: string;
   size?: 'normal' | 'large';
 }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const imageUrl = url !== failedUrl ? url : undefined;
   return (
     <span
       className={`profile-avatar ${size}`}
-      aria-hidden={url ? undefined : 'true'}
+      aria-hidden={imageUrl ? undefined : 'true'}
     >
-      {url ? (
-        <img src={url} alt={`${name} profile`} />
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt={`${name} profile`}
+          onError={() => setFailedUrl(imageUrl)}
+        />
       ) : (
         name.slice(0, 1).toUpperCase()
       )}
@@ -1052,6 +1119,8 @@ export function PublicProfilePage() {
     data: profile,
     isLoading,
     error,
+    isFetching,
+    refetch,
   } = useQuery({
     queryKey: ['public-profile', id],
     queryFn: () => request<PublicUserProfile>(`/users/${id}`),
@@ -1067,6 +1136,14 @@ export function PublicProfilePage() {
     return (
       <Page>
         <Alert>{errorText(error)}</Alert>
+        <button
+          className="button secondary"
+          type="button"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          {isFetching ? 'Retrying…' : 'Try again'}
+        </button>
       </Page>
     );
   const roleCopy = publicRoleCopy[profile.role];

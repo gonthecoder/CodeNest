@@ -27,6 +27,7 @@ export function QuestionBankWorkspace({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState('');
   const visible =
     filter === 'all' ? items : items.filter((item) => item.status === filter);
   const reload = () =>
@@ -61,6 +62,8 @@ export function QuestionBankWorkspace({
     }
   };
   const setStatus = async (item: BankItem, status: 'approved' | 'rejected') => {
+    if (pendingStatus) return;
+    setPendingStatus(`${item._id}-${status}`);
     setError('');
     setMessage('');
     try {
@@ -71,6 +74,8 @@ export function QuestionBankWorkspace({
       setMessage(`Question ${status}.`);
     } catch (caught) {
       setError(errorText(caught));
+    } finally {
+      setPendingStatus('');
     }
   };
 
@@ -95,7 +100,7 @@ export function QuestionBankWorkspace({
         </div>
         <label>
           Topic
-          <select name="tagId" required>
+          <select name="tagId" required disabled={generating}>
             {tags.map((tag) => (
               <option key={tag._id} value={tag._id}>
                 {tag.name}
@@ -109,13 +114,14 @@ export function QuestionBankWorkspace({
             name="learningOutcome"
             required
             minLength={4}
+            disabled={generating}
             placeholder="Explain React component state"
           />
         </label>
         <div className="form-row">
           <label>
             Difficulty
-            <select name="difficulty">
+            <select name="difficulty" disabled={generating}>
               <option value="beginner">Beginner</option>
               <option value="intermediate">Intermediate</option>
               <option value="advanced">Advanced</option>
@@ -129,6 +135,8 @@ export function QuestionBankWorkspace({
               min="1"
               max="10"
               defaultValue="3"
+              required
+              disabled={generating}
             />
           </label>
         </div>
@@ -223,6 +231,7 @@ export function QuestionBankWorkspace({
                   <button
                     className="button secondary small"
                     type="button"
+                    disabled={Boolean(pendingStatus)}
                     onClick={() => setEditingId(item._id)}
                   >
                     <Pencil size={15} aria-hidden="true" /> Edit
@@ -230,18 +239,28 @@ export function QuestionBankWorkspace({
                   <button
                     className="button small"
                     type="button"
-                    disabled={item.status === 'approved'}
+                    disabled={
+                      Boolean(pendingStatus) || item.status === 'approved'
+                    }
                     onClick={() => setStatus(item, 'approved')}
                   >
-                    <CheckCircle2 size={15} aria-hidden="true" /> Approve
+                    <CheckCircle2 size={15} aria-hidden="true" />{' '}
+                    {pendingStatus === `${item._id}-approved`
+                      ? 'Approving…'
+                      : 'Approve'}
                   </button>
                   <button
                     className="button ghost small"
                     type="button"
-                    disabled={item.status === 'rejected'}
+                    disabled={
+                      Boolean(pendingStatus) || item.status === 'rejected'
+                    }
                     onClick={() => setStatus(item, 'rejected')}
                   >
-                    <XCircle size={15} aria-hidden="true" /> Reject
+                    <XCircle size={15} aria-hidden="true" />{' '}
+                    {pendingStatus === `${item._id}-rejected`
+                      ? 'Rejecting…'
+                      : 'Reject'}
                   </button>
                 </div>
               </article>
@@ -309,13 +328,18 @@ function QuestionEditor({
         <input
           name="learningOutcome"
           defaultValue={item.learningOutcome}
+          disabled={busy}
           required
           minLength={4}
         />
       </label>
       <label>
         Difficulty
-        <select name="difficulty" defaultValue={item.difficulty}>
+        <select
+          name="difficulty"
+          defaultValue={item.difficulty}
+          disabled={busy}
+        >
           <option value="beginner">Beginner</option>
           <option value="intermediate">Intermediate</option>
           <option value="advanced">Advanced</option>
@@ -326,6 +350,7 @@ function QuestionEditor({
         <textarea
           name="stem"
           defaultValue={item.stem}
+          disabled={busy}
           required
           minLength={8}
           rows={4}
@@ -345,6 +370,7 @@ function QuestionEditor({
             >
               <input
                 type="radio"
+                disabled={busy}
                 name="answerIndex"
                 checked={answerIndex === index}
                 onChange={() => setAnswerIndex(index)}
@@ -353,6 +379,7 @@ function QuestionEditor({
               <span>{String.fromCharCode(65 + index)}</span>
               <input
                 value={option}
+                disabled={busy}
                 onChange={(event) =>
                   setOptions((current) =>
                     current.map((value, optionIndex) =>
@@ -372,6 +399,7 @@ function QuestionEditor({
         <textarea
           name="explanation"
           defaultValue={item.explanation}
+          disabled={busy}
           required
           minLength={4}
           rows={5}
@@ -384,6 +412,7 @@ function QuestionEditor({
         <button
           className="button secondary small"
           type="button"
+          disabled={busy}
           onClick={onCancel}
         >
           Cancel

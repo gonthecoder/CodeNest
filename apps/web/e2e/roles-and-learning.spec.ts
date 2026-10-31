@@ -42,7 +42,7 @@ test.describe('role navigation', () => {
     await freeCourse.click();
     const enrol = page.getByRole('button', { name: 'Enrol free' });
     const continueLearning = page.getByRole('link', {
-      name: /^(Start learning|Continue learning|Review course)/,
+      name: /^(Start learning|Continue learning|Revisit course)/,
     });
     await expect(continueLearning.or(enrol)).toBeVisible();
     if (await enrol.isVisible()) {
@@ -102,6 +102,10 @@ test.describe('role navigation', () => {
       page.getByRole('heading', { name: 'Keep CodeNest supportive and safe' }),
     ).toBeVisible();
     await page.goto('/studio');
+    await expect(
+      page.getByRole('heading', { name: "You don't have access to this page" }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Go to My Learning' }).click();
     await expect(page).toHaveURL(/\/learning$/);
   });
 

@@ -306,6 +306,55 @@ describe('authentication pages', () => {
     ).toBeVisible();
   });
 
+  it.each([false, true])(
+    'shows sign-in recovery when callback credentials are unusable (token=%s)',
+    async (hasToken) => {
+      window.history.replaceState(
+        null,
+        '',
+        hasToken
+          ? '/auth/callback#access_token=invalid-token'
+          : '/auth/callback',
+      );
+      mocks.request.mockRejectedValue(new Error('Session unavailable'));
+      renderPage(<GoogleCallbackPage />);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        hasToken
+          ? 'Session unavailable'
+          : 'Google did not return an access token.',
+      );
+      expect(
+        screen.getByRole('link', { name: 'Return to sign in' }),
+      ).toHaveAttribute('href', '/login');
+      expect(mocks.setSession).not.toHaveBeenCalled();
+      expect(window.location.hash).toBe('');
+    },
+  );
+
+  it.each([false, true])(
+    'does not show a verification success icon for a failed link (token=%s)',
+    async (hasToken) => {
+      window.history.replaceState(
+        null,
+        '',
+        hasToken ? '/verify-email?token=expired-token' : '/verify-email',
+      );
+      mocks.request.mockRejectedValue(
+        new Error('This verification link has expired.'),
+      );
+      renderPage(<VerifyEmailPage />);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        hasToken
+          ? 'This verification link has expired.'
+          : 'This verification link is missing a token.',
+      );
+      expect(document.querySelector('.empty-state > svg')).toBeNull();
+      expect(
+        screen.getByRole('link', { name: 'Go to sign in' }),
+      ).toHaveAttribute('href', '/login');
+    },
+  );
+
   it('shows the Google email-delivery recovery action without leaking provider details', async () => {
     window.history.replaceState(
       null,

@@ -57,7 +57,10 @@ export function QuizBuilder({
           questionIds,
         }),
       });
-      await queryClient.invalidateQueries({ queryKey: ['quizzes'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['quizzes'] }),
+        queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
+      ]);
       setQuestionIds([]);
       setTagIds([]);
       formElement.reset();
@@ -97,6 +100,7 @@ export function QuizBuilder({
           Quiz title
           <input
             name="title"
+            disabled={busy}
             required
             minLength={3}
             placeholder="e.g. React state readiness check"
@@ -104,7 +108,7 @@ export function QuizBuilder({
         </label>
         <label>
           Related course (optional)
-          <select name="courseId">
+          <select name="courseId" disabled={busy}>
             <option value="">No specific course</option>
             {courses.map((course) => (
               <option key={course._id} value={course._id}>
@@ -131,6 +135,7 @@ export function QuizBuilder({
               >
                 <input
                   type="checkbox"
+                  disabled={busy}
                   checked={tagIds.includes(tag._id)}
                   onChange={() =>
                     setTagIds((current) =>
@@ -166,6 +171,7 @@ export function QuizBuilder({
               >
                 <input
                   type="checkbox"
+                  disabled={busy}
                   checked={questionIds.includes(item._id)}
                   onChange={() => toggleQuestion(item)}
                 />

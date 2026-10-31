@@ -271,12 +271,13 @@ describe('assessment history and performance', () => {
       screen.getByRole('button', { name: 'Submit assessment' }),
     );
     await screen.findByText('Here is your next-study evidence');
-    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(5));
     for (const key of [
       'quiz-history',
       'assessment-performance',
       'profile-overview',
       'recommendations',
+      'tutor-analytics',
     ])
       expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
     expect(

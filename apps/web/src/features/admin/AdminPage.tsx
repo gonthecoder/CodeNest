@@ -11,6 +11,7 @@ import {
   Loading,
   Toast,
 } from '../../components/ui/Feedback';
+import { Modal } from '../../components/ui/Modal';
 import type { Author, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { UserManagement } from './components/UserManagement';
@@ -31,6 +32,7 @@ export function AdminPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [pendingAction, setPendingAction] = useState('');
+  const [reportToHide, setReportToHide] = useState<OpenReport | null>(null);
 
   const tutorsQuery = useQuery({
     queryKey: ['tutor-requests'],
@@ -68,8 +70,10 @@ export function AdminPage() {
       await work();
       await queryClient.invalidateQueries({ queryKey });
       setMessage(success);
+      return true;
     } catch (caught) {
       setError(errorText(caught));
+      return false;
     } finally {
       setPendingAction('');
     }
@@ -93,7 +97,7 @@ export function AdminPage() {
     id: string,
     action: 'deactivate' | 'reactivate',
   ) => {
-    await run(
+    const succeeded = await run(
       id,
       () =>
         request(`/admin/users/${id}/status`, token, {
@@ -104,6 +108,7 @@ export function AdminPage() {
       `Account ${action === 'deactivate' ? 'deactivated' : 'reactivated'}.`,
     );
     await queryClient.invalidateQueries({ queryKey: ['tutor-requests'] });
+    return succeeded;
   };
 
   const moderate = (id: string, action: 'dismissed' | 'hidden') =>
@@ -117,10 +122,6 @@ export function AdminPage() {
       ['reports'],
       `Report ${action}.`,
     );
-
-  const loadError = tutorsQuery.error || reportsQuery.error || tagsQuery.error;
-  const isLoading =
-    tutorsQuery.isLoading || reportsQuery.isLoading || tagsQuery.isLoading;
 
   return (
     <Page>
@@ -140,110 +141,149 @@ export function AdminPage() {
         tone="success"
         onDismiss={() => setMessage('')}
       />
-      <Toast message={error} tone="error" onDismiss={() => setError('')} />
-      {loadError && <Alert>{errorText(loadError)}</Alert>}
+      <Toast
+        message={reportToHide ? '' : error}
+        tone="error"
+        onDismiss={() => setError('')}
+      />
+      {tutorsQuery.error && (
+        <Alert>
+          Pending tutor requests could not be loaded.{' '}
+          <button
+            className="button small secondary"
+            onClick={() => void tutorsQuery.refetch()}
+          >
+            Retry tutor summary
+          </button>
+        </Alert>
+      )}
+      <section
+        className="workspace-summary"
+        aria-label="Administration summary"
+      >
+        <div>
+          <Users aria-hidden="true" />
+          <span>
+            <strong>{tutorsQuery.data ? tutors.length : '—'}</strong>
+            <small>Pending tutors</small>
+          </span>
+        </div>
 
-      {isLoading ? (
+        <div>
+          <ShieldCheck aria-hidden="true" />
+          <span>
+            <strong>{reportsQuery.data ? reports.length : '—'}</strong>
+            <small>Open reports</small>
+          </span>
+        </div>
+
+        <div>
+          <Tags aria-hidden="true" />
+          <span>
+            <strong>
+              {tagsQuery.data ? tags.filter((tag) => tag.active).length : '—'}
+            </strong>
+            <small>Active topics</small>
+          </span>
+        </div>
+      </section>
+
+      <UserManagement
+        token={token}
+        busy={pendingAction}
+        onTutorDecision={decide}
+        onStatusChange={changeUserStatus}
+      />
+
+      <CourseManagement token={token} />
+
+      <section className="content-section admin-panel">
+        <div className="panel-heading amber">
+          <span>
+            <ShieldCheck aria-hidden="true" />
+          </span>
+          <div>
+            <h2>Open reports</h2>
+            <p>Inspect the reported content before dismissing or hiding it.</p>
+          </div>
+        </div>
+
+        {reportsQuery.error && (
+          <Alert>
+            {errorText(reportsQuery.error)}{' '}
+            <button
+              className="button secondary small"
+              onClick={() => void reportsQuery.refetch()}
+            >
+              Retry reports
+            </button>
+          </Alert>
+        )}
+        {reportsQuery.isLoading ? (
+          <Loading />
+        ) : reportsQuery.error && !reportsQuery.data ? null : reports.length ? (
+          reports.map((item) => (
+            <article className="report-card" key={item._id}>
+              <div className="report-meta">
+                <span className="status-pill">{item.targetType}</span>
+                <span>
+                  Reported by{' '}
+                  {item.reporterId?.displayName || 'CodeNest member'}
+                </span>
+              </div>
+
+              <strong>{item.reason}</strong>
+              <blockquote>{item.context.summary}</blockquote>
+
+              {item.context.href && (
+                <Link to={item.context.href}>
+                  Review in context <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              )}
+
+              <div className="action-row">
+                <button
+                  className="button small secondary"
+                  disabled={Boolean(pendingAction)}
+                  onClick={() => moderate(item._id, 'dismissed')}
+                >
+                  {pendingAction === item._id ? 'Working…' : 'Dismiss'}
+                </button>
+                <button
+                  className="button small danger"
+                  disabled={Boolean(pendingAction)}
+                  onClick={() => {
+                    setError('');
+                    setReportToHide(item);
+                  }}
+                >
+                  Hide content
+                </button>
+              </div>
+            </article>
+          ))
+        ) : (
+          <EmptyState icon={<ShieldCheck />} title="No open reports">
+            The moderation queue is clear.
+          </EmptyState>
+        )}
+      </section>
+
+      {tagsQuery.error && (
+        <Alert>
+          {errorText(tagsQuery.error)}{' '}
+          <button
+            className="button secondary small"
+            onClick={() => void tagsQuery.refetch()}
+          >
+            Retry topics
+          </button>
+        </Alert>
+      )}
+      {tagsQuery.isLoading ? (
         <Loading />
       ) : (
-        <>
-          <section
-            className="workspace-summary"
-            aria-label="Administration summary"
-          >
-            <div>
-              <Users aria-hidden="true" />
-              <span>
-                <strong>{tutors.length}</strong>
-                <small>Pending tutors</small>
-              </span>
-            </div>
-
-            <div>
-              <ShieldCheck aria-hidden="true" />
-              <span>
-                <strong>{reports.length}</strong>
-                <small>Open reports</small>
-              </span>
-            </div>
-
-            <div>
-              <Tags aria-hidden="true" />
-              <span>
-                <strong>{tags.filter((tag) => tag.active).length}</strong>
-                <small>Active topics</small>
-              </span>
-            </div>
-          </section>
-
-          <UserManagement
-            token={token}
-            busy={pendingAction}
-            onTutorDecision={decide}
-            onStatusChange={changeUserStatus}
-          />
-
-          <CourseManagement token={token} />
-
-          <section className="content-section admin-panel">
-            <div className="panel-heading amber">
-              <span>
-                <ShieldCheck aria-hidden="true" />
-              </span>
-              <div>
-                <h2>Open reports</h2>
-                <p>
-                  Inspect the reported content before dismissing or hiding it.
-                </p>
-              </div>
-            </div>
-
-            {reports.length ? (
-              reports.map((item) => (
-                <article className="report-card" key={item._id}>
-                  <div className="report-meta">
-                    <span className="status-pill">{item.targetType}</span>
-                    <span>
-                      Reported by{' '}
-                      {item.reporterId?.displayName || 'CodeNest member'}
-                    </span>
-                  </div>
-
-                  <strong>{item.reason}</strong>
-                  <blockquote>{item.context.summary}</blockquote>
-
-                  {item.context.href && (
-                    <Link to={item.context.href}>
-                      Review in context{' '}
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </Link>
-                  )}
-
-                  <div className="action-row">
-                    <button
-                      className="button small secondary"
-                      disabled={Boolean(pendingAction)}
-                      onClick={() => moderate(item._id, 'dismissed')}
-                    >
-                      {pendingAction === item._id ? 'Working…' : 'Dismiss'}
-                    </button>
-                    <button
-                      className="button small danger"
-                      disabled={Boolean(pendingAction)}
-                      onClick={() => moderate(item._id, 'hidden')}
-                    >
-                      Hide content
-                    </button>
-                  </div>
-                </article>
-              ))
-            ) : (
-              <EmptyState icon={<ShieldCheck />} title="No open reports">
-                The moderation queue is clear.
-              </EmptyState>
-            )}
-          </section>
-
+        (!tagsQuery.error || tagsQuery.data) && (
           <TagCatalogue
             tags={tags}
             token={token}
@@ -251,8 +291,38 @@ export function AdminPage() {
             setError={setError}
             run={run}
           />
-        </>
+        )
       )}
+      <Modal
+        open={Boolean(reportToHide)}
+        title="Hide reported content?"
+        onClose={() => !pendingAction && setReportToHide(null)}
+      >
+        <p>
+          This content will be hidden from the community. Review it in context
+          before confirming.
+        </p>
+        {error && <Alert>{error}</Alert>}
+        <div className="action-row modal-actions">
+          <button
+            className="button secondary"
+            disabled={Boolean(pendingAction)}
+            onClick={() => setReportToHide(null)}
+          >
+            Cancel
+          </button>
+          <button
+            className="button danger"
+            disabled={Boolean(pendingAction)}
+            onClick={async () => {
+              if (reportToHide && (await moderate(reportToHide._id, 'hidden')))
+                setReportToHide(null);
+            }}
+          >
+            {pendingAction ? 'Hiding…' : 'Hide content'}
+          </button>
+        </div>
+      </Modal>
     </Page>
   );
 }
@@ -273,7 +343,7 @@ function TagCatalogue({
     work: () => Promise<unknown>,
     queryKey: string[],
     success: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 }) {
   const [creating, setCreating] = useState(false);
 
@@ -282,7 +352,7 @@ function TagCatalogue({
     const form = event.currentTarget;
     const data = new FormData(form);
 
-    await run(
+    const succeeded = await run(
       'create-tag',
       () =>
         request('/admin/tags', token, {
@@ -293,8 +363,10 @@ function TagCatalogue({
       'Topic created.',
     );
 
-    form.reset();
-    setCreating(false);
+    if (succeeded) {
+      form.reset();
+      setCreating(false);
+    }
   };
 
   return (
@@ -312,6 +384,7 @@ function TagCatalogue({
         <button
           className="button secondary small"
           type="button"
+          disabled={Boolean(busy)}
           onClick={() => setCreating((value) => !value)}
         >
           <Plus size={16} aria-hidden="true" />{' '}
@@ -323,23 +396,45 @@ function TagCatalogue({
         <form className="tag-create-form" onSubmit={create}>
           <label>
             Name
-            <input name="name" minLength={2} required />
+            <input
+              name="name"
+              minLength={2}
+              required
+              disabled={Boolean(busy)}
+            />
           </label>
           <label>
             Slug
-            <input name="slug" minLength={2} pattern="[a-z0-9-]+" required />
+            <input
+              name="slug"
+              minLength={2}
+              pattern="[a-z0-9-]+"
+              required
+              disabled={Boolean(busy)}
+            />
           </label>
           <label className="wide-field">
             Description
-            <input name="description" minLength={4} maxLength={240} required />
+            <input
+              name="description"
+              minLength={4}
+              maxLength={240}
+              required
+              disabled={Boolean(busy)}
+            />
           </label>
           <button className="button" disabled={Boolean(busy)}>
-            Create topic
+            {busy === 'create-tag' ? 'Creating…' : 'Create topic'}
           </button>
         </form>
       )}
 
       <div className="tag-admin-list">
+        {!tags.length && (
+          <EmptyState icon={<Tags />} title="No topics yet">
+            Create the first programming topic for courses and questions.
+          </EmptyState>
+        )}
         {tags.map((tag) => (
           <TagRow
             key={tag._id}
@@ -371,16 +466,18 @@ function TagRow({
     work: () => Promise<unknown>,
     queryKey: string[],
     success: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState(false);
+  const [confirmingDisable, setConfirmingDisable] = useState(false);
+  const [disableError, setDisableError] = useState(false);
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setError('');
 
-    await run(
+    const succeeded = await run(
       tag._id,
       () =>
         request(`/admin/tags/${tag._id}`, token, {
@@ -391,7 +488,7 @@ function TagRow({
       'Topic updated.',
     );
 
-    setEditing(false);
+    if (succeeded) setEditing(false);
   };
 
   const toggle = () =>
@@ -410,29 +507,38 @@ function TagRow({
     <form className="tag-admin-row editing" onSubmit={save}>
       <input
         name="name"
+        disabled={Boolean(busy)}
         defaultValue={tag.name}
         required
+        minLength={2}
         aria-label="Topic name"
       />
       <input
         name="slug"
+        disabled={Boolean(busy)}
         defaultValue={tag.slug}
         required
+        minLength={2}
+        pattern="[a-z0-9-]+"
         aria-label="Topic slug"
       />
       <input
         name="description"
+        disabled={Boolean(busy)}
         defaultValue={tag.description}
         required
+        minLength={4}
+        maxLength={240}
         aria-label="Topic description"
       />
       <div className="action-row">
         <button className="button small" disabled={Boolean(busy)}>
-          Save
+          {busy === tag._id ? 'Saving…' : 'Save'}
         </button>
         <button
           className="button secondary small"
           type="button"
+          disabled={Boolean(busy)}
           onClick={() => setEditing(false)}
         >
           Cancel
@@ -461,11 +567,46 @@ function TagRow({
           className="button ghost small"
           type="button"
           disabled={Boolean(busy)}
-          onClick={toggle}
+          onClick={() => {
+            if (tag.active) {
+              setDisableError(false);
+              setConfirmingDisable(true);
+            } else void toggle();
+          }}
         >
           {tag.active ? 'Disable' : 'Activate'}
         </button>
       </div>
+      <Modal
+        open={confirmingDisable}
+        title="Disable topic?"
+        onClose={() => !busy && setConfirmingDisable(false)}
+      >
+        <p>Disable “{tag.name}” in the active topic catalogue?</p>
+        {disableError && (
+          <Alert>The topic could not be disabled. Please try again.</Alert>
+        )}
+        <div className="action-row modal-actions">
+          <button
+            className="button secondary"
+            disabled={Boolean(busy)}
+            onClick={() => setConfirmingDisable(false)}
+          >
+            Cancel
+          </button>
+          <button
+            className="button danger"
+            disabled={Boolean(busy)}
+            onClick={async () => {
+              setDisableError(false);
+              if (await toggle()) setConfirmingDisable(false);
+              else setDisableError(true);
+            }}
+          >
+            {busy ? 'Disabling…' : 'Disable topic'}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

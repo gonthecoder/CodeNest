@@ -1,5 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiUrl, request } from '../../api';
@@ -290,6 +296,9 @@ function AuthLayout({
 
 export function VerifyEmailPage() {
   const [state, setState] = useState('Verifying your email…');
+  const [status, setStatus] = useState<'pending' | 'success' | 'error'>(
+    'pending',
+  );
   const [token] = useState(() =>
     new URLSearchParams(window.location.search).get('token'),
   );
@@ -300,16 +309,35 @@ export function VerifyEmailPage() {
         method: 'POST',
         body: JSON.stringify({ token }),
       })
-        .then((result) => setState(result.message))
-        .catch((error) => setState(errorText(error)));
-    else setState('This verification link is missing a token.');
+        .then((result) => {
+          setState(result.message);
+          setStatus('success');
+        })
+        .catch((error) => {
+          setState(errorText(error));
+          setStatus('error');
+        });
+    else {
+      setState('This verification link is missing a token.');
+      setStatus('error');
+    }
   }, [token]);
   return (
     <Page>
       <div className="empty-state">
-        <CheckCircle2 size={36} aria-hidden="true" />
         <h1>Email verification</h1>
-        <p aria-live="polite">{state}</p>
+        {status === 'error' ? (
+          <Alert>{state}</Alert>
+        ) : (
+          <>
+            {status === 'success' ? (
+              <CheckCircle2 size={36} aria-hidden="true" />
+            ) : (
+              <LoaderCircle className="loading-icon" aria-hidden="true" />
+            )}
+            <p role="status">{state}</p>
+          </>
+        )}
         <Link className="button" to="/login">
           Go to sign in
         </Link>
@@ -578,6 +606,7 @@ export function GoogleCallbackPage() {
   const { setSession } = useAuth();
   const navigate = useNavigate();
   const [message, setMessage] = useState('Completing Google sign-in…');
+  const [failed, setFailed] = useState(false);
   const [callback] = useState(() => ({
     token: new URLSearchParams(window.location.hash.slice(1)).get(
       'access_token',
@@ -588,10 +617,12 @@ export function GoogleCallbackPage() {
     window.history.replaceState(null, '', '/auth/callback');
     if (callback.error) {
       setMessage(googleErrorMessage(callback.error));
+      setFailed(true);
       return;
     }
     if (!callback.token) {
       setMessage('Google did not return an access token.');
+      setFailed(true);
       return;
     }
     request<User>('/me', callback.token)
@@ -599,17 +630,21 @@ export function GoogleCallbackPage() {
         setSession(callback.token || '', user);
         navigate('/learning', { replace: true });
       })
-      .catch((error) => setMessage(errorText(error)));
+      .catch((error) => {
+        setMessage(errorText(error));
+        setFailed(true);
+      });
   }, [callback, navigate, setSession]);
   return (
     <Page>
       <div className="empty-state">
-        <p role="status">{message}</p>
+        <h1>Google sign-in</h1>
+        {failed ? <Alert>{message}</Alert> : <p role="status">{message}</p>}
         {callback.error === 'email_verification_delivery_failed' ? (
           <a className="button" href={apiUrl('/auth/google')}>
             Try Google again
           </a>
-        ) : callback.error ? (
+        ) : failed ? (
           <Link className="button" to="/login">
             Return to sign in
           </Link>

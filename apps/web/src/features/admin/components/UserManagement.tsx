@@ -59,7 +59,7 @@ export function UserManagement({
   onStatusChange: (
     id: string,
     action: 'deactivate' | 'reactivate',
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 }) {
   const [group, setGroup] = useState<UserGroup>('student');
   const [status, setStatus] = useState<AccountStatus>('');
@@ -70,6 +70,7 @@ export function UserManagement({
   const [confirmation, setConfirmation] = useState<StatusConfirmation | null>(
     null,
   );
+  const [statusError, setStatusError] = useState(false);
 
   const usersQuery = useQuery({
     queryKey: ['admin-users', group, status, approval, search, page],
@@ -111,9 +112,11 @@ export function UserManagement({
 
   const confirmStatus = async () => {
     if (!confirmation) return;
-    await onStatusChange(confirmation.account._id, confirmation.action);
-    setConfirmation(null);
-    setPage(1);
+    setStatusError(false);
+    if (await onStatusChange(confirmation.account._id, confirmation.action)) {
+      setConfirmation(null);
+      setPage(1);
+    } else setStatusError(true);
   };
 
   return (
@@ -310,14 +313,15 @@ export function UserManagement({
                     className={`button small ${account.deactivated ? 'secondary' : 'ghost'}`}
                     type="button"
                     disabled={Boolean(busy)}
-                    onClick={() =>
+                    onClick={() => {
+                      setStatusError(false);
                       setConfirmation({
                         account,
                         action: account.deactivated
                           ? 'reactivate'
                           : 'deactivate',
-                      })
-                    }
+                      });
+                    }}
                   >
                     {account.deactivated ? (
                       <UserCheck size={16} aria-hidden="true" />
@@ -370,7 +374,7 @@ export function UserManagement({
             ? 'Deactivate account?'
             : 'Reactivate account?'
         }
-        onClose={() => setConfirmation(null)}
+        onClose={() => !busy && setConfirmation(null)}
       >
         {confirmation && (
           <>
@@ -379,6 +383,11 @@ export function UserManagement({
                 ? `${confirmation.account.displayName} will be blocked from signing in, and active refresh sessions will be revoked. Their current access token may remain valid for up to 15 minutes.`
                 : `${confirmation.account.displayName} will be able to sign in again. Previously revoked sessions will stay signed out.`}
             </p>
+            {statusError && (
+              <Alert>
+                The account status could not be changed. Please try again.
+              </Alert>
+            )}
             <div className="action-row modal-actions">
               <button
                 className="button small secondary"

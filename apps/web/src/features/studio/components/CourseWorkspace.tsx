@@ -10,7 +10,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useEffect, useReducer, useState, type FormEvent } from 'react';
+import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { request } from '../../../api';
 import { EmptyState, Toast } from '../../../components/ui/Feedback';
@@ -219,7 +219,10 @@ export function CourseWorkspace({
     setError('');
   }, [initialCourseId, initialCourseIsAvailable]);
   const reload = () =>
-    queryClient.invalidateQueries({ queryKey: ['my-courses'] });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['my-courses'] }),
+      queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
+    ]);
   const select = (course: Course) => {
     setSelectedId(course._id);
     setCreating(false);
@@ -387,19 +390,38 @@ function CreateCourseForm({
       </div>
       <label>
         Title
-        <input name="title" required minLength={3} />
+        <input
+          name="title"
+          required
+          minLength={3}
+          maxLength={160}
+          disabled={busy}
+        />
       </label>
       <label>
         Summary
-        <input name="summary" required minLength={10} />
+        <input
+          name="summary"
+          required
+          minLength={10}
+          maxLength={500}
+          disabled={busy}
+        />
       </label>
       <label>
         Description
-        <textarea name="description" required minLength={20} rows={5} />
+        <textarea
+          name="description"
+          required
+          minLength={20}
+          maxLength={10000}
+          rows={5}
+          disabled={busy}
+        />
       </label>
       <label>
         Primary topic
-        <select name="tagId" required>
+        <select name="tagId" required disabled={busy}>
           {tags.map((tag) => (
             <option key={tag._id} value={tag._id}>
               {tag.name}
@@ -410,7 +432,7 @@ function CreateCourseForm({
       <div className="form-row">
         <label>
           Level
-          <select name="difficulty">
+          <select name="difficulty" disabled={busy}>
             <option value="beginner">Beginner</option>
             <option value="intermediate">Intermediate</option>
             <option value="advanced">Advanced</option>
@@ -425,6 +447,7 @@ function CreateCourseForm({
             max="999999"
             defaultValue="0"
             required
+            disabled={busy}
           />
         </label>
       </div>
@@ -433,7 +456,12 @@ function CreateCourseForm({
           {busy ? 'Creating…' : 'Create draft'}
         </button>
         {onCancel && (
-          <button className="button secondary" type="button" onClick={onCancel}>
+          <button
+            className="button secondary"
+            type="button"
+            disabled={busy}
+            onClick={onCancel}
+          >
             Cancel
           </button>
         )}
@@ -462,6 +490,12 @@ function CourseEditor({
   setError: (value: string) => void;
 }) {
   const [busy, setBusy] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  const [curriculumRemoval, setCurriculumRemoval] = useState<{
+    moduleKey: string;
+    lessonKey?: string;
+    title: string;
+  } | null>(null);
   const queryClient = useQueryClient();
   const [uploadProgress, setUploadProgress] = useState(0);
   const [videoToRemove, setVideoToRemove] = useState<DraftLesson | null>(null);
@@ -504,6 +538,7 @@ function CourseEditor({
     }
   };
   const publish = async () => {
+    if (!formRef.current?.reportValidity()) return;
     setBusy('publish');
     setError('');
     setMessage('');
@@ -600,386 +635,463 @@ function CourseEditor({
   };
 
   return (
-    <div className="course-editor">
-      <div className="editor-toolbar">
-        <div>
-          <p className="eyebrow">
-            {courseStatusLabel[course.status || 'draft']} course
-          </p>
-          <h2>{course.title}</h2>
-        </div>
-        <div className="action-row">
-          <Link
-            className="button ghost small"
-            to={`/courses/${course._id}/learn`}
-          >
-            Preview <ArrowRight size={16} />
-          </Link>
-          <button
-            className="button secondary small"
-            type="button"
-            disabled={Boolean(busy)}
-            onClick={save}
-          >
-            <Save size={16} />{' '}
-            {busy === 'save'
-              ? 'Saving…'
-              : course.status === 'published'
-                ? 'Submit changes'
-                : 'Save'}
-          </button>
-          <button
-            className="button small"
-            type="button"
-            disabled={
-              Boolean(busy) ||
-              course.status === 'pending_review' ||
-              course.status === 'published'
-            }
-            onClick={publish}
-          >
-            <Send size={16} />{' '}
-            {busy === 'publish'
-              ? 'Submitting…'
-              : course.status === 'pending_review'
-                ? 'Awaiting review'
-                : course.status === 'published'
-                  ? 'Published'
-                  : 'Submit for review'}
-          </button>
-        </div>
-      </div>
-      {course.reviewNote &&
-        (course.status === 'rejected' || course.status === 'hidden') && (
-          <div className="course-review-note" role="status">
-            <strong>
-              {course.status === 'rejected'
-                ? 'Admin requested changes:'
-                : 'This course was hidden:'}
-            </strong>{' '}
-            {course.reviewNote}
-          </div>
-        )}
-      <section className="editor-section">
-        <h3>Course details</h3>
-        <div className="editor-fields">
-          <label>
-            Title
-            <input
-              value={draft.title}
-              onChange={(event) =>
-                dispatch({
-                  type: 'field',
-                  field: 'title',
-                  value: event.target.value,
-                })
-              }
-            />
-          </label>
-          <label>
-            Summary
-            <input
-              value={draft.summary}
-              onChange={(event) =>
-                dispatch({
-                  type: 'field',
-                  field: 'summary',
-                  value: event.target.value,
-                })
-              }
-            />
-          </label>
-          <label className="full-field">
-            Description
-            <textarea
-              rows={5}
-              value={draft.description}
-              onChange={(event) =>
-                dispatch({
-                  type: 'field',
-                  field: 'description',
-                  value: event.target.value,
-                })
-              }
-            />
-          </label>
-          <label>
-            Level
-            <select
-              value={draft.difficulty}
-              onChange={(event) =>
-                dispatch({
-                  type: 'field',
-                  field: 'difficulty',
-                  value: event.target.value,
-                })
-              }
-            >
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-            </select>
-          </label>
-          <label>
-            Price (USD cents)
-            <input
-              type="number"
-              min="0"
-              max="999999"
-              value={draft.priceCents}
-              onChange={(event) =>
-                dispatch({
-                  type: 'field',
-                  field: 'priceCents',
-                  value: Number(event.target.value),
-                })
-              }
-            />
-          </label>
-        </div>
-        <fieldset>
-          <legend>Topics</legend>
-          <p className="field-hint">
-            Choose the subjects that best describe this course.
-          </p>
-          <div className="studio-topic-grid">
-            {tags.map((tag) => (
-              <label
-                key={tag._id}
-                className={
-                  draft.tagIds.includes(tag._id)
-                    ? 'studio-topic-option selected'
-                    : 'studio-topic-option'
-                }
-              >
-                <input
-                  type="checkbox"
-                  checked={draft.tagIds.includes(tag._id)}
-                  onChange={() =>
-                    dispatch({
-                      type: 'tags',
-                      value: draft.tagIds.includes(tag._id)
-                        ? draft.tagIds.filter((id) => id !== tag._id)
-                        : [...draft.tagIds, tag._id],
-                    })
-                  }
-                />
-                <span>{tag.name}</span>
-                <span className="studio-topic-indicator" aria-hidden="true">
-                  <Check size={14} strokeWidth={2.5} />
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </section>
-      <section className="editor-section">
-        <div className="section-heading compact">
+    <form
+      className="course-editor"
+      ref={formRef}
+      aria-busy={Boolean(busy)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <fieldset className="course-editor-content" disabled={Boolean(busy)}>
+        <div className="editor-toolbar">
           <div>
-            <p className="eyebrow">Curriculum</p>
-            <h3>Modules and lessons</h3>
+            <p className="eyebrow">
+              {courseStatusLabel[course.status || 'draft']} course
+            </p>
+            <h2>{course.title}</h2>
           </div>
-          <button
-            className="button secondary small"
-            type="button"
-            onClick={() => dispatch({ type: 'add-module' })}
-          >
-            <Plus size={16} /> Add module
-          </button>
+          <div className="action-row">
+            <Link
+              className="button ghost small"
+              to={`/courses/${course._id}/learn`}
+            >
+              Preview <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <button
+              className="button secondary small"
+              type="submit"
+              disabled={Boolean(busy)}
+            >
+              <Save size={16} aria-hidden="true" />{' '}
+              {busy === 'save'
+                ? 'Saving…'
+                : course.status === 'published'
+                  ? 'Submit changes'
+                  : 'Save'}
+            </button>
+            <button
+              className="button small"
+              type="button"
+              disabled={
+                Boolean(busy) ||
+                course.status === 'pending_review' ||
+                course.status === 'published'
+              }
+              onClick={publish}
+            >
+              <Send size={16} aria-hidden="true" />{' '}
+              {busy === 'publish'
+                ? 'Submitting…'
+                : course.status === 'pending_review'
+                  ? 'Awaiting review'
+                  : course.status === 'published'
+                    ? 'Published'
+                    : 'Submit for review'}
+            </button>
+          </div>
         </div>
-        {draft.modules.map((module, moduleIndex) => (
-          <article className="module-editor" key={module.key}>
-            <div className="module-heading">
-              <label>
-                <span>Module {moduleIndex + 1}</span>
-                <input
-                  value={module.title}
-                  onChange={(event) =>
-                    dispatch({
-                      type: 'module-title',
-                      moduleKey: module.key,
-                      value: event.target.value,
-                    })
-                  }
-                />
-              </label>
-              <button
-                className="icon-button danger-icon"
-                type="button"
-                aria-label={`Remove module ${module.title}`}
-                onClick={() =>
-                  dispatch({ type: 'remove-module', moduleKey: module.key })
+        {course.reviewNote &&
+          (course.status === 'rejected' || course.status === 'hidden') && (
+            <div className="course-review-note" role="status">
+              <strong>
+                {course.status === 'rejected'
+                  ? 'Admin requested changes:'
+                  : 'This course was hidden:'}
+              </strong>{' '}
+              {course.reviewNote}
+            </div>
+          )}
+        <section className="editor-section">
+          <h3>Course details</h3>
+          <div className="editor-fields">
+            <label>
+              Title
+              <input
+                value={draft.title}
+                required
+                minLength={3}
+                maxLength={160}
+                onChange={(event) =>
+                  dispatch({
+                    type: 'field',
+                    field: 'title',
+                    value: event.target.value,
+                  })
+                }
+              />
+            </label>
+            <label>
+              Summary
+              <input
+                value={draft.summary}
+                required
+                minLength={10}
+                maxLength={500}
+                onChange={(event) =>
+                  dispatch({
+                    type: 'field',
+                    field: 'summary',
+                    value: event.target.value,
+                  })
+                }
+              />
+            </label>
+            <label className="full-field">
+              Description
+              <textarea
+                rows={5}
+                required
+                minLength={20}
+                maxLength={10000}
+                value={draft.description}
+                onChange={(event) =>
+                  dispatch({
+                    type: 'field',
+                    field: 'description',
+                    value: event.target.value,
+                  })
+                }
+              />
+            </label>
+            <label>
+              Level
+              <select
+                value={draft.difficulty}
+                onChange={(event) =>
+                  dispatch({
+                    type: 'field',
+                    field: 'difficulty',
+                    value: event.target.value,
+                  })
                 }
               >
-                <Trash2 aria-hidden="true" />
-              </button>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+            </label>
+            <label>
+              Price (USD cents)
+              <input
+                type="number"
+                required
+                step="1"
+                min="0"
+                max="999999"
+                value={draft.priceCents}
+                onChange={(event) =>
+                  dispatch({
+                    type: 'field',
+                    field: 'priceCents',
+                    value: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+          </div>
+          <fieldset>
+            <legend>Topics</legend>
+            <p className="field-hint">
+              Choose the subjects that best describe this course.
+            </p>
+            <div className="studio-topic-grid">
+              {tags.map((tag) => (
+                <label
+                  key={tag._id}
+                  className={
+                    draft.tagIds.includes(tag._id)
+                      ? 'studio-topic-option selected'
+                      : 'studio-topic-option'
+                  }
+                >
+                  <input
+                    type="checkbox"
+                    checked={draft.tagIds.includes(tag._id)}
+                    onChange={() =>
+                      dispatch({
+                        type: 'tags',
+                        value: draft.tagIds.includes(tag._id)
+                          ? draft.tagIds.filter((id) => id !== tag._id)
+                          : [...draft.tagIds, tag._id],
+                      })
+                    }
+                  />
+                  <span>{tag.name}</span>
+                  <span className="studio-topic-indicator" aria-hidden="true">
+                    <Check size={14} strokeWidth={2.5} />
+                  </span>
+                </label>
+              ))}
             </div>
-            <div className="lesson-editor-list">
-              {module.lessons.map((lesson, lessonIndex) => (
-                <article className="lesson-editor" key={lesson.key}>
-                  <div className="lesson-editor-heading">
-                    <span>
-                      <FileVideo aria-hidden="true" />
-                      <strong>Lesson {lessonIndex + 1}</strong>
-                      {lesson.storagePath && <small>Video ready</small>}
-                    </span>
-                    <button
-                      className="icon-button danger-icon"
-                      type="button"
-                      aria-label={`Remove lesson ${lesson.title}`}
-                      onClick={() =>
-                        dispatch({
-                          type: 'remove-lesson',
-                          moduleKey: module.key,
-                          lessonKey: lesson.key,
-                        })
-                      }
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div className="editor-fields">
-                    <label>
-                      Lesson title
-                      <input
-                        value={lesson.title}
-                        onChange={(event) =>
-                          dispatch({
-                            type: 'lesson-field',
-                            moduleKey: module.key,
-                            lessonKey: lesson.key,
-                            field: 'title',
-                            value: event.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Duration (seconds)
-                      <input
-                        type="number"
-                        min="1"
-                        value={lesson.durationSeconds}
-                        onChange={(event) =>
-                          dispatch({
-                            type: 'lesson-field',
-                            moduleKey: module.key,
-                            lessonKey: lesson.key,
-                            field: 'durationSeconds',
-                            value: Number(event.target.value),
-                          })
-                        }
-                      />
-                    </label>
-                    <label className="full-field">
-                      Description
-                      <textarea
-                        rows={3}
-                        value={lesson.description}
-                        onChange={(event) =>
-                          dispatch({
-                            type: 'lesson-field',
-                            moduleKey: module.key,
-                            lessonKey: lesson.key,
-                            field: 'description',
-                            value: event.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                    <label className="full-field">
-                      Transcript
-                      <textarea
-                        rows={6}
-                        value={lesson.transcript}
-                        onChange={(event) =>
-                          dispatch({
-                            type: 'lesson-field',
-                            moduleKey: module.key,
-                            lessonKey: lesson.key,
-                            field: 'transcript',
-                            value: event.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                  </div>
-                  <label className="upload-control">
-                    <Upload size={18} aria-hidden="true" />
-                    <span>
-                      <strong>
-                        {busy === `upload-${lesson._id}`
-                          ? 'Uploading…'
-                          : lesson.storagePath
-                            ? 'Replace lesson video'
-                            : 'Upload lesson video'}
-                      </strong>
-                      <small>MP4 or WebM, maximum 200 MB</small>
-                    </span>
-                    <input
-                      type="file"
-                      accept="video/mp4,video/webm"
-                      disabled={Boolean(busy) || !lesson._id}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) upload(lesson, file);
-                        event.target.value = '';
-                      }}
-                    />
-                    {busy === `upload-${lesson._id}` && (
-                      <span
-                        className="upload-progress"
-                        role="status"
-                        aria-live="polite"
-                      >
-                        <progress
-                          value={uploadProgress}
-                          max="100"
-                          aria-label={`Uploading ${fileLabel(uploadProgress)}`}
-                        />
-                        <small>{uploadProgress}% uploaded</small>
+          </fieldset>
+        </section>
+        <section className="editor-section">
+          <div className="section-heading compact">
+            <div>
+              <p className="eyebrow">Curriculum</p>
+              <h3>Modules and lessons</h3>
+            </div>
+            <button
+              className="button secondary small"
+              type="button"
+              onClick={() => dispatch({ type: 'add-module' })}
+            >
+              <Plus size={16} aria-hidden="true" /> Add module
+            </button>
+          </div>
+          {draft.modules.map((module, moduleIndex) => (
+            <article className="module-editor" key={module.key}>
+              <div className="module-heading">
+                <label>
+                  <span>Module {moduleIndex + 1}</span>
+                  <input
+                    value={module.title}
+                    required
+                    maxLength={160}
+                    onChange={(event) =>
+                      dispatch({
+                        type: 'module-title',
+                        moduleKey: module.key,
+                        value: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <button
+                  className="icon-button danger-icon"
+                  type="button"
+                  aria-label={`Remove module ${module.title}`}
+                  onClick={() =>
+                    setCurriculumRemoval({
+                      moduleKey: module.key,
+                      title: module.title,
+                    })
+                  }
+                >
+                  <Trash2 aria-hidden="true" />
+                </button>
+              </div>
+              <div className="lesson-editor-list">
+                {module.lessons.map((lesson, lessonIndex) => (
+                  <article className="lesson-editor" key={lesson.key}>
+                    <div className="lesson-editor-heading">
+                      <span>
+                        <FileVideo aria-hidden="true" />
+                        <strong>Lesson {lessonIndex + 1}</strong>
+                        {lesson.storagePath && <small>Video ready</small>}
                       </span>
-                    )}
-                  </label>
-                  {lesson.storagePath && (
-                    <div className="action-row lesson-video-actions">
                       <button
-                        className="button danger small"
+                        className="icon-button danger-icon"
                         type="button"
-                        disabled={Boolean(busy) || !lesson._id}
-                        aria-label={`Remove video from ${lesson.title}`}
-                        onClick={() => {
-                          setRemovalError('');
-                          setVideoToRemove(lesson);
-                        }}
+                        aria-label={`Remove lesson ${lesson.title}`}
+                        onClick={() =>
+                          setCurriculumRemoval({
+                            moduleKey: module.key,
+                            lessonKey: lesson.key,
+                            title: lesson.title,
+                          })
+                        }
                       >
-                        <Trash2 size={17} aria-hidden="true" />
-                        {busy === `remove-video-${lesson._id}`
-                          ? 'Removing…'
-                          : 'Remove lesson video'}
+                        <Trash2 aria-hidden="true" />
                       </button>
                     </div>
-                  )}
-                </article>
-              ))}
-              <button
-                className="add-lesson-button"
-                type="button"
-                onClick={() =>
-                  dispatch({ type: 'add-lesson', moduleKey: module.key })
-                }
-              >
-                <Plus size={17} /> Add lesson
-              </button>
-            </div>
-          </article>
-        ))}
-        {!draft.modules.length && (
-          <EmptyState icon={<BookOpen />} title="Start the curriculum">
-            Add a module, then break it into focused lessons.
-          </EmptyState>
-        )}
-      </section>
+                    <div className="editor-fields">
+                      <label>
+                        Lesson title
+                        <input
+                          value={lesson.title}
+                          required
+                          maxLength={160}
+                          onChange={(event) =>
+                            dispatch({
+                              type: 'lesson-field',
+                              moduleKey: module.key,
+                              lessonKey: lesson.key,
+                              field: 'title',
+                              value: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Duration (seconds)
+                        <input
+                          type="number"
+                          min="0"
+                          max="86400"
+                          step="1"
+                          required
+                          value={lesson.durationSeconds}
+                          onChange={(event) =>
+                            dispatch({
+                              type: 'lesson-field',
+                              moduleKey: module.key,
+                              lessonKey: lesson.key,
+                              field: 'durationSeconds',
+                              value: Number(event.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="full-field">
+                        Description
+                        <textarea
+                          rows={3}
+                          maxLength={2000}
+                          value={lesson.description}
+                          onChange={(event) =>
+                            dispatch({
+                              type: 'lesson-field',
+                              moduleKey: module.key,
+                              lessonKey: lesson.key,
+                              field: 'description',
+                              value: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="full-field">
+                        Transcript
+                        <textarea
+                          rows={6}
+                          maxLength={30000}
+                          value={lesson.transcript}
+                          onChange={(event) =>
+                            dispatch({
+                              type: 'lesson-field',
+                              moduleKey: module.key,
+                              lessonKey: lesson.key,
+                              field: 'transcript',
+                              value: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                    </div>
+                    <label className="upload-control">
+                      <Upload size={18} aria-hidden="true" />
+                      <span>
+                        <strong>
+                          {busy === `upload-${lesson._id}`
+                            ? 'Uploading…'
+                            : lesson.storagePath
+                              ? 'Replace lesson video'
+                              : 'Upload lesson video'}
+                        </strong>
+                        <small>MP4 or WebM, maximum 200 MB</small>
+                      </span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm"
+                        disabled={Boolean(busy) || !lesson._id}
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file) upload(lesson, file);
+                          event.target.value = '';
+                        }}
+                      />
+                      {busy === `upload-${lesson._id}` && (
+                        <span
+                          className="upload-progress"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <progress
+                            value={uploadProgress}
+                            max="100"
+                            aria-label={`Uploading ${fileLabel(uploadProgress)}`}
+                          />
+                          <small>{uploadProgress}% uploaded</small>
+                        </span>
+                      )}
+                    </label>
+                    {lesson.storagePath && (
+                      <div className="action-row lesson-video-actions">
+                        <button
+                          className="button danger small"
+                          type="button"
+                          disabled={Boolean(busy) || !lesson._id}
+                          aria-label={`Remove video from ${lesson.title}`}
+                          onClick={() => {
+                            setRemovalError('');
+                            setVideoToRemove(lesson);
+                          }}
+                        >
+                          <Trash2 size={17} aria-hidden="true" />
+                          {busy === `remove-video-${lesson._id}`
+                            ? 'Removing…'
+                            : 'Remove lesson video'}
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+                <button
+                  className="add-lesson-button"
+                  type="button"
+                  onClick={() =>
+                    dispatch({ type: 'add-lesson', moduleKey: module.key })
+                  }
+                >
+                  <Plus size={17} aria-hidden="true" /> Add lesson
+                </button>
+              </div>
+            </article>
+          ))}
+          {!draft.modules.length && (
+            <EmptyState icon={<BookOpen />} title="Start the curriculum">
+              Add a module, then break it into focused lessons.
+            </EmptyState>
+          )}
+        </section>
+      </fieldset>
+      <Modal
+        open={Boolean(curriculumRemoval)}
+        title={
+          curriculumRemoval?.lessonKey ? 'Remove lesson?' : 'Remove module?'
+        }
+        onClose={() => setCurriculumRemoval(null)}
+      >
+        <p>
+          Remove “{curriculumRemoval?.title}”
+          {curriculumRemoval?.lessonKey ? '' : ' and all its lessons'} from the
+          curriculum? Saving or uploading afterwards permanently removes the
+          affected lesson videos and learning progress.
+        </p>
+        <div className="action-row modal-actions">
+          <button
+            className="button secondary"
+            type="button"
+            onClick={() => setCurriculumRemoval(null)}
+          >
+            Cancel
+          </button>
+          <button
+            className="button danger"
+            type="button"
+            onClick={() => {
+              if (!curriculumRemoval) return;
+              dispatch(
+                curriculumRemoval.lessonKey
+                  ? {
+                      type: 'remove-lesson',
+                      moduleKey: curriculumRemoval.moduleKey,
+                      lessonKey: curriculumRemoval.lessonKey,
+                    }
+                  : {
+                      type: 'remove-module',
+                      moduleKey: curriculumRemoval.moduleKey,
+                    },
+              );
+              setCurriculumRemoval(null);
+            }}
+          >
+            Remove {curriculumRemoval?.lessonKey ? 'lesson' : 'module'}
+          </button>
+        </div>
+      </Modal>
       <Modal
         open={Boolean(videoToRemove)}
         title="Remove lesson video?"
@@ -1016,7 +1128,7 @@ function CourseEditor({
           </div>
         </div>
       </Modal>
-    </div>
+    </form>
   );
 }
 

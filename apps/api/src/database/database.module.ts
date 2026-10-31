@@ -25,6 +25,10 @@ import {
 } from '../courses/schemas/course-progress.schema';
 import { Course, CourseSchema } from '../courses/schemas/course.schema';
 import {
+  CourseStudentReview,
+  CourseStudentReviewSchema,
+} from '../courses/schemas/course-student-review.schema';
+import {
   Enrolment,
   EnrolmentSchema,
 } from '../courses/schemas/enrolment.schema';
@@ -53,6 +57,7 @@ const models = [
   { name: Vote.name, schema: VoteSchema },
   { name: Report.name, schema: ReportSchema },
   { name: Course.name, schema: CourseSchema },
+  { name: CourseStudentReview.name, schema: CourseStudentReviewSchema },
   { name: CourseProgress.name, schema: CourseProgressSchema },
   { name: Enrolment.name, schema: EnrolmentSchema },
   { name: Payment.name, schema: PaymentSchema },

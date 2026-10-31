@@ -22,6 +22,10 @@ describe('AppErrorBoundary', () => {
       'Something went wrong.',
     );
     expect(screen.queryByText('sensitive render details')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Return home' })).toHaveAttribute(
+      'href',
+      '/',
+    );
     consoleError.mockRestore();
   });
 });

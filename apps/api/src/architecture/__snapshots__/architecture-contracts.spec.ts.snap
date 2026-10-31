@@ -2677,6 +2677,232 @@ exports[`Architecture contracts captured before file movement preserves [Functio
 }
 `;
 
+exports[`Architecture contracts captured before file movement preserves [Function StudentReviewsController] route, validation, authorization and Swagger metadata: StudentReviewsController 1`] = `
+{
+  "controller": {
+    "__controller__": true,
+    "__version__": undefined,
+    "host": undefined,
+    "path": "courses/:courseId/student-reviews",
+    "scope:options": undefined,
+    "swagger/apiUseTags": [
+      "student-reviews",
+    ],
+  },
+  "handlers": [
+    {
+      "handler": {
+        "method": 0,
+        "path": "/",
+      },
+      "name": "list",
+      "parameters": {
+        "__routeArguments__": {
+          "4:1": {
+            "data": undefined,
+            "index": 1,
+            "pipes": [],
+          },
+          "5:0": {
+            "data": "courseId",
+            "index": 0,
+            "pipes": [
+              "[Function ParseMongoIdPipe]",
+            ],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+        ],
+        "method": 0,
+        "path": "me",
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "mine",
+      "parameters": {
+        "__routeArguments__": {
+          "5:0": {
+            "data": "courseId",
+            "index": 0,
+            "pipes": [
+              "[Function ParseMongoIdPipe]",
+            ],
+          },
+          "[custom-param]__customRouteArgs__:1": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 1,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+        ],
+        "method": 1,
+        "path": "/",
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "create",
+      "parameters": {
+        "__routeArguments__": {
+          "3:2": {
+            "data": undefined,
+            "index": 2,
+            "pipes": [],
+          },
+          "5:0": {
+            "data": "courseId",
+            "index": 0,
+            "pipes": [
+              "[Function ParseMongoIdPipe]",
+            ],
+          },
+          "[custom-param]__customRouteArgs__:1": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 1,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+        ],
+        "method": 4,
+        "path": "me",
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "update",
+      "parameters": {
+        "__routeArguments__": {
+          "3:2": {
+            "data": undefined,
+            "index": 2,
+            "pipes": [],
+          },
+          "5:0": {
+            "data": "courseId",
+            "index": 0,
+            "pipes": [
+              "[Function ParseMongoIdPipe]",
+            ],
+          },
+          "[custom-param]__customRouteArgs__:1": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 1,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+        ],
+        "method": 3,
+        "path": "me",
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "remove",
+      "parameters": {
+        "__routeArguments__": {
+          "5:0": {
+            "data": "courseId",
+            "index": 0,
+            "pipes": [
+              "[Function ParseMongoIdPipe]",
+            ],
+          },
+          "[custom-param]__customRouteArgs__:1": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 1,
+            "pipes": [],
+          },
+        },
+      },
+    },
+  ],
+  "name": "StudentReviewsController",
+}
+`;
+
+exports[`Architecture contracts captured before file movement preserves [Function TutorAnalyticsController] route, validation, authorization and Swagger metadata: TutorAnalyticsController 1`] = `
+{
+  "controller": {
+    "__controller__": true,
+    "__guards__": [
+      "[Function JwtAuthGuard]",
+      "[Function RolesGuard]",
+    ],
+    "__version__": undefined,
+    "host": undefined,
+    "path": "tutor/analytics",
+    "roles": [
+      "tutor",
+    ],
+    "scope:options": undefined,
+    "swagger/apiSecurity": [
+      {
+        "bearer": [],
+      },
+    ],
+    "swagger/apiUseTags": [
+      "tutor-analytics",
+    ],
+  },
+  "handlers": [
+    {
+      "handler": {
+        "method": 0,
+        "path": "/",
+      },
+      "name": "overview",
+      "parameters": {
+        "__routeArguments__": {
+          "[custom-param]__customRouteArgs__:0": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+  ],
+  "name": "TutorAnalyticsController",
+}
+`;
+
 exports[`Architecture contracts captured before file movement preserves [Function TutorProfileController] route, validation, authorization and Swagger metadata: TutorProfileController 1`] = `
 {
   "controller": {
@@ -4251,6 +4477,181 @@ exports[`Architecture contracts captured before file movement preserves all sche
       },
     },
   },
+  "CourseStudentReviewSchema": {
+    "indexes": [
+      [
+        {
+          "courseId": 1,
+          "userId": 1,
+        },
+        {
+          "background": true,
+          "unique": true,
+        },
+      ],
+      [
+        {
+          "_id": -1,
+          "courseId": 1,
+          "createdAt": -1,
+        },
+        {
+          "background": true,
+        },
+      ],
+      [
+        {
+          "_id": -1,
+          "courseId": 1,
+          "createdAt": -1,
+          "rating": -1,
+        },
+        {
+          "background": true,
+        },
+      ],
+      [
+        {
+          "_id": -1,
+          "courseId": 1,
+          "createdAt": -1,
+          "rating": 1,
+        },
+        {
+          "background": true,
+        },
+      ],
+    ],
+    "options": {
+      "_id": true,
+      "autoIndex": null,
+      "bufferCommands": true,
+      "capped": false,
+      "discriminatorKey": "__t",
+      "id": true,
+      "minimize": true,
+      "optimisticConcurrency": false,
+      "read": null,
+      "shardKey": null,
+      "strict": true,
+      "strictQuery": false,
+      "timestamps": true,
+      "typeKey": "type",
+      "validateBeforeSave": true,
+      "validateModifiedOnly": false,
+      "versionKey": "__v",
+    },
+    "paths": {
+      "_id": {
+        "instance": "ObjectId",
+        "nested": undefined,
+        "options": {
+          "auto": true,
+          "type": "ObjectId",
+        },
+        "validators": [],
+      },
+      "comment": {
+        "instance": "String",
+        "nested": undefined,
+        "options": {
+          "default": "",
+          "trim": true,
+          "type": "[Function String]",
+          "validate": "[Function validate]",
+        },
+        "validators": [
+          {
+            "message": "Validator failed for path \`{PATH}\` with value \`{VALUE}\`",
+            "type": "user defined",
+            "value": undefined,
+          },
+        ],
+      },
+      "courseId": {
+        "instance": "ObjectId",
+        "nested": undefined,
+        "options": {
+          "ref": "Course",
+          "required": true,
+          "type": "[Function SchemaObjectId]",
+        },
+        "validators": [
+          {
+            "message": "Path \`{PATH}\` is required.",
+            "type": "required",
+            "value": undefined,
+          },
+        ],
+      },
+      "createdAt": {
+        "instance": "Date",
+        "nested": undefined,
+        "options": {
+          "immutable": true,
+          "type": "[Function Date]",
+        },
+        "validators": [],
+      },
+      "rating": {
+        "instance": "Number",
+        "nested": undefined,
+        "options": {
+          "max": 5,
+          "min": 1,
+          "required": true,
+          "type": "[Function Number]",
+          "validate": "[Function isInteger]",
+        },
+        "validators": [
+          {
+            "message": "Path \`{PATH}\` is required.",
+            "type": "required",
+            "value": undefined,
+          },
+          {
+            "message": "Path \`{PATH}\` ({VALUE}) is less than minimum allowed value (1).",
+            "type": "min",
+            "value": undefined,
+          },
+          {
+            "message": "Path \`{PATH}\` ({VALUE}) is more than maximum allowed value (5).",
+            "type": "max",
+            "value": undefined,
+          },
+          {
+            "message": "Validator failed for path \`{PATH}\` with value \`{VALUE}\`",
+            "type": "user defined",
+            "value": undefined,
+          },
+        ],
+      },
+      "updatedAt": {
+        "instance": "Date",
+        "nested": undefined,
+        "options": {
+          "type": "[Function Date]",
+        },
+        "validators": [],
+      },
+      "userId": {
+        "instance": "ObjectId",
+        "nested": undefined,
+        "options": {
+          "ref": "User",
+          "required": true,
+          "type": "[Function SchemaObjectId]",
+        },
+        "validators": [
+          {
+            "message": "Path \`{PATH}\` is required.",
+            "type": "required",
+            "value": undefined,
+          },
+        ],
+      },
+    },
+  },
   "EnrolmentSchema": {
     "indexes": [
       [
@@ -4261,6 +4662,15 @@ exports[`Architecture contracts captured before file movement preserves all sche
         {
           "background": true,
           "unique": true,
+        },
+      ],
+      [
+        {
+          "courseId": 1,
+          "userId": 1,
+        },
+        {
+          "background": true,
         },
       ],
     ],
@@ -4382,6 +4792,16 @@ exports[`Architecture contracts captured before file movement preserves all sche
         {
           "background": true,
           "unique": true,
+        },
+      ],
+      [
+        {
+          "completed": 1,
+          "courseId": 1,
+          "userId": 1,
+        },
+        {
+          "background": true,
         },
       ],
     ],
@@ -5777,6 +6197,17 @@ exports[`Architecture contracts captured before file movement preserves all sche
           "background": true,
         },
       ],
+      [
+        {
+          "_id": -1,
+          "createdAt": -1,
+          "quizId": 1,
+          "studentId": 1,
+        },
+        {
+          "background": true,
+        },
+      ],
     ],
     "options": {
       "_id": true,
@@ -5997,7 +6428,17 @@ exports[`Architecture contracts captured before file movement preserves all sche
     },
   },
   "QuizSchema": {
-    "indexes": [],
+    "indexes": [
+      [
+        {
+          "courseId": 1,
+          "tutorId": 1,
+        },
+        {
+          "background": true,
+        },
+      ],
+    ],
     "options": {
       "_id": true,
       "autoIndex": null,
@@ -7593,6 +8034,75 @@ exports[`Architecture contracts captured before file movement preserves every DT
   },
   {
     "defaults": {
+      "comment": undefined,
+      "rating": undefined,
+    },
+    "name": "CreateStudentReviewDto",
+    "validations": [
+      {
+        "constraints": [
+          5,
+        ],
+        "each": false,
+        "name": "max",
+        "property": "rating",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          1,
+        ],
+        "each": false,
+        "name": "min",
+        "property": "rating",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isInt",
+        "property": "rating",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "/^(?:$|[\\s\\S]{10,})$/u",
+          undefined,
+        ],
+        "each": undefined,
+        "name": "matches",
+        "property": "comment",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          2000,
+        ],
+        "each": false,
+        "name": "maxLength",
+        "property": "comment",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isString",
+        "property": "comment",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (_object, value) => value !== undefined]",
+        ],
+        "each": false,
+        "name": undefined,
+        "property": "comment",
+        "type": "conditionalValidation",
+      },
+    ],
+  },
+  {
+    "defaults": {
       "lessonId": undefined,
     },
     "name": "CurrentLessonDto",
@@ -8180,6 +8690,79 @@ exports[`Architecture contracts captured before file movement preserves every DT
         "name": "isOptional",
         "property": "page",
         "type": "conditionalValidation",
+      },
+    ],
+  },
+  {
+    "defaults": {
+      "limit": 10,
+      "page": 1,
+      "sort": "newest",
+    },
+    "name": "ListStudentReviewsQueryDto",
+    "validations": [
+      {
+        "constraints": [
+          1000000,
+        ],
+        "each": false,
+        "name": "max",
+        "property": "page",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          1,
+        ],
+        "each": false,
+        "name": "min",
+        "property": "page",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isInt",
+        "property": "page",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          50,
+        ],
+        "each": false,
+        "name": "max",
+        "property": "limit",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          1,
+        ],
+        "each": false,
+        "name": "min",
+        "property": "limit",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isInt",
+        "property": "limit",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          [
+            "newest",
+            "highest",
+            "lowest",
+          ],
+        ],
+        "each": false,
+        "name": "isIn",
+        "property": "sort",
+        "type": "customValidation",
       },
     ],
   },
@@ -9340,6 +9923,84 @@ exports[`Architecture contracts captured before file movement preserves every DT
         "name": "isIn",
         "property": "decision",
         "type": "customValidation",
+      },
+    ],
+  },
+  {
+    "defaults": {
+      "comment": undefined,
+      "rating": undefined,
+    },
+    "name": "UpdateStudentReviewDto",
+    "validations": [
+      {
+        "constraints": [
+          5,
+        ],
+        "each": false,
+        "name": "max",
+        "property": "rating",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          1,
+        ],
+        "each": false,
+        "name": "min",
+        "property": "rating",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isInt",
+        "property": "rating",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (_object, value) => value !== undefined]",
+        ],
+        "each": false,
+        "name": undefined,
+        "property": "rating",
+        "type": "conditionalValidation",
+      },
+      {
+        "constraints": [
+          "/^(?:$|[\\s\\S]{10,})$/u",
+          undefined,
+        ],
+        "each": undefined,
+        "name": "matches",
+        "property": "comment",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          2000,
+        ],
+        "each": false,
+        "name": "maxLength",
+        "property": "comment",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isString",
+        "property": "comment",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (_object, value) => value !== undefined]",
+        ],
+        "each": false,
+        "name": undefined,
+        "property": "comment",
+        "type": "conditionalValidation",
       },
     ],
   },

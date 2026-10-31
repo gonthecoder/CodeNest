@@ -14,6 +14,8 @@ import {
 } from '../../components/ui/Feedback';
 import type { Course, MyLearningProgress, Tag } from '../../types/models';
 import { errorText, formatPrice } from '../../utils/format';
+import { CourseRating } from './CourseRating';
+import { CourseStudentReviews } from './CourseStudentReviews';
 
 export function CoursesPage() {
   const [search, setSearch] = useState('');
@@ -30,6 +32,8 @@ export function CoursesPage() {
     data: courses = [],
     isLoading,
     error,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['courses', search, tag],
     queryFn: () =>
@@ -67,8 +71,18 @@ export function CoursesPage() {
           ))}
         </select>
       </div>
-      {error && <Alert>{errorText(error)}</Alert>}
-      {isLoading ? (
+      {error ? (
+        <>
+          <Alert>{errorText(error)}</Alert>
+          <button
+            className="button secondary"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            Retry courses
+          </button>
+        </>
+      ) : isLoading ? (
         <Loading />
       ) : (
         <>
@@ -127,6 +141,10 @@ export function CourseCard({
       <h2>{course.title}</h2>
       <p>{course.summary}</p>
       <TagPills tags={course.tagIds} />
+      <CourseRating
+        averageRating={course.averageRating}
+        reviewCount={course.reviewCount}
+      />
       {typeof progress === 'number' && (
         <div className="card-progress">
           <span style={{ width: `${progress}%` }} />
@@ -155,6 +173,8 @@ export function CourseDetailPage() {
     data: course,
     isLoading,
     error,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['course', id],
     queryFn: () => request<Course>(`/courses/${id}`),
@@ -183,9 +203,10 @@ export function CourseDetailPage() {
           token,
           { method: 'POST' },
         );
-        await queryClient.invalidateQueries({
-          queryKey: ['learning-progress'],
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
+          queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
+        ]);
         setFeedback({ message: result.message, tone: 'success' });
       } else {
         const result = await request<{
@@ -216,6 +237,13 @@ export function CourseDetailPage() {
     return (
       <Page>
         <Alert>{errorText(error)}</Alert>
+        <button
+          className="button secondary"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          Retry course
+        </button>
       </Page>
     );
   return (
@@ -232,7 +260,11 @@ export function CourseDetailPage() {
           <h1>{course.title}</h1>
           <p>{course.summary}</p>
           <TagPills tags={course.tagIds} />
-          <p className="muted">
+          <CourseRating
+            averageRating={course.averageRating}
+            reviewCount={course.reviewCount}
+          />
+          <p className="muted course-author">
             Created by{' '}
             {course.tutorId?._id ? (
               <Link
@@ -271,7 +303,7 @@ export function CourseDetailPage() {
               {ownsCourse
                 ? 'Preview learning space'
                 : enrolment?.status === 'COMPLETED'
-                  ? 'Review course'
+                  ? 'Revisit course'
                   : enrolment?.status === 'IN_PROGRESS'
                     ? `Continue learning · ${enrolment.progressPercentage}%`
                     : 'Start learning'}
@@ -308,6 +340,7 @@ export function CourseDetailPage() {
         <h2>About this course</h2>
         <Markdown>{course.description}</Markdown>
       </section>
+      <CourseStudentReviews key={id} courseId={id} />
     </Page>
   );
 }

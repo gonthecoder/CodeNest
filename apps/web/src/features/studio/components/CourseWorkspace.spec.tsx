@@ -156,6 +156,10 @@ describe('CourseWorkspace video removal', () => {
     expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     expect(screen.getByLabelText(/Replace lesson video/)).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByLabelText('Transcript')).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Remove lesson Introduction' }),
+    ).toBeDisabled();
     await userEvent.click(dialog.getByRole('button', { name: 'Removing…' }));
     expect(
       vi.mocked(request).mock.calls.filter(([path]) => path.endsWith('/video')),
@@ -232,5 +236,46 @@ describe('CourseWorkspace video removal', () => {
     ).toBeDisabled();
     finish();
     await screen.findByText('Uploaded new.mp4.');
+  });
+
+  it.each(['module', 'lesson'])(
+    'confirms %s removal before changing the curriculum',
+    async (kind) => {
+      renderWorkspace();
+      const user = userEvent.setup();
+      const name =
+        kind === 'module'
+          ? 'Remove module Getting started'
+          : 'Remove lesson Introduction';
+      await user.click(screen.getByRole('button', { name }));
+      expect(screen.getByLabelText('Lesson title')).toHaveValue('Introduction');
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Cancel',
+        }),
+      );
+      expect(screen.getByLabelText('Lesson title')).toHaveValue('Introduction');
+      await user.click(screen.getByRole('button', { name }));
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: `Remove ${kind}`,
+        }),
+      );
+      expect(screen.queryByLabelText('Lesson title')).not.toBeInTheDocument();
+      expect(request).not.toHaveBeenCalled();
+    },
+  );
+
+  it('prevents saving invalid required fields without discarding entered values', async () => {
+    renderWorkspace();
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText('Title', { exact: true }));
+    await user.type(screen.getByLabelText('Transcript'), ' unsaved');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByLabelText('Title', { exact: true })).toBeInvalid();
+    expect(screen.getByLabelText('Transcript')).toHaveValue(
+      'Transcript unsaved',
+    );
+    expect(request).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 ﻿import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, CircleHelp } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
@@ -16,6 +16,8 @@ export function QuizzesPage() {
     data: quizzes = [],
     isLoading,
     error,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['quizzes'],
     queryFn: () => request<Quiz[]>('/quizzes'),
@@ -32,8 +34,18 @@ export function QuizzesPage() {
           </p>
         </div>
       </div>
-      {error && <Alert>{errorText(error)}</Alert>}
-      {isLoading ? (
+      {error ? (
+        <>
+          <Alert>{errorText(error)}</Alert>
+          <button
+            className="button secondary"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            Retry assessments
+          </button>
+        </>
+      ) : isLoading ? (
         <Loading />
       ) : (
         <div className="quiz-grid">
@@ -87,10 +99,16 @@ export function QuizAttemptPage() {
   } | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (result) resultHeading.current?.focus();
+  }, [result]);
   const {
     data: quiz,
     isLoading,
     error: loadError,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ['quiz', id],
     queryFn: () =>
@@ -132,6 +150,7 @@ export function QuizAttemptPage() {
         queryClient.invalidateQueries({ queryKey: ['assessment-performance'] }),
         queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+        queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
       ]);
     } catch (caught) {
       setError(errorText(caught));
@@ -149,6 +168,13 @@ export function QuizAttemptPage() {
     return (
       <Page>
         <Alert>{errorText(loadError)}</Alert>
+        <button
+          className="button secondary"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          Retry assessment
+        </button>
       </Page>
     );
   if (result)
@@ -160,7 +186,9 @@ export function QuizAttemptPage() {
             {result.attempt.score}
             <small>%</small>
           </div>
-          <h1>Here is your next-study evidence</h1>
+          <h1 ref={resultHeading} tabIndex={-1}>
+            Here is your next-study evidence
+          </h1>
           <Link className="inline-link" to="/learning/assessments">
             View your quiz history <ArrowRight size={16} />
           </Link>
@@ -190,9 +218,13 @@ export function QuizAttemptPage() {
         <h1>{quiz.title}</h1>
         <TagPills tags={quiz.tags} />
         {error && <Alert>{error}</Alert>}
-        <form className="quiz-form" onSubmit={submit}>
+        <p className="muted" role="status">
+          {Object.keys(answers).length} of {quiz.questions.length} questions
+          answered
+        </p>
+        <form className="quiz-form" onSubmit={submit} aria-busy={submitting}>
           {quiz.questions.map((question, index) => (
-            <fieldset key={question.id}>
+            <fieldset key={question.id} disabled={submitting}>
               <legend>
                 {index + 1}. {question.stem}
               </legend>

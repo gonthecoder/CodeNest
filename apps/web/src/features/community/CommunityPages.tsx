@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   MessageCircleQuestion,
   Plus,
 } from 'lucide-react';
@@ -16,6 +15,7 @@ import { ProtectedRoute } from '../../components/routing/ProtectedRoute';
 import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
 import type { Question, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { QuestionTopics } from './QuestionTopics';
 
 type QuestionPage = {
   items: Question[];
@@ -39,7 +39,7 @@ export function QuestionsPage() {
     sort,
     page: String(page),
   });
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['questions', search, tag, sort, page],
     queryFn: () => request<QuestionPage>(`/questions?${params}`),
   });
@@ -97,8 +97,18 @@ export function QuestionsPage() {
           <option value="unanswered">Unanswered</option>
         </select>
       </div>
-      {error && <Alert>{errorText(error)}</Alert>}
-      {isLoading ? (
+      {error ? (
+        <>
+          <Alert>{errorText(error)}</Alert>
+          <button
+            className="button secondary"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            Retry questions
+          </button>
+        </>
+      ) : isLoading ? (
         <Loading />
       ) : (
         <>
@@ -203,7 +213,7 @@ export function AskQuestionPage() {
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const { data: tags = [] } = useQuery({
+  const topics = useQuery({
     queryKey: ['tags'],
     queryFn: () => request<Tag[]>('/tags'),
   });
@@ -247,6 +257,7 @@ export function AskQuestionPage() {
               <input
                 name="title"
                 required
+                disabled={submitting}
                 minLength={8}
                 maxLength={180}
                 placeholder="e.g. Why does this effect run twice in development?"
@@ -257,6 +268,7 @@ export function AskQuestionPage() {
               <textarea
                 name="body"
                 required
+                disabled={submitting}
                 minLength={12}
                 rows={11}
                 placeholder={
@@ -264,47 +276,44 @@ export function AskQuestionPage() {
                 }
               />
             </label>
-            <fieldset>
-              <legend>Topics</legend>
-              <p className="field-hint">
-                Choose the topics that best describe the problem.
-              </p>
-              <div className="tag-choice-grid">
-                {tags.map((tag) => (
-                  <label
-                    key={tag._id}
-                    className={
-                      selected.includes(tag._id)
-                        ? 'tag-choice selected'
-                        : 'tag-choice'
-                    }
-                    title={tag.description}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(tag._id)}
-                      onChange={() =>
-                        setSelected((current) =>
-                          current.includes(tag._id)
-                            ? current.filter((id) => id !== tag._id)
-                            : [...current, tag._id],
-                        )
-                      }
-                    />
-                    <span className="tag-choice-copy">
-                      <strong>{tag.name}</strong>
-                      <small>{tag.description}</small>
-                    </span>
-                    <span className="tag-choice-indicator" aria-hidden="true">
-                      <Check size={15} strokeWidth={2.5} />
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            {topics.isPending ? (
+              <Loading />
+            ) : topics.error ? (
+              <>
+                <Alert>{errorText(topics.error)}</Alert>
+                <button
+                  className="button secondary"
+                  type="button"
+                  disabled={topics.isFetching}
+                  onClick={() => void topics.refetch()}
+                >
+                  Retry topics
+                </button>
+              </>
+            ) : topics.data.length === 0 ? (
+              <Alert>
+                No topics are available yet. A topic is required to publish a
+                question.
+              </Alert>
+            ) : (
+              <QuestionTopics
+                tags={topics.data}
+                selected={selected}
+                onChange={setSelected}
+                disabled={submitting}
+              />
+            )}
+            <p className="field-hint">
+              Choose at least one topic to publish your question.
+            </p>
             <button
               className="button"
-              disabled={!selected.length || submitting}
+              disabled={
+                !selected.length ||
+                submitting ||
+                topics.isPending ||
+                Boolean(topics.error)
+              }
             >
               {submitting ? 'Publishing…' : 'Publish question'}{' '}
               {!submitting && <ArrowRight size={18} aria-hidden="true" />}

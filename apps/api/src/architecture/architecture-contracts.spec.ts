@@ -61,6 +61,14 @@ import { LearningProgressController } from '../courses/controllers/learning-prog
 import { LearningController } from '../courses/controllers/learning.controller';
 import { MyLearningProgressController } from '../courses/controllers/my-learning-progress.controller';
 import { PaymentController } from '../courses/controllers/payment.controller';
+import { StudentReviewsController } from '../courses/controllers/student-reviews.controller';
+import { TutorAnalyticsController } from '../courses/controllers/tutor-analytics.controller';
+import {
+  CreateStudentReviewDto,
+  UpdateStudentReviewDto,
+  ListStudentReviewsQueryDto,
+} from '../courses/dto/student-review.dto';
+import { CourseStudentReviewSchema } from '../courses/schemas/course-student-review.schema';
 import { ListCoursesQueryDto } from '../courses/dto/course-query.dto';
 import {
   CourseDto,
@@ -109,7 +117,10 @@ function contractValue(value: unknown): unknown {
       Object.entries(value)
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([key, item]) => [
-          key.replace(/^[a-f\d]+(__customRouteArgs__:\d+)$/i, '[custom-param]$1'),
+          key.replace(
+            /^[a-f\d]+(__customRouteArgs__:\d+)$/i,
+            '[custom-param]$1',
+          ),
           contractValue(item),
         ]),
     );
@@ -180,6 +191,8 @@ describe('Architecture contracts captured before file movement', () => {
     MyLearningProgressController,
     EnrolmentController,
     PaymentController,
+    StudentReviewsController,
+    TutorAnalyticsController,
     HealthController,
     NotificationsController,
     RecommendationController,
@@ -215,6 +228,7 @@ describe('Architecture contracts captured before file movement', () => {
         LessonSchema,
         CourseModuleSchema,
         CourseSchema,
+        CourseStudentReviewSchema,
         EnrolmentSchema,
         PaymentSchema,
         MediaUploadSchema,
@@ -228,7 +242,7 @@ describe('Architecture contracts captured before file movement', () => {
         .filter(([, value]) => value instanceof Schema)
         .map(([name, value]) => [name, schemaContract(value as Schema)]),
     );
-    expect(Object.keys(contracts)).toHaveLength(20);
+    expect(Object.keys(contracts)).toHaveLength(21);
     expect(contracts).toMatchSnapshot();
   });
 
@@ -237,6 +251,9 @@ describe('Architecture contracts captured before file movement', () => {
       LessonDto,
       CourseModuleDto,
       CourseDto,
+      CreateStudentReviewDto,
+      UpdateStudentReviewDto,
+      ListStudentReviewsQueryDto,
       ProgressDto,
       ListCoursesQueryDto,
       UploadDto,
@@ -299,7 +316,7 @@ describe('Architecture contracts captured before file movement', () => {
         ];
       });
     contracts.sort((a, b) => a.name.localeCompare(b.name));
-    expect(contracts).toHaveLength(40);
+    expect(contracts).toHaveLength(43);
     expect(contracts).toMatchSnapshot();
   });
 });

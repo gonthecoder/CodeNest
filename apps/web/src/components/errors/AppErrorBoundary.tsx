@@ -17,19 +17,24 @@ export class AppErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.failed)
       return (
-        <main className="page" role="main">
+        <main className="container page" role="main">
           <section className="empty-state" role="alert">
             <div>
               <h1>Something went wrong.</h1>
               <p>Please refresh the page and try again.</p>
             </div>
-            <button
-              className="button primary"
-              type="button"
-              onClick={() => window.location.reload()}
-            >
-              Refresh page
-            </button>
+            <div className="action-row">
+              <button
+                className="button"
+                type="button"
+                onClick={() => window.location.reload()}
+              >
+                Refresh page
+              </button>
+              <a className="button secondary" href="/">
+                Return home
+              </a>
+            </div>
           </section>
         </main>
       );

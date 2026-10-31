@@ -1,0 +1,212 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProfilePage } from './ProfilePage';
+
+const mocks = vi.hoisted(() => ({ request: vi.fn(), setSession: vi.fn() }));
+const tag = {
+  _id: 'subject-1',
+  name: 'TypeScript',
+  description: 'Typed JavaScript',
+};
+const user = {
+  id: 'student-1',
+  displayName: 'Audit Learner',
+  email: 'learner@example.test',
+  emailVerified: true,
+  role: 'student',
+  followedTags: [tag._id],
+  skillLevel: 'beginner',
+  avatarUrl: 'https://example.test/avatar.png',
+};
+const overview = {
+  summary: {
+    enrolledCourses: 4,
+    completedLessons: 8,
+    averageProgress: 25,
+    followedSubjects: 1,
+  },
+  currentStudies: [],
+  followedSubjects: [tag],
+  suggestedSubjects: [],
+  assessments: {
+    attempts: [],
+    topicScores: [],
+    strengths: [],
+    developmentAreas: [],
+  },
+  contributions: {
+    questionCount: 0,
+    answerCount: 0,
+    acceptedAnswers: 0,
+    recent: [],
+  },
+};
+
+vi.mock('../../api', () => ({ request: mocks.request }));
+vi.mock('../../auth', () => ({
+  useAuth: () => ({ user, token: 'token', setSession: mocks.setSession }),
+}));
+vi.mock('../../components/layout/AppShell', () => ({
+  Page: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+}));
+vi.mock('../../components/ui/Modal', () => ({
+  Modal: ({ open, children }: { open: boolean; children: ReactNode }) =>
+    open ? <div role="dialog">{children}</div> : null,
+}));
+
+function renderProfile() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <ProfilePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+describe('profile feedback and recovery', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.request.mockImplementation(async (path: string) =>
+      path === '/tags' ? [tag] : overview,
+    );
+  });
+  afterEach(cleanup);
+
+  it('does not present unavailable learning evidence as zero or empty and can retry', async () => {
+    let failed = true;
+    mocks.request.mockImplementation(async (path: string) => {
+      if (path === '/tags') return [tag];
+      if (failed) throw new Error('Overview unavailable');
+      return overview;
+    });
+    renderProfile();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Overview unavailable',
+    );
+    expect(
+      screen.queryByRole('region', { name: 'Learning overview' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('No current studies')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('No assessment evidence yet'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Display name')).toBeEnabled();
+    failed = false;
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry learning overview' }),
+    );
+    expect(
+      await screen.findByRole('region', { name: 'Learning overview' }),
+    ).toHaveTextContent('4');
+  });
+
+  it('disables subject saving during loading and failure, then restores saved selection on retry', async () => {
+    let rejectTags!: (error: Error) => void;
+    const pending = new Promise((_, reject) => {
+      rejectTags = reject;
+    });
+    mocks.request.mockImplementation((path: string) =>
+      path === '/tags' ? pending : Promise.resolve(overview),
+    );
+    renderProfile();
+    const save = await screen.findByRole('button', {
+      name: 'Save learning interests',
+    });
+    expect(save).toBeDisabled();
+    expect(screen.getByText('Loading subjects…')).toBeInTheDocument();
+    rejectTags(new Error('Subjects unavailable'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your saved interests have not changed',
+    );
+    expect(save).toBeDisabled();
+    expect(mocks.request).not.toHaveBeenCalledWith(
+      '/me',
+      expect.anything(),
+      expect.anything(),
+    );
+    mocks.request.mockImplementation(async (path: string) =>
+      path === '/tags' ? [tag] : overview,
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry subjects' }),
+    );
+    expect(
+      await screen.findByRole('checkbox', { name: /TypeScript/ }),
+    ).toBeChecked();
+    expect(save).toBeEnabled();
+  });
+
+  it('keeps clear-data failure inside the dialog and preserves cached progress and form input until retry succeeds', async () => {
+    let failClear = true;
+    mocks.request.mockImplementation(async (path: string) => {
+      if (path === '/tags') return [tag];
+      if (path === '/me/learning-data/progress') {
+        if (failClear) throw new Error('Clear unavailable');
+        return { message: 'Progress reset.' };
+      }
+      return overview;
+    });
+    const client = renderProfile();
+    client.setQueryData(['learning-progress', user.id], { completed: 8 });
+    const institution = await screen.findByLabelText(
+      'Institution or organisation',
+    );
+    await userEvent.type(institution, 'Unsaved institution');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Reset progress' }),
+    );
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Confirm',
+      }),
+    );
+    expect(
+      await within(screen.getByRole('dialog')).findByRole('alert'),
+    ).toHaveTextContent('Clear unavailable');
+    expect(document.querySelector('.feedback-toast.error')).toBeNull();
+    expect(client.getQueryData(['learning-progress', user.id])).toEqual({
+      completed: 8,
+    });
+    expect(institution).toHaveValue('Unsaved institution');
+    failClear = false;
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Confirm',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(client.getQueryData(['learning-progress', user.id])).toBeUndefined();
+    expect(institution).toHaveValue('Unsaved institution');
+  });
+
+  it('explains public fields for learners and falls back to initials when an avatar fails', async () => {
+    renderProfile();
+    const avatar = screen.getByRole('img', { name: 'Audit Learner profile' });
+    fireEvent.error(avatar);
+    expect(
+      screen.queryByRole('img', { name: 'Audit Learner profile' }),
+    ).not.toBeInTheDocument();
+    expect(document.querySelector('.profile-avatar')).toHaveTextContent('A');
+    expect(
+      await screen.findByText(/Your name, role, photo, biography, institution/),
+    ).toHaveTextContent('learning interests remain private');
+  });
+});

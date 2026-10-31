@@ -1,4 +1,11 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -131,7 +138,10 @@ describe('NotificationBell', () => {
     expect(
       await screen.findByText('Alex Tutor answered your question'),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'Unread' }));
+    const unreadFilter = screen.getByRole('button', { name: 'Unread' });
+    expect(unreadFilter).toHaveAttribute('aria-pressed', 'false');
+    await user.click(unreadFilter);
+    expect(unreadFilter).toHaveAttribute('aria-pressed', 'true');
 
     await waitFor(() =>
       expect(mocks.request).toHaveBeenCalledWith(
@@ -170,6 +180,47 @@ describe('NotificationBell', () => {
     expect(
       await screen.findByRole('button', { name: 'Notifications' }),
     ).toBeInTheDocument();
+  });
+
+  it('retries a failed fetch and falls back to an initial for a broken actor avatar', async () => {
+    notificationItems = [
+      {
+        ...item,
+        actor: { ...item.actor!, avatarUrl: 'https://example.test/broken.png' },
+      },
+    ];
+    const request = mocks.request.getMockImplementation()!;
+    let failed = true;
+    mocks.request.mockImplementation((path: string) => {
+      if (path.startsWith('/notifications?') && failed)
+        return Promise.reject(new Error('Unavailable'));
+      return request(path);
+    });
+    renderBell();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /notifications, 3 unread/i }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Notifications could not be loaded.',
+    );
+    expect(screen.queryByText('No notifications yet.')).not.toBeInTheDocument();
+    failed = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByText(item.title);
+    const avatar = document.querySelector<HTMLImageElement>(
+      '.notification-avatar img',
+    )!;
+    fireEvent.error(avatar);
+    expect(document.querySelector('.notification-avatar img')).toBeNull();
+    expect(document.querySelector('.notification-avatar')).toHaveTextContent(
+      'A',
+    );
+    failed = true;
+    act(() => mocks.socketHandlers.get('connect')?.(item));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Notifications could not be loaded.',
+    );
+    expect(screen.getByText(item.title)).toBeVisible();
   });
 
   it('reloads a real-time notification and the server badge', async () => {
@@ -250,7 +301,7 @@ describe('NotificationBell', () => {
       await screen.findByRole('button', { name: /notifications, 3 unread/i }),
     );
     await screen.findByText(item.title);
-    await user.click(screen.getByRole('tab', { name: 'Unread' }));
+    await user.click(screen.getByRole('button', { name: 'Unread' }));
     notificationItems = [{ ...item, isRead: true }];
     unreadCount = 0;
     act(() => mocks.socketHandlers.get('connect')?.(item));
