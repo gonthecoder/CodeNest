@@ -25,6 +25,12 @@ import { TutorAnalyticsService } from '../courses/services/tutor-analytics.servi
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationPresenterService } from '../notifications/services/notification-presenter.service';
 import { RecommendationService } from '../recommendations/recommendation.service';
+import { CourseKnowledgeSchema } from '../learning-roadmap/schemas/course-knowledge.schema';
+import { CourseCatalogService } from '../learning-roadmap/course-catalog.service';
+import { CourseIndexService } from '../learning-roadmap/course-index.service';
+import { LearningSourcesService } from '../learning-roadmap/learning-sources.service';
+import { OllamaProvider } from '../learning-roadmap/ollama.provider';
+import { LearningContextService } from '../learning-roadmap/learning-context.service';
 import { UserSchema } from '../auth/schemas/user.schema';
 import { RefreshSessionSchema } from '../auth/schemas/refresh-session.schema';
 import { TagSchema } from '../database/schemas/tag.schema';
@@ -47,6 +53,7 @@ import { NotificationSchema } from '../notifications/schemas/notification.schema
 import { ObjectStorageService } from '../storage/object-storage.service';
 
 const registeredSchemas = {
+  CourseKnowledgeSchema,
   UserSchema,
   RefreshSessionSchema,
   TagSchema,
@@ -97,6 +104,7 @@ describe('Nest feature/provider wiring', () => {
         'Quiz',
         'QuizAttempt',
         'Notification',
+        'CourseKnowledge',
       ];
       expect(Object.keys(connection.models).sort()).toEqual([...names].sort());
       for (const name of names)
@@ -124,6 +132,11 @@ describe('Nest feature/provider wiring', () => {
         AssessmentAnalyticsService,
         QuestionGenerationService,
         RecommendationService,
+        LearningContextService,
+        CourseCatalogService,
+        CourseIndexService,
+        LearningSourcesService,
+        OllamaProvider,
         NotificationsService,
         NotificationPresenterService,
         ObjectStorageService,

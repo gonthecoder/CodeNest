@@ -12,6 +12,12 @@
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:e2e": "pnpm --filter @codenest/web test:e2e",
     "smoke:staging": "node scripts/check-staging.mjs",
+    "rag:phase0": "node --env-file=.env scripts/check-rag-phase0.mjs",
+    "rag:phase0:test": "node --test scripts/check-rag-phase0.test.mjs",
+    "rag:catalog:audit": "node --env-file=.env scripts/audit-rag-catalog.mjs",
+    "rag:catalog:test": "node --test scripts/audit-rag-catalog.test.mjs",
+    "rag:index": "pnpm --filter @codenest/api rag:index",
+    "rag:phase2": "node --env-file=.env scripts/check-rag-phase2.mjs",
     "migrate": "pnpm --filter @codenest/api migrate",
     "seed": "pnpm --filter @codenest/api seed"
   },

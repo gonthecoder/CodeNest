@@ -93,6 +93,7 @@ export class AuthService {
       tutorApproval: user.tutorApproval,
       followedTags: user.followedTags?.map(String) || [],
       skillLevel: user.skillLevel,
+      learningGoal: user.learningGoal || '',
       shortBio: user.shortBio || '',
       institution: user.institution || '',
       fieldOfStudy: user.fieldOfStudy || '',
@@ -483,8 +484,14 @@ export class AuthService {
         this.attempts.deleteMany({ studentId: userId }),
         this.notifications.clearAssessmentResults(userId),
       );
-    if (scope === 'subjects' || scope === 'all')
-      tasks.push(this.users.findByIdAndUpdate(userId, { followedTags: [] }));
+    tasks.push(
+      this.users.findByIdAndUpdate(userId, {
+        learningGoal: '',
+        ...(scope === 'subjects' || scope === 'all'
+          ? { followedTags: [] }
+          : {}),
+      }),
+    );
     await Promise.all(tasks);
     const messages = {
       progress: 'Course progress reset. Your enrolments are unchanged.',

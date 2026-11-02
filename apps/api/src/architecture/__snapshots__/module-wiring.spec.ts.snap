@@ -5,6 +5,7 @@ exports[`Nest feature/provider wiring compiles and initializes the real module g
   "Answer": "answers",
   "Comment": "comments",
   "Course": "courses",
+  "CourseKnowledge": "courseknowledges",
   "CourseProgress": "courseprogresses",
   "CourseStudentReview": "coursestudentreviews",
   "Enrolment": "enrolments",

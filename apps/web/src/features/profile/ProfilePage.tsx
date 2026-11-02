@@ -103,19 +103,19 @@ type ClearScope = 'progress' | 'assessments' | 'subjects' | 'all';
 const clearCopy: Record<ClearScope, { title: string; body: string }> = {
   progress: {
     title: 'Reset course progress?',
-    body: 'Lesson progress and watch history will be removed. Your course enrolments will remain active.',
+    body: 'Lesson progress, watch history, and your learning goal will be removed. Your course enrolments will remain active.',
   },
   assessments: {
     title: 'Clear assessment history?',
-    body: 'Your quiz attempts, topic-level assessment evidence, and quiz result notifications will be removed.',
+    body: 'Your quiz attempts, topic-level assessment evidence, quiz result notifications, and learning goal will be removed.',
   },
   subjects: {
     title: 'Clear followed subjects?',
-    body: 'All followed subjects will be removed from your learning preferences.',
+    body: 'All followed subjects and your learning goal will be removed from your learning preferences.',
   },
   all: {
     title: 'Clear all learning data?',
-    body: 'Course progress, assessment history, quiz result notifications, and followed subjects will be removed. Enrolments and public contributions will remain.',
+    body: 'Course progress, assessment history, quiz result notifications, followed subjects, and your learning goal will be removed. Enrolments and public contributions will remain.',
   },
 };
 
@@ -278,8 +278,14 @@ export function ProfilePage() {
       );
       if (clearScope === 'subjects' || clearScope === 'all') {
         setFollowed([]);
-        setSession(token || '', { ...user, followedTags: [] });
       }
+      setSession(token || '', {
+        ...user,
+        learningGoal: '',
+        ...(clearScope === 'subjects' || clearScope === 'all'
+          ? { followedTags: [] }
+          : {}),
+      });
       if (clearScope === 'assessments' || clearScope === 'all') {
         await Promise.all([
           queryClient.resetQueries({ queryKey: ['quiz-history'] }),
@@ -290,6 +296,7 @@ export function ProfilePage() {
       }
       await Promise.all([
         queryClient.resetQueries({ queryKey: ['profile-overview'] }),
+        queryClient.resetQueries({ queryKey: ['learning-context'] }),
         ...(clearScope === 'progress' || clearScope === 'all'
           ? [
               queryClient.resetQueries({ queryKey: ['learning-progress'] }),

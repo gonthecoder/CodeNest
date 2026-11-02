@@ -23,6 +23,7 @@ import * as enrolmentSchemas from '../courses/schemas/enrolment.schema';
 import * as lessonProgressSchemas from '../courses/schemas/lesson-progress.schema';
 import * as paymentSchemas from '../courses/schemas/payment.schema';
 import * as tagSchemas from '../database/schemas/tag.schema';
+import * as knowledgeSchemas from '../learning-roadmap/schemas/course-knowledge.schema';
 import * as mediaUploadSchemas from '../storage/schemas/media-upload.schema';
 
 describe('Canonical schema ownership and centralized model registration', () => {
@@ -44,6 +45,7 @@ describe('Canonical schema ownership and centralized model registration', () => 
   });
 
   it.each([
+    ['course knowledge schema', knowledgeSchemas] as const,
     ['shared types', sharedTypes] as const,
     ['notification types', notificationTypes] as const,
     ['notification schema', notificationSchemas] as const,
@@ -67,7 +69,7 @@ describe('Canonical schema ownership and centralized model registration', () => 
     ['quiz attempt schema', quizAttemptSchemas] as const,
   ])('registers the canonical runtime contracts from %s', (_name, source) => {
     expect(Object.keys(source).length).toBeGreaterThan(0);
-    expect(Object.keys(connection.models)).toHaveLength(19);
+    expect(Object.keys(connection.models)).toHaveLength(20);
     const registeredSchemas = Object.values(connection.models).map(
       (model) => model.schema,
     );

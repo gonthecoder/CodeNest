@@ -69,7 +69,9 @@ describe('AuthService profile data', () => {
       userId: 'student-1',
     });
     expect(attempts.deleteMany).not.toHaveBeenCalled();
-    expect(users.findByIdAndUpdate).not.toHaveBeenCalled();
+    expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
+      learningGoal: '',
+    });
   });
 
   it('clears each learning signal while preserving enrolments', async () => {
@@ -87,6 +89,7 @@ describe('AuthService profile data', () => {
     );
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
       followedTags: [],
+      learningGoal: '',
     });
   });
 
@@ -99,7 +102,9 @@ describe('AuthService profile data', () => {
       'student-1',
     );
     expect(progress.deleteMany).not.toHaveBeenCalled();
-    expect(users.findByIdAndUpdate).not.toHaveBeenCalled();
+    expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
+      learningGoal: '',
+    });
   });
 
   it('reports failed assessment deletion rather than claiming success', async () => {
@@ -109,6 +114,16 @@ describe('AuthService profile data', () => {
     await expect(
       service.clearLearningData('student-1', 'assessments'),
     ).rejects.toThrow('database unavailable');
+  });
+
+  it('clears the goal and followed subjects without removing progress or assessments', async () => {
+    await service.clearLearningData('student-1', 'subjects');
+    expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
+      followedTags: [],
+      learningGoal: '',
+    });
+    expect(progress.deleteMany).not.toHaveBeenCalled();
+    expect(attempts.deleteMany).not.toHaveBeenCalled();
   });
 
   it('normalizes expertise and maps followed subjects to the stored field', async () => {
@@ -124,6 +139,7 @@ describe('AuthService profile data', () => {
       tutorApproval: 'none',
       followedTags: ['tag-1', 'tag-2'],
       skillLevel: 'intermediate',
+      learningGoal: 'Build APIs',
       shortBio: '',
       institution: '',
       fieldOfStudy: '',
@@ -131,16 +147,19 @@ describe('AuthService profile data', () => {
       avatarPath: '',
     });
 
-    await service.updateProfile('student-1', {
+    const updated = await service.updateProfile('student-1', {
       followedTagIds: ['tag-1', 'tag-2'],
       areasOfExpertise: [' TypeScript ', 'TypeScript', 'Testing'],
+      learningGoal: 'Build APIs',
     });
+    expect(updated.learningGoal).toBe('Build APIs');
 
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
       'student-1',
       {
         followedTags: ['tag-1', 'tag-2'],
         areasOfExpertise: ['TypeScript', 'Testing'],
+        learningGoal: 'Build APIs',
       },
       { new: true },
     );
@@ -200,6 +219,7 @@ describe('AuthService profile data', () => {
         fieldOfStudy: 'Computer Science',
         areasOfExpertise: ['TypeScript'],
         avatarPath: '',
+        learningGoal: 'Private goal',
       });
       jest
         .spyOn(
@@ -223,6 +243,7 @@ describe('AuthService profile data', () => {
       expect(result).not.toHaveProperty('email');
       expect(result).not.toHaveProperty('followedTags');
       expect(result).not.toHaveProperty('skillLevel');
+      expect(result).not.toHaveProperty('learningGoal');
       expect(result.courses).toEqual([]);
       expect(courses.find).not.toHaveBeenCalled();
     },

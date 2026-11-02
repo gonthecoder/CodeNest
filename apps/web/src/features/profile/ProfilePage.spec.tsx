@@ -27,6 +27,7 @@ const user = {
   role: 'student',
   followedTags: [tag._id],
   skillLevel: 'beginner',
+  learningGoal: 'Build Node.js APIs',
   avatarUrl: 'https://example.test/avatar.png',
 };
 const overview = {
@@ -164,6 +165,9 @@ describe('profile feedback and recovery', () => {
     });
     const client = renderProfile();
     client.setQueryData(['learning-progress', user.id], { completed: 8 });
+    client.setQueryData(['learning-context', user.id], {
+      goal: user.learningGoal,
+    });
     const institution = await screen.findByLabelText(
       'Institution or organisation',
     );
@@ -184,6 +188,10 @@ describe('profile feedback and recovery', () => {
       completed: 8,
     });
     expect(institution).toHaveValue('Unsaved institution');
+    expect(mocks.setSession).not.toHaveBeenCalled();
+    expect(client.getQueryData(['learning-context', user.id])).toEqual({
+      goal: user.learningGoal,
+    });
     failClear = false;
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
@@ -194,6 +202,11 @@ describe('profile feedback and recovery', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(client.getQueryData(['learning-progress', user.id])).toBeUndefined();
+    expect(client.getQueryData(['learning-context', user.id])).toBeUndefined();
+    expect(mocks.setSession).toHaveBeenCalledWith(
+      'token',
+      expect.objectContaining({ learningGoal: '', followedTags: [tag._id] }),
+    );
     expect(institution).toHaveValue('Unsaved institution');
   });
 

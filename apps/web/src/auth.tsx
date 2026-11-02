@@ -21,6 +21,7 @@ export type User = {
   tutorApproval: string;
   followedTags: string[];
   skillLevel: 'beginner' | 'intermediate' | 'advanced';
+  learningGoal?: string;
   shortBio: string;
   institution: string;
   fieldOfStudy: string;

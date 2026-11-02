@@ -1507,6 +1507,49 @@ exports[`Architecture contracts captured before file movement preserves [Functio
 }
 `;
 
+exports[`Architecture contracts captured before file movement preserves [Function LearningContextController] route, validation, authorization and Swagger metadata: LearningContextController 1`] = `
+{
+  "controller": {
+    "__controller__": true,
+    "__guards__": [
+      "[Function JwtAuthGuard]",
+    ],
+    "__version__": undefined,
+    "host": undefined,
+    "path": "me/learning-context",
+    "scope:options": undefined,
+    "swagger/apiSecurity": [
+      {
+        "bearer": [],
+      },
+    ],
+    "swagger/apiUseTags": [
+      "learning-roadmap",
+    ],
+  },
+  "handlers": [
+    {
+      "handler": {
+        "method": 0,
+        "path": "/",
+      },
+      "name": "get",
+      "parameters": {
+        "__routeArguments__": {
+          "[custom-param]__customRouteArgs__:0": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+  ],
+  "name": "LearningContextController",
+}
+`;
+
 exports[`Architecture contracts captured before file movement preserves [Function LearningController] route, validation, authorization and Swagger metadata: LearningController 1`] = `
 {
   "controller": {
@@ -2247,6 +2290,55 @@ exports[`Architecture contracts captured before file movement preserves [Functio
     },
   ],
   "name": "LearningProgressController",
+}
+`;
+
+exports[`Architecture contracts captured before file movement preserves [Function LearningSourcesController] route, validation, authorization and Swagger metadata: LearningSourcesController 1`] = `
+{
+  "controller": {
+    "__controller__": true,
+    "__guards__": [
+      "[Function JwtAuthGuard]",
+    ],
+    "__version__": undefined,
+    "host": undefined,
+    "path": "me/learning-sources",
+    "scope:options": undefined,
+    "swagger/apiSecurity": [
+      {
+        "bearer": [],
+      },
+    ],
+    "swagger/apiUseTags": [
+      "learning-roadmap",
+    ],
+  },
+  "handlers": [
+    {
+      "handler": {
+        "__httpCode__": 200,
+        "method": 1,
+        "path": "/",
+      },
+      "name": "retrieve",
+      "parameters": {
+        "__routeArguments__": {
+          "3:1": {
+            "data": undefined,
+            "index": 1,
+            "pipes": [],
+          },
+          "[custom-param]__customRouteArgs__:0": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+  ],
+  "name": "LearningSourcesController",
 }
 `;
 
@@ -3269,6 +3361,184 @@ exports[`Architecture contracts captured before file movement preserves all sche
               "visible",
               "hidden",
             ],
+          },
+        ],
+      },
+      "updatedAt": {
+        "instance": "Date",
+        "nested": undefined,
+        "options": {
+          "type": "[Function Date]",
+        },
+        "validators": [],
+      },
+    },
+  },
+  "CourseKnowledgeSchema": {
+    "indexes": [
+      [
+        {
+          "courseId": 1,
+        },
+        {
+          "background": true,
+          "unique": true,
+        },
+      ],
+    ],
+    "options": {
+      "_id": true,
+      "autoIndex": null,
+      "bufferCommands": true,
+      "capped": false,
+      "discriminatorKey": "__t",
+      "id": true,
+      "minimize": true,
+      "optimisticConcurrency": false,
+      "read": null,
+      "shardKey": null,
+      "strict": true,
+      "strictQuery": false,
+      "timestamps": true,
+      "typeKey": "type",
+      "validateBeforeSave": true,
+      "validateModifiedOnly": false,
+      "versionKey": "__v",
+    },
+    "paths": {
+      "_id": {
+        "instance": "ObjectId",
+        "nested": undefined,
+        "options": {
+          "auto": true,
+          "type": "ObjectId",
+        },
+        "validators": [],
+      },
+      "courseId": {
+        "instance": "ObjectId",
+        "nested": undefined,
+        "options": {
+          "ref": "Course",
+          "required": true,
+          "type": "[Function SchemaObjectId]",
+        },
+        "validators": [
+          {
+            "message": "Path \`{PATH}\` is required.",
+            "type": "required",
+            "value": undefined,
+          },
+        ],
+      },
+      "createdAt": {
+        "instance": "Date",
+        "nested": undefined,
+        "options": {
+          "immutable": true,
+          "type": "[Function Date]",
+        },
+        "validators": [],
+      },
+      "dimensions": {
+        "instance": "Number",
+        "nested": undefined,
+        "options": {
+          "max": 8192,
+          "min": 1,
+          "required": true,
+          "type": "[Function Number]",
+        },
+        "validators": [
+          {
+            "message": "Path \`{PATH}\` is required.",
+            "type": "required",
+            "value": undefined,
+          },
+          {
+            "message": "Path \`{PATH}\` ({VALUE}) is less than minimum allowed value (1).",
+            "type": "min",
+            "value": undefined,
+          },
+          {
+            "message": "Path \`{PATH}\` ({VALUE}) is more than maximum allowed value (8192).",
+            "type": "max",
+            "value": undefined,
+          },
+        ],
+      },
+      "embedding": {
+        "instance": "Array",
+        "nested": undefined,
+        "options": {
+          "required": true,
+          "select": false,
+          "type": [
+            "[Function Number]",
+          ],
+        },
+        "validators": [
+          {
+            "message": "Path \`{PATH}\` is required.",
+            "type": "required",
+            "value": undefined,
+          },
+        ],
+      },
+      "metadataHash": {
+        "instance": "String",
+        "nested": undefined,
+        "options": {
+          "match": "/^[a-f\\d]{64}$/",
+          "required": true,
+          "type": "[Function String]",
+        },
+        "validators": [
+          {
+            "message": "Path \`{PATH}\` is required.",
+            "type": "required",
+            "value": undefined,
+          },
+          {
+            "message": "Path \`{PATH}\` is invalid ({VALUE}).",
+            "type": "regexp",
+            "value": undefined,
+          },
+        ],
+      },
+      "spaceKey": {
+        "instance": "String",
+        "nested": undefined,
+        "options": {
+          "required": true,
+          "type": "[Function String]",
+        },
+        "validators": [
+          {
+            "message": "Path \`{PATH}\` is required.",
+            "type": "required",
+            "value": undefined,
+          },
+        ],
+      },
+      "text": {
+        "instance": "String",
+        "nested": undefined,
+        "options": {
+          "maxlength": 2400,
+          "required": true,
+          "type": "[Function String]",
+        },
+        "validators": [
+          {
+            "message": "Path \`{PATH}\` is required.",
+            "type": "required",
+            "value": undefined,
+          },
+          {
+            "message": "[Function function(props, doc) { if (typeof msg === 'function') { return MongooseError.ValidatorError.prototype.formatMessage(msg, props, doc); } if (typeof msg === 'string' && typeof props.value === 'string' && props.value.length > 30) { props = Object.assign({}, props, { value: props.value.slice(0, 30) + '...' }); } return MongooseError.ValidatorError.prototype.formatMessage(msg, props, doc); }]",
+            "type": "maxlength",
+            "value": undefined,
           },
         ],
       },
@@ -7201,6 +7471,23 @@ exports[`Architecture contracts captured before file movement preserves all sche
           },
         ],
       },
+      "learningGoal": {
+        "instance": "String",
+        "nested": undefined,
+        "options": {
+          "default": "",
+          "maxlength": 500,
+          "trim": true,
+          "type": "[Function String]",
+        },
+        "validators": [
+          {
+            "message": "[Function function(props, doc) { if (typeof msg === 'function') { return MongooseError.ValidatorError.prototype.formatMessage(msg, props, doc); } if (typeof msg === 'string' && typeof props.value === 'string' && props.value.length > 30) { props = Object.assign({}, props, { value: props.value.slice(0, 30) + '...' }); } return MongooseError.ValidatorError.prototype.formatMessage(msg, props, doc); }]",
+            "type": "maxlength",
+            "value": undefined,
+          },
+        ],
+      },
       "passwordHash": {
         "instance": "String",
         "nested": undefined,
@@ -8254,6 +8541,48 @@ exports[`Architecture contracts captured before file movement preserves every DT
   },
   {
     "defaults": {
+      "query": undefined,
+    },
+    "name": "LearningSourcesDto",
+    "validations": [
+      {
+        "constraints": [
+          1000,
+        ],
+        "each": false,
+        "name": "maxLength",
+        "property": "query",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          1,
+        ],
+        "each": false,
+        "name": "minLength",
+        "property": "query",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isString",
+        "property": "query",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (_object, value) => value !== undefined]",
+        ],
+        "each": false,
+        "name": undefined,
+        "property": "query",
+        "type": "conditionalValidation",
+      },
+    ],
+  },
+  {
+    "defaults": {
       "completed": undefined,
     },
     "name": "LessonCompletionDto",
@@ -9134,6 +9463,7 @@ exports[`Architecture contracts captured before file movement preserves every DT
       "fieldOfStudy": undefined,
       "followedTagIds": undefined,
       "institution": undefined,
+      "learningGoal": undefined,
       "shortBio": undefined,
       "skillLevel": undefined,
     },
@@ -9185,6 +9515,31 @@ exports[`Architecture contracts captured before file movement preserves every DT
         "each": false,
         "name": "isOptional",
         "property": "skillLevel",
+        "type": "conditionalValidation",
+      },
+      {
+        "constraints": [
+          500,
+        ],
+        "each": false,
+        "name": "maxLength",
+        "property": "learningGoal",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isString",
+        "property": "learningGoal",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (_object, value) => value !== undefined]",
+        ],
+        "each": false,
+        "name": undefined,
+        "property": "learningGoal",
         "type": "conditionalValidation",
       },
       {

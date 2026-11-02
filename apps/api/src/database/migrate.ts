@@ -16,6 +16,7 @@ import { learningProgressTrackingMigration } from './migrations/011-learning-pro
 import { quizHistoryMigration } from './migrations/012-quiz-history';
 import { courseStudentReviewsMigration } from './migrations/013-course-student-reviews';
 import { tutorAnalyticsIndexesMigration } from './migrations/014-tutor-analytics-indexes';
+import { courseKnowledgeMigration } from './migrations/015-course-knowledge';
 
 const migrations = [
   baselineMigration,
@@ -32,6 +33,7 @@ const migrations = [
   quizHistoryMigration,
   courseStudentReviewsMigration,
   tutorAnalyticsIndexesMigration,
+  courseKnowledgeMigration,
 ];
 
 async function migrate() {

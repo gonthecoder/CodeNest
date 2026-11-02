@@ -46,6 +46,10 @@ import {
   MediaUploadSchema,
 } from '../storage/schemas/media-upload.schema';
 import { Tag, TagSchema } from './schemas/tag.schema';
+import {
+  CourseKnowledge,
+  CourseKnowledgeSchema,
+} from '../learning-roadmap/schemas/course-knowledge.schema';
 
 const models = [
   { name: User.name, schema: UserSchema },
@@ -67,6 +71,7 @@ const models = [
   { name: Quiz.name, schema: QuizSchema },
   { name: QuizAttempt.name, schema: QuizAttemptSchema },
   { name: Notification.name, schema: NotificationSchema },
+  { name: CourseKnowledge.name, schema: CourseKnowledgeSchema },
 ];
 
 @Module({
