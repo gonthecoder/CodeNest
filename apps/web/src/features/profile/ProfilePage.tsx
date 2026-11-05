@@ -103,19 +103,19 @@ type ClearScope = 'progress' | 'assessments' | 'subjects' | 'all';
 const clearCopy: Record<ClearScope, { title: string; body: string }> = {
   progress: {
     title: 'Reset course progress?',
-    body: 'Lesson progress, watch history, and your learning goal will be removed. Your course enrolments will remain active.',
+    body: 'Lesson progress, watch history, your learning goal, chat history, and personalized roadmap will be removed. Your course enrolments will remain active.',
   },
   assessments: {
     title: 'Clear assessment history?',
-    body: 'Your quiz attempts, topic-level assessment evidence, quiz result notifications, and learning goal will be removed.',
+    body: 'Your quiz attempts, topic-level assessment evidence, quiz result notifications, learning goal, chat history, and personalized roadmap will be removed.',
   },
   subjects: {
     title: 'Clear followed subjects?',
-    body: 'All followed subjects and your learning goal will be removed from your learning preferences.',
+    body: 'All followed subjects, your learning goal, chat history, and personalized roadmap will be removed from your learning preferences.',
   },
   all: {
     title: 'Clear all learning data?',
-    body: 'Course progress, assessment history, quiz result notifications, followed subjects, and your learning goal will be removed. Enrolments and public contributions will remain.',
+    body: 'Course progress, assessment history, quiz result notifications, followed subjects, your learning goal, chat history, and personalized roadmap will be removed. Enrolments and public contributions will remain.',
   },
 };
 
@@ -297,6 +297,8 @@ export function ProfilePage() {
       await Promise.all([
         queryClient.resetQueries({ queryKey: ['profile-overview'] }),
         queryClient.resetQueries({ queryKey: ['learning-context'] }),
+        queryClient.resetQueries({ queryKey: ['learning-chat'] }),
+        queryClient.resetQueries({ queryKey: ['learning-roadmap'] }),
         ...(clearScope === 'progress' || clearScope === 'all'
           ? [
               queryClient.resetQueries({ queryKey: ['learning-progress'] }),

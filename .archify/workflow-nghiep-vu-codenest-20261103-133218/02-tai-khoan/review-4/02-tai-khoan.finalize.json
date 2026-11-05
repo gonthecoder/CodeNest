@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-03T06:57:49.504Z",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+    "sha256": "d8e9287d7eb8f16cf3b01171c8fa23dce4ec19574808e8feb439489c58108aa7",
+    "bytes": 17320
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\02-tai-khoan.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\nvm4w\\nodejs\\node.exe",
+        "C:\\Users\\Admin\\AppData\\Local\\Temp\\codenest-archify-20261103\\package\\archify\\bin\\archify.mjs",
+        "deliver",
+        "workflow",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\02-tai-khoan.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\CodeNest",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "7289fc22-580f-45ea-823e-37e572631659",
+        "stage": "render",
+        "type": "workflow",
+        "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\02-tai-khoan.html",
+        "error": "Workflow edge \"send-delivery\" cannot satisfy route preset \"straight\": candidate violates placed edge-label clearance.",
+        "diagnostics": [
+          {
+            "code": "workflow/route-preset-conflict",
+            "severity": "error",
+            "message": "Workflow edge \"send-delivery\" cannot satisfy route preset \"straight\": candidate violates placed edge-label clearance.",
+            "subject": {
+              "diagramType": "workflow",
+              "edge": "send-delivery",
+              "from": "send",
+              "to": "delivery",
+              "route": "straight"
+            },
+            "evidence": {
+              "invariant": "placed edge-label clearance",
+              "conflictType": "route-label",
+              "candidateEdge": {
+                "edge": "send-delivery",
+                "from": "send",
+                "to": "delivery",
+                "path": "/edges/3"
+              },
+              "otherEdge": {
+                "edge": "delivery-send",
+                "from": "delivery",
+                "to": "send",
+                "path": "/edges/4"
+              },
+              "candidateLabel": {
+                "label": "Gửi thất bại",
+                "rect": {
+                  "x": 386.2,
+                  "y": 180,
+                  "width": 67.6,
+                  "height": 14
+                }
+              },
+              "otherLabel": {
+                "label": "Người dùng gửi lại",
+                "rect": {
+                  "x": 264.6,
+                  "y": 181,
+                  "width": 96.39999999999999,
+                  "height": 14
+                }
+              },
+              "segment": {
+                "edge": "candidate",
+                "index": 0,
+                "from": [
+                  342.8,
+                  145
+                ],
+                "to": [
+                  342.8,
+                  217
+                ]
+              },
+              "measuredClearancePx": 0,
+              "requiredClearancePx": 4,
+              "attemptedCandidateFamily": "straight",
+              "points": [
+                [
+                  342.8,
+                  145
+                ],
+                [
+                  342.8,
+                  217
+                ]
+              ],
+              "fromSide": "bottom",
+              "toSide": "top",
+              "requiredEndpointStubPx": 8,
+              "requiredInteriorSegmentPx": 16,
+              "requiredDirectClearancePx": 28
+            },
+            "supportedFixes": []
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "workflow/route-preset-conflict",
+      "severity": "error",
+      "message": "Workflow edge \"send-delivery\" cannot satisfy route preset \"straight\": candidate violates placed edge-label clearance.",
+      "subject": {
+        "diagramType": "workflow",
+        "edge": "send-delivery",
+        "from": "send",
+        "to": "delivery",
+        "route": "straight"
+      },
+      "evidence": {
+        "invariant": "placed edge-label clearance",
+        "conflictType": "route-label",
+        "candidateEdge": {
+          "edge": "send-delivery",
+          "from": "send",
+          "to": "delivery",
+          "path": "/edges/3"
+        },
+        "otherEdge": {
+          "edge": "delivery-send",
+          "from": "delivery",
+          "to": "send",
+          "path": "/edges/4"
+        },
+        "candidateLabel": {
+          "label": "Gửi thất bại",
+          "rect": {
+            "x": 386.2,
+            "y": 180,
+            "width": 67.6,
+            "height": 14
+          }
+        },
+        "otherLabel": {
+          "label": "Người dùng gửi lại",
+          "rect": {
+            "x": 264.6,
+            "y": 181,
+            "width": 96.39999999999999,
+            "height": 14
+          }
+        },
+        "segment": {
+          "edge": "candidate",
+          "index": 0,
+          "from": [
+            342.8,
+            145
+          ],
+          "to": [
+            342.8,
+            217
+          ]
+        },
+        "measuredClearancePx": 0,
+        "requiredClearancePx": 4,
+        "attemptedCandidateFamily": "straight",
+        "points": [
+          [
+            342.8,
+            145
+          ],
+          [
+            342.8,
+            217
+          ]
+        ],
+        "fromSide": "bottom",
+        "toSide": "top",
+        "requiredEndpointStubPx": 8,
+        "requiredInteriorSegmentPx": 16,
+        "requiredDirectClearancePx": 28
+      },
+      "supportedFixes": []
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\review-4\\02-tai-khoan.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\review-4\\02-tai-khoan.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-03T06:58:17.305Z",
+  "durationMs": 27800,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-03T06:57:49.504Z",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+    "sha256": "4da3c8f37b05edf3ce56fa40ac8d350ddfb005321ea225f53785f4fd5473b76d",
+    "bytes": 17346
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\nvm4w\\nodejs\\node.exe",
+        "C:\\Users\\Admin\\AppData\\Local\\Temp\\codenest-archify-20261103\\package\\archify\\bin\\archify.mjs",
+        "deliver",
+        "workflow",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\CodeNest",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "13dd076f-d246-4fe8-9d55-c2d5d8b9c3b8",
+        "stage": "render",
+        "type": "workflow",
+        "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html",
+        "error": "Workflow layout validation failed:\n- [composition/ambiguous-corridor] showcase workflow edges[10] id \"commit-access\" \"commit\" -> \"access\" shares a 42px corridor with edges[17] id \"webhook-replayed\" \"webhook\" -> \"replayed\" at [1397, 449] -> [1397, 491] (segments 1 and 2; minimum 8px) — adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge.",
+        "diagnostics": [
+          {
+            "code": "composition/ambiguous-corridor",
+            "severity": "error",
+            "message": "[composition/ambiguous-corridor] showcase workflow edges[10] id \"commit-access\" \"commit\" -> \"access\" shares a 42px corridor with edges[17] id \"webhook-replayed\" \"webhook\" -> \"replayed\" at [1397, 449] -> [1397, 491] (segments 1 and 2; minimum 8px) — adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge.",
+            "subject": {
+              "diagramType": "workflow",
+              "collection": "edges",
+              "index": 10,
+              "id": "commit-access",
+              "from": "commit",
+              "to": "access"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "workflow",
+                "collection": "edges",
+                "index": 17,
+                "id": "webhook-replayed",
+                "from": "webhook",
+                "to": "replayed"
+              },
+              "overlapLengthPx": 42,
+              "minimumPx": 8,
+              "from": [
+                1397,
+                449
+              ],
+              "to": [
+                1397,
+                491
+              ],
+              "segmentIndex": 1,
+              "otherSegmentIndex": 2
+            },
+            "supportedFixes": [
+              "adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge"
+            ]
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "composition/ambiguous-corridor",
+      "severity": "error",
+      "message": "[composition/ambiguous-corridor] showcase workflow edges[10] id \"commit-access\" \"commit\" -> \"access\" shares a 42px corridor with edges[17] id \"webhook-replayed\" \"webhook\" -> \"replayed\" at [1397, 449] -> [1397, 491] (segments 1 and 2; minimum 8px) — adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge.",
+      "subject": {
+        "diagramType": "workflow",
+        "collection": "edges",
+        "index": 10,
+        "id": "commit-access",
+        "from": "commit",
+        "to": "access"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "workflow",
+          "collection": "edges",
+          "index": 17,
+          "id": "webhook-replayed",
+          "from": "webhook",
+          "to": "replayed"
+        },
+        "overlapLengthPx": 42,
+        "minimumPx": 8,
+        "from": [
+          1397,
+          449
+        ],
+        "to": [
+          1397,
+          491
+        ],
+        "segmentIndex": 1,
+        "otherSegmentIndex": 2
+      },
+      "supportedFixes": [
+        "adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\review-4\\03-ghi-danh-hoc-tap.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\review-4\\03-ghi-danh-hoc-tap.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-03T06:57:59.493Z",
+  "durationMs": 9988,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+    "sha256": "4da3c8f37b05edf3ce56fa40ac8d350ddfb005321ea225f53785f4fd5473b76d",
+    "bytes": 17346
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html"
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "composition/ambiguous-corridor",
+      "severity": "error",
+      "message": "[composition/ambiguous-corridor] showcase workflow edges[10] id \"commit-access\" \"commit\" -> \"access\" shares a 42px corridor with edges[17] id \"webhook-replayed\" \"webhook\" -> \"replayed\" at [1397, 449] -> [1397, 491] (segments 1 and 2; minimum 8px) — adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge.",
+      "subject": {
+        "diagramType": "workflow",
+        "collection": "edges",
+        "index": 10,
+        "id": "commit-access",
+        "from": "commit",
+        "to": "access"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "workflow",
+          "collection": "edges",
+          "index": 17,
+          "id": "webhook-replayed",
+          "from": "webhook",
+          "to": "replayed"
+        },
+        "overlapLengthPx": 42,
+        "minimumPx": 8,
+        "from": [
+          1397,
+          449
+        ],
+        "to": [
+          1397,
+          491
+        ],
+        "segmentIndex": 1,
+        "otherSegmentIndex": 2
+      },
+      "supportedFixes": [
+        "adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\review-4\\03-ghi-danh-hoc-tap.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\review-4\\03-ghi-danh-hoc-tap.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 9988,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+    "constraint": "Preserve unaffected semantics and geometry; apply each diagnostic's supportedFixes, or the fix its message names, and do not replace the whole candidate.",
+    "then": "finalize-once"
+  }
+}

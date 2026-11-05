@@ -101,6 +101,15 @@ import { NotificationQueryDto } from '../notifications/dto/notification-query.dt
 import { NotificationsController } from '../notifications/notifications.controller';
 import { NotificationSchema } from '../notifications/schemas/notification.schema';
 import { RecommendationController } from '../recommendations/recommendation.controller';
+import { LearningChatController } from '../learning-roadmap/learning-chat.controller';
+import { LearningRoadmapController } from '../learning-roadmap/learning-roadmap.controller';
+import { LearningRoadmapSchema } from '../learning-roadmap/schemas/learning-roadmap.schema';
+import { LearningMessageSchema } from '../learning-roadmap/schemas/learning-message.schema';
+import {
+  AssistantRevisionDto,
+  SendLearningMessageDto,
+  LearningMessagesQueryDto,
+} from '../learning-roadmap/learning-assistant.dto';
 import { CourseKnowledgeSchema } from '../learning-roadmap/schemas/course-knowledge.schema';
 import { LearningSourcesController } from '../learning-roadmap/learning-sources.controller';
 import { LearningSourcesDto } from '../learning-roadmap/learning-sources.dto';
@@ -202,6 +211,8 @@ describe('Architecture contracts captured before file movement', () => {
     RecommendationController,
     LearningContextController,
     LearningSourcesController,
+    LearningChatController,
+    LearningRoadmapController,
   ])(
     'preserves %p route, validation, authorization and Swagger metadata',
     (controller) => {
@@ -245,11 +256,13 @@ describe('Architecture contracts captured before file movement', () => {
         QuizAttemptSchema,
         NotificationSchema,
         CourseKnowledgeSchema,
+        LearningRoadmapSchema,
+        LearningMessageSchema,
       })
         .filter(([, value]) => value instanceof Schema)
         .map(([name, value]) => [name, schemaContract(value as Schema)]),
     );
-    expect(Object.keys(contracts)).toHaveLength(22);
+    expect(Object.keys(contracts)).toHaveLength(24);
     expect(contracts).toMatchSnapshot();
   });
 
@@ -277,6 +290,9 @@ describe('Architecture contracts captured before file movement', () => {
       GoogleStartDto,
       ProfileDto,
       LearningSourcesDto,
+      AssistantRevisionDto,
+      SendLearningMessageDto,
+      LearningMessagesQueryDto,
       AvatarUploadDto,
       AvatarConfirmDto,
       QuestionDto,
@@ -324,7 +340,7 @@ describe('Architecture contracts captured before file movement', () => {
         ];
       });
     contracts.sort((a, b) => a.name.localeCompare(b.name));
-    expect(contracts).toHaveLength(44);
+    expect(contracts).toHaveLength(47);
     expect(contracts).toMatchSnapshot();
   });
 });

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "7c0d8aa9-f9d2-4cc8-b186-4aede8e82ca3",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\04-giang-vien-duyet-khoa\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\04-giang-vien-duyet-khoa\\04-giang-vien-duyet-khoa.html",
+  "specification": {
+    "sha256": "98beae985365f4b8e042ed21e5d5b4657b8b2c8c847e3ca937142fe49deb81c3",
+    "bytes": 12518
+  },
+  "artifact": {
+    "sha256": "8e7689fff30a89529a86ab9767b6eb9b4e91d3ba2a388f8b443478358f56a0f2",
+    "bytes": 859526
+  }
+}

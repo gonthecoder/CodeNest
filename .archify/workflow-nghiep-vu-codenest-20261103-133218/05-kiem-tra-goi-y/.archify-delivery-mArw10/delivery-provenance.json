@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "c767cb67-a328-4773-b064-d5b8208bbc26",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+  "specification": {
+    "sha256": "df7a4873596b3bc9c159320655f228d854e50cca8ee5c2561f6b73cec0140a51",
+    "bytes": 16852
+  },
+  "artifact": {
+    "sha256": "da6fcb3001b6473f3b2909271e37495e2fe86537b82e30dca3171e718d355f99",
+    "bytes": 877074
+  }
+}

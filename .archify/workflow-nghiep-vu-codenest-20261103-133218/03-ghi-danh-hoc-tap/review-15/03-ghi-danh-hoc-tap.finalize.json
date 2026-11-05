@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-03T07:24:27.719Z",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+    "sha256": "cfcd271803da2ce333cbf2d67ba743458c25ab69b118b87684d0bd5d077e8989",
+    "bytes": 14776
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\nvm4w\\nodejs\\node.exe",
+        "C:\\Users\\Admin\\AppData\\Local\\Temp\\codenest-archify-20261103\\package\\archify\\bin\\archify.mjs",
+        "deliver",
+        "workflow",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\CodeNest",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "41372d93-1387-4066-9af1-13da3790d46f",
+        "stage": "render",
+        "type": "workflow",
+        "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html",
+        "error": "Workflow edge \"access-noaccess\" cannot satisfy route preset \"straight\": candidate violates placed edge-label clearance.",
+        "diagnostics": [
+          {
+            "code": "workflow/route-preset-conflict",
+            "severity": "error",
+            "message": "Workflow edge \"access-noaccess\" cannot satisfy route preset \"straight\": candidate violates placed edge-label clearance.",
+            "subject": {
+              "diagramType": "workflow",
+              "edge": "access-noaccess",
+              "from": "access",
+              "to": "noaccess",
+              "route": "straight"
+            },
+            "evidence": {
+              "invariant": "placed edge-label clearance",
+              "conflictType": "label-route",
+              "candidateEdge": {
+                "edge": "access-noaccess",
+                "from": "access",
+                "to": "noaccess",
+                "path": "/edges/16"
+              },
+              "otherEdge": {
+                "edge": "commit-access",
+                "from": "commit",
+                "to": "access",
+                "path": "/edges/9"
+              },
+              "candidateLabel": {
+                "label": "Không đủ điều kiện",
+                "rect": {
+                  "x": 639,
+                  "y": 171,
+                  "width": 96.39999999999999,
+                  "height": 14
+                }
+              },
+              "segment": {
+                "edge": "other",
+                "index": 2,
+                "from": [
+                  687.2,
+                  204
+                ],
+                "to": [
+                  687.2,
+                  145
+                ]
+              },
+              "measuredClearancePx": 0,
+              "requiredClearancePx": 4,
+              "attemptedCandidateFamily": "straight",
+              "points": [
+                [
+                  687.2,
+                  145
+                ],
+                [
+                  687.2,
+                  217
+                ]
+              ],
+              "fromSide": "bottom",
+              "toSide": "top",
+              "requiredEndpointStubPx": 8,
+              "requiredInteriorSegmentPx": 16,
+              "requiredDirectClearancePx": 28
+            },
+            "supportedFixes": []
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "workflow/route-preset-conflict",
+      "severity": "error",
+      "message": "Workflow edge \"access-noaccess\" cannot satisfy route preset \"straight\": candidate violates placed edge-label clearance.",
+      "subject": {
+        "diagramType": "workflow",
+        "edge": "access-noaccess",
+        "from": "access",
+        "to": "noaccess",
+        "route": "straight"
+      },
+      "evidence": {
+        "invariant": "placed edge-label clearance",
+        "conflictType": "label-route",
+        "candidateEdge": {
+          "edge": "access-noaccess",
+          "from": "access",
+          "to": "noaccess",
+          "path": "/edges/16"
+        },
+        "otherEdge": {
+          "edge": "commit-access",
+          "from": "commit",
+          "to": "access",
+          "path": "/edges/9"
+        },
+        "candidateLabel": {
+          "label": "Không đủ điều kiện",
+          "rect": {
+            "x": 639,
+            "y": 171,
+            "width": 96.39999999999999,
+            "height": 14
+          }
+        },
+        "segment": {
+          "edge": "other",
+          "index": 2,
+          "from": [
+            687.2,
+            204
+          ],
+          "to": [
+            687.2,
+            145
+          ]
+        },
+        "measuredClearancePx": 0,
+        "requiredClearancePx": 4,
+        "attemptedCandidateFamily": "straight",
+        "points": [
+          [
+            687.2,
+            145
+          ],
+          [
+            687.2,
+            217
+          ]
+        ],
+        "fromSide": "bottom",
+        "toSide": "top",
+        "requiredEndpointStubPx": 8,
+        "requiredInteriorSegmentPx": 16,
+        "requiredDirectClearancePx": 28
+      },
+      "supportedFixes": []
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\review-15\\03-ghi-danh-hoc-tap.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\review-15\\03-ghi-danh-hoc-tap.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-03T07:24:33.680Z",
+  "durationMs": 5961,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

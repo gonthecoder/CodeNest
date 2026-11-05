@@ -50,6 +50,14 @@ import {
   CourseKnowledge,
   CourseKnowledgeSchema,
 } from '../learning-roadmap/schemas/course-knowledge.schema';
+import {
+  LearningRoadmap,
+  LearningRoadmapSchema,
+} from '../learning-roadmap/schemas/learning-roadmap.schema';
+import {
+  LearningMessage,
+  LearningMessageSchema,
+} from '../learning-roadmap/schemas/learning-message.schema';
 
 const models = [
   { name: User.name, schema: UserSchema },
@@ -72,6 +80,8 @@ const models = [
   { name: QuizAttempt.name, schema: QuizAttemptSchema },
   { name: Notification.name, schema: NotificationSchema },
   { name: CourseKnowledge.name, schema: CourseKnowledgeSchema },
+  { name: LearningRoadmap.name, schema: LearningRoadmapSchema },
+  { name: LearningMessage.name, schema: LearningMessageSchema },
 ];
 
 @Module({

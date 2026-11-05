@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "a1c2eb09-296c-491e-834a-51dde5e172a4",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tutor-admin\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tutor-admin\\tutor-admin.html",
+  "specification": {
+    "sha256": "1df463bf9501a12ef83531cb9700ffcbb06aff7caf07c6d3180a4d87bd57d901",
+    "bytes": 12243
+  },
+  "artifact": {
+    "sha256": "95e0a13230bbe769bc66b90031443c89d64cff489dc48e294c585ee8c09370a6",
+    "bytes": 858828
+  }
+}

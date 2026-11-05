@@ -19,6 +19,7 @@ export class User {
   followedTags!: Types.ObjectId[];
   @Prop({ enum: DIFFICULTIES, default: 'beginner' }) skillLevel!: Level;
   @Prop({ default: '', trim: true, maxlength: 500 }) learningGoal!: string;
+  @Prop({ default: 0, select: false }) learningAssistantRevision!: number;
   @Prop({ default: '', trim: true, maxlength: 600 }) shortBio!: string;
   @Prop({ default: '', trim: true, maxlength: 160 }) institution!: string;
   @Prop({ default: '', trim: true, maxlength: 160 }) fieldOfStudy!: string;

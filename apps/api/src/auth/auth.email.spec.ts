@@ -67,6 +67,9 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
         dependencies.answers as never,
         dependencies.courseProgress as never,
       ),
+      {} as never,
+      {} as never,
+      {} as never,
     ),
   };
 };

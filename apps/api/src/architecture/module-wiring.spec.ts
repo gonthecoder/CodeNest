@@ -25,6 +25,11 @@ import { TutorAnalyticsService } from '../courses/services/tutor-analytics.servi
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationPresenterService } from '../notifications/services/notification-presenter.service';
 import { RecommendationService } from '../recommendations/recommendation.service';
+import { LearningRoadmapSchema } from '../learning-roadmap/schemas/learning-roadmap.schema';
+import { LearningMessageSchema } from '../learning-roadmap/schemas/learning-message.schema';
+import { LearningAssistantStore } from '../learning-roadmap/learning-assistant.store';
+import { LearningAssistantService } from '../learning-roadmap/learning-assistant.service';
+import { LearningAssistantAi } from '../learning-roadmap/learning-assistant.ai';
 import { CourseKnowledgeSchema } from '../learning-roadmap/schemas/course-knowledge.schema';
 import { CourseCatalogService } from '../learning-roadmap/course-catalog.service';
 import { CourseIndexService } from '../learning-roadmap/course-index.service';
@@ -53,6 +58,8 @@ import { NotificationSchema } from '../notifications/schemas/notification.schema
 import { ObjectStorageService } from '../storage/object-storage.service';
 
 const registeredSchemas = {
+  LearningRoadmapSchema,
+  LearningMessageSchema,
   CourseKnowledgeSchema,
   UserSchema,
   RefreshSessionSchema,
@@ -105,6 +112,8 @@ describe('Nest feature/provider wiring', () => {
         'QuizAttempt',
         'Notification',
         'CourseKnowledge',
+        'LearningRoadmap',
+        'LearningMessage',
       ];
       expect(Object.keys(connection.models).sort()).toEqual([...names].sort());
       for (const name of names)
@@ -137,6 +146,9 @@ describe('Nest feature/provider wiring', () => {
         CourseIndexService,
         LearningSourcesService,
         OllamaProvider,
+        LearningAssistantStore,
+        LearningAssistantService,
+        LearningAssistantAi,
         NotificationsService,
         NotificationPresenterService,
         ObjectStorageService,

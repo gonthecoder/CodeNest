@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "command": "deliver",
+  "status": "pending",
+  "receiptId": "c767cb67-a328-4773-b064-d5b8208bbc26",
+  "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html"
+}

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { User } from '../auth/schemas/user.schema';
 import { Enrolment } from '../courses/schemas/enrolment.schema';
 import { NotificationQueryDto } from './dto/notification-query.dto';
@@ -88,11 +88,14 @@ export class NotificationsService {
     return dtos;
   }
 
-  async clearAssessmentResults(userId: string) {
-    await this.notifications.deleteMany({
+  async clearAssessmentResults(userId: string, session?: ClientSession) {
+    const filter = {
       recipientId: new Types.ObjectId(userId),
       type: NotificationType.QUIZ_RESULT,
-    });
+    };
+    await (session
+      ? this.notifications.deleteMany(filter, { session })
+      : this.notifications.deleteMany(filter));
   }
 
   async getNotifications(userId: string, query: NotificationQueryDto) {

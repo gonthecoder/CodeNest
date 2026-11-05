@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\candidate.json",
+    "sha256": "df7a4873596b3bc9c159320655f228d854e50cca8ee5c2561f6b73cec0140a51",
+    "bytes": 16852
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+    "sha256": "da6fcb3001b6473f3b2909271e37495e2fe86537b82e30dca3171e718d355f99",
+    "bytes": 877074
+  },
+  "gates": {
+    "validate": "not-run",
+    "deliver": "fail",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "deliver",
+  "diagnostics": [
+    {
+      "code": "output/target-indeterminate",
+      "severity": "error",
+      "message": "The HTML artifact target identity could not be determined safely.",
+      "subject": {
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+        "role": "HTML artifact"
+      },
+      "evidence": {
+        "targetState": {
+          "code": "previous-delivery-target-quarantine-move-failed",
+          "filePath": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+          "systemCode": "EBUSY",
+          "message": "EBUSY: resource busy or locked, rename 'C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html' -> 'C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-remove-13b3f3ff030a05d3f7cfaf891fc17060\\05-kiem-tra-goi-y.html'"
+        }
+      },
+      "supportedFixes": [
+        "use an ordinary local filesystem path with stable file identity, then retry"
+      ]
+    },
+    {
+      "code": "delivery/commit-recovery-required",
+      "severity": "error",
+      "message": "Delivery rollback could not safely restore the previous output pair for \"C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html\".",
+      "subject": {
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html"
+      },
+      "evidence": {
+        "reason": "The HTML artifact target identity could not be determined safely.",
+        "recoveryRequired": true,
+        "recoveryDirectory": "\\\\?\\C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-delivery-mArw10",
+        "recoverableBackups": [
+          {
+            "label": "HTML artifact",
+            "path": "\\\\?\\C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-delivery-mArw10\\.previous-output",
+            "target": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+            "verifiedPrevious": true
+          }
+        ],
+        "rollbackErrors": [
+          "HTML artifact: restore failed (a changed target claimant prevents restoring the previous file (delivery-candidate-identity-changed))"
+        ]
+      },
+      "supportedFixes": [
+        "leave the delivery lock, journal, current claimants, and retained backups untouched",
+        "inspect the reported files and restore the previous pair only after resolving every claimant"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 2,
+    "shown": 2,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\review-2\\05-kiem-tra-goi-y.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\review-2\\05-kiem-tra-goi-y.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4504,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  }
+}

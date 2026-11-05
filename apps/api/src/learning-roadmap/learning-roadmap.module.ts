@@ -10,10 +10,20 @@ import { OllamaProvider } from './ollama.provider';
 import { RagProvider } from './rag-provider';
 import { LearningSourcesController } from './learning-sources.controller';
 import { LearningSourcesService } from './learning-sources.service';
+import { LearningAssistantAi } from './learning-assistant.ai';
+import { LearningAssistantStore } from './learning-assistant.store';
+import { LearningAssistantService } from './learning-assistant.service';
+import { LearningChatController } from './learning-chat.controller';
+import { LearningRoadmapController } from './learning-roadmap.controller';
 
 @Module({
   imports: [DatabaseModule, AssessmentModule, CoursesModule],
-  controllers: [LearningContextController, LearningSourcesController],
+  controllers: [
+    LearningContextController,
+    LearningSourcesController,
+    LearningChatController,
+    LearningRoadmapController,
+  ],
   providers: [
     LearningContextService,
     CourseCatalogService,
@@ -21,6 +31,9 @@ import { LearningSourcesService } from './learning-sources.service';
     OllamaProvider,
     { provide: RagProvider, useExisting: OllamaProvider },
     LearningSourcesService,
+    LearningAssistantAi,
+    LearningAssistantStore,
+    LearningAssistantService,
   ],
 })
 export class LearningRoadmapModule {}

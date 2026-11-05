@@ -8,6 +8,7 @@ import { LearningContextService } from './learning-context.service';
 import { embeddingQuery, rankSources } from './learning-sources.logic';
 import { RagProvider, RagProviderError } from './rag-provider';
 import { CourseKnowledge } from './schemas/course-knowledge.schema';
+import type { LearnerContext } from './learning-assistant.types';
 
 type FallbackReason =
   | 'NO_QUERY'
@@ -29,10 +30,20 @@ export class LearningSourcesService {
   ) {}
 
   async forUser(user: AuthUser, query?: string) {
-    const [context, initialSources] = await Promise.all([
-      this.context.forUser(user),
-      this.catalog.approvedSources(),
-    ]);
+    return this.forContext(await this.context.forUser(user), query);
+  }
+
+  async ruleBased(context: LearnerContext, query: string) {
+    return rankSources(
+      await this.catalog.approvedSources(),
+      context,
+      query,
+      null,
+    );
+  }
+
+  async forContext(context: LearnerContext, query?: string) {
+    const initialSources = await this.catalog.approvedSources();
     // An explicit new topic takes precedence over a previously saved goal.
     const effectiveQuery =
       query ??

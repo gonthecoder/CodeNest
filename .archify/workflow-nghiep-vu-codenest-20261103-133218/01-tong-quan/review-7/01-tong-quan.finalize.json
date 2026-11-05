@@ -1,0 +1,1057 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-03T07:03:37.177Z",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\candidate.json",
+    "sha256": "521a50bcc56d3c19f971af24b969e87425e6f5512688a2ca203b807e2d85dca9",
+    "bytes": 19499
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\01-tong-quan.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\nvm4w\\nodejs\\node.exe",
+        "C:\\Users\\Admin\\AppData\\Local\\Temp\\codenest-archify-20261103\\package\\archify\\bin\\archify.mjs",
+        "deliver",
+        "workflow",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\candidate.json",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\01-tong-quan.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\CodeNest",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "06371f53-05fa-4c63-b8d0-2bba71ca9af8",
+        "stage": "render",
+        "type": "workflow",
+        "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\candidate.json",
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\01-tong-quan.html",
+        "error": "Workflow layout validation failed",
+        "diagnostics": [
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Người học / xin làm giảng viên\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "signup",
+              "path": "/nodes/0/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 174.6,
+              "availableTextWidthPx": 144
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Email CodeNest, hạn 24 giờ\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "verify",
+              "path": "/nodes/1/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 151.32,
+              "availableTextWidthPx": 128
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Tài khoản hoạt động, đã xác minh\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "login",
+              "path": "/nodes/2/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 186.23999999999998,
+              "availableTextWidthPx": 156
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Sai thông tin / chưa xác minh\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "fail",
+              "path": "/nodes/3/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 168.77999999999997,
+              "availableTextWidthPx": 116
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Người học đã đăng nhập\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "catalog",
+              "path": "/nodes/4/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 128.04,
+              "availableTextWidthPx": 116
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Giá khóa học bằng 0\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "free",
+              "path": "/nodes/5/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 110.57999999999998,
+              "availableTextWidthPx": 104
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Đã ghi danh hoặc chủ khóa\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "access",
+              "path": "/nodes/6/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 145.49999999999997,
+              "availableTextWidthPx": 112
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Xem bài, hoàn tất, học tiếp\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "study",
+              "path": "/nodes/7/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 157.14,
+              "availableTextWidthPx": 112
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Giá khóa học lớn hơn 0\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "checkout",
+              "path": "/nodes/8/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 128.04,
+              "availableTextWidthPx": 104
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Sự kiện từ Stripe, không từ trình duyệt\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "webhook",
+              "path": "/nodes/9/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 226.97999999999996,
+              "availableTextWidthPx": 188
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Lưu thanh toán và quyền học cùng lúc\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "enrolled",
+              "path": "/nodes/10/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 209.51999999999998,
+              "availableTextWidthPx": 176
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Giảng viên đã được quản trị duyệt\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "author",
+              "path": "/nodes/11/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 192.05999999999997,
+              "availableTextWidthPx": 160
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Có ít nhất một bài học\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "submit",
+              "path": "/nodes/12/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 128.04,
+              "availableTextWidthPx": 136
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Duyệt hoặc từ chối kèm lý do\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "moderate",
+              "path": "/nodes/13/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 162.95999999999998,
+              "availableTextWidthPx": 116
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Chỉ khi được duyệt\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "public",
+              "path": "/nodes/14/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 104.75999999999999,
+              "availableTextWidthPx": 112
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Độc lập với việc mua khóa\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "take",
+              "path": "/nodes/15/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 145.49999999999997,
+              "availableTextWidthPx": 96
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Kiểm tra đáp án trước khi lưu\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "mark",
+              "path": "/nodes/16/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 168.77999999999997,
+              "availableTextWidthPx": 116
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Giải thích từng câu, điểm theo chủ đề\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "feedback",
+              "path": "/nodes/17/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 215.33999999999997,
+              "availableTextWidthPx": 136
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Điểm cố định, có giải thích\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "suggest",
+              "path": "/nodes/18/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 157.14,
+              "availableTextWidthPx": 116
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Chọn chủ đề hợp lệ\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "ask",
+              "path": "/nodes/19/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 104.75999999999999,
+              "availableTextWidthPx": 84
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Bình luận, bình chọn, chấp nhận\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "answer",
+              "path": "/nodes/20/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 180.42,
+              "availableTextWidthPx": 124
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Khi người dùng phát hiện vấn đề\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "report",
+              "path": "/nodes/21/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 180.42,
+              "availableTextWidthPx": 152
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Bỏ qua hoặc ẩn nội dung\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "resolve",
+              "path": "/nodes/22/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 9.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1499,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 133.85999999999999,
+              "availableTextWidthPx": 136
+            },
+            "supportedFixes": [
+              "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+            ]
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Người học / xin làm giảng viên\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "signup",
+        "path": "/nodes/0/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 174.6,
+        "availableTextWidthPx": 144
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Email CodeNest, hạn 24 giờ\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "verify",
+        "path": "/nodes/1/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 151.32,
+        "availableTextWidthPx": 128
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Tài khoản hoạt động, đã xác minh\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "login",
+        "path": "/nodes/2/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 186.23999999999998,
+        "availableTextWidthPx": 156
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Sai thông tin / chưa xác minh\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "fail",
+        "path": "/nodes/3/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 168.77999999999997,
+        "availableTextWidthPx": 116
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Người học đã đăng nhập\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "catalog",
+        "path": "/nodes/4/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 128.04,
+        "availableTextWidthPx": 116
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Giá khóa học bằng 0\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "free",
+        "path": "/nodes/5/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 110.57999999999998,
+        "availableTextWidthPx": 104
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Đã ghi danh hoặc chủ khóa\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "access",
+        "path": "/nodes/6/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 145.49999999999997,
+        "availableTextWidthPx": 112
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Xem bài, hoàn tất, học tiếp\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "study",
+        "path": "/nodes/7/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 157.14,
+        "availableTextWidthPx": 112
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Giá khóa học lớn hơn 0\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "checkout",
+        "path": "/nodes/8/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 128.04,
+        "availableTextWidthPx": 104
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Sự kiện từ Stripe, không từ trình duyệt\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "webhook",
+        "path": "/nodes/9/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 226.97999999999996,
+        "availableTextWidthPx": 188
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Lưu thanh toán và quyền học cùng lúc\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "enrolled",
+        "path": "/nodes/10/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 209.51999999999998,
+        "availableTextWidthPx": 176
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Giảng viên đã được quản trị duyệt\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "author",
+        "path": "/nodes/11/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 192.05999999999997,
+        "availableTextWidthPx": 160
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Có ít nhất một bài học\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "submit",
+        "path": "/nodes/12/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 128.04,
+        "availableTextWidthPx": 136
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Duyệt hoặc từ chối kèm lý do\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "moderate",
+        "path": "/nodes/13/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 162.95999999999998,
+        "availableTextWidthPx": 116
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Chỉ khi được duyệt\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "public",
+        "path": "/nodes/14/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 104.75999999999999,
+        "availableTextWidthPx": 112
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Độc lập với việc mua khóa\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "take",
+        "path": "/nodes/15/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 145.49999999999997,
+        "availableTextWidthPx": 96
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Kiểm tra đáp án trước khi lưu\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "mark",
+        "path": "/nodes/16/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 168.77999999999997,
+        "availableTextWidthPx": 116
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Giải thích từng câu, điểm theo chủ đề\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "feedback",
+        "path": "/nodes/17/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 215.33999999999997,
+        "availableTextWidthPx": 136
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Điểm cố định, có giải thích\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "suggest",
+        "path": "/nodes/18/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 157.14,
+        "availableTextWidthPx": 116
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Chọn chủ đề hợp lệ\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "ask",
+        "path": "/nodes/19/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 104.75999999999999,
+        "availableTextWidthPx": 84
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Bình luận, bình chọn, chấp nhận\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "answer",
+        "path": "/nodes/20/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 180.42,
+        "availableTextWidthPx": 124
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Khi người dùng phát hiện vấn đề\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "report",
+        "path": "/nodes/21/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 180.42,
+        "availableTextWidthPx": 152
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Bỏ qua hoặc ẩn nội dung\" needs a 9.7px minimum that stays readable on this 1499px canvas, above the supported 8px text row — compact the column spacing or node widths so the canvas is at most 1240px wide; preserve the sublabel's role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "resolve",
+        "path": "/nodes/22/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 9.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1499,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 133.85999999999999,
+        "availableTextWidthPx": 136
+      },
+      "supportedFixes": [
+        "compact column spacing or node widths until the implicit canvas is at most 1240px wide, preserving every node and relationship"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\review-7\\01-tong-quan.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\review-7\\01-tong-quan.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-03T07:03:47.277Z",
+  "durationMs": 10100,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

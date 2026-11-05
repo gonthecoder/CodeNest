@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "372d745f-95db-473c-826f-71e70613e709",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\06-cong-dong-kiem-duyet.html",
+  "specification": {
+    "sha256": "4492e10381f793a654802692c59f4815f1582a25f0f462b63874a9fe50d4edf7",
+    "bytes": 16730
+  },
+  "artifact": {
+    "sha256": "06b18f73614553c0bba9a7922fb524f097b3dd36aea3caf004a865583eedd55b",
+    "bytes": 873741
+  }
+}

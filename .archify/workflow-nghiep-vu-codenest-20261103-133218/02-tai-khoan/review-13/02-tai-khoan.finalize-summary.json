@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+    "sha256": "2598aa9eb5f0017bb3786fdd4cb92ecb6502625c2e54e5659aca1b75754024b1",
+    "bytes": 17211
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\02-tai-khoan.html"
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "workflow/explicit-pin-conflict",
+      "severity": "error",
+      "message": "Workflow edge \"google-gerror\" has explicit geometry that violates edge-label node clearance.",
+      "subject": {
+        "diagramType": "workflow",
+        "edge": "google-gerror",
+        "from": "google",
+        "to": "gerror",
+        "path": "/edges/13/labelAt"
+      },
+      "evidence": {
+        "invariant": "edge-label node clearance",
+        "conflictingPins": [
+          {
+            "edge": "google-gerror",
+            "field": "labelAt",
+            "path": "/edges/13/labelAt",
+            "value": [
+              200,
+              535
+            ]
+          }
+        ],
+        "labelAt": [
+          200,
+          535
+        ],
+        "labelRect": {
+          "x": 163.8,
+          "y": 525,
+          "width": 72.4,
+          "height": 14
+        },
+        "obstacleNode": "google"
+      }
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\review-13\\02-tai-khoan.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\review-13\\02-tai-khoan.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 26333,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+    "constraint": "Preserve unaffected semantics and geometry; apply each diagnostic's supportedFixes, or the fix its message names, and do not replace the whole candidate.",
+    "then": "finalize-once"
+  }
+}

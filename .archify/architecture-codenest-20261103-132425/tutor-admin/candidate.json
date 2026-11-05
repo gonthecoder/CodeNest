@@ -1,0 +1,458 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "CodeNest · Tutor soạn nội dung, Admin duyệt khóa học",
+    "output": ".archify/architecture-codenest-20261103-132425/tutor-admin/tutor-admin.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/gonthecoder/CodeNest.git",
+      "revision": "a3d511d2b6cfde248ac3f219129c961af61bcfeb",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Giao diện"
+        },
+        "backend": {
+          "label": "Nghiệp vụ API"
+        },
+        "database": {
+          "label": "Dữ liệu"
+        },
+        "cloud": {
+          "label": "Dịch vụ ngoài"
+        },
+        "security": {
+          "label": "Xác minh / quyền"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "role",
+      "label": "Quyền Tutor"
+    },
+    {
+      "id": "course",
+      "label": "Soạn khóa học"
+    },
+    {
+      "id": "admin",
+      "label": "Admin duyệt"
+    },
+    {
+      "id": "revision",
+      "label": "Sửa nội dung",
+      "variant": "exception"
+    },
+    {
+      "id": "assessment",
+      "label": "Tutor soạn quiz"
+    }
+  ],
+  "mainPath": [
+    "apply",
+    "roleReview",
+    "studio",
+    "draft",
+    "submit",
+    "courseReview",
+    "published"
+  ],
+  "nodes": [
+    {
+      "id": "apply",
+      "lane": "role",
+      "col": 0,
+      "type": "frontend",
+      "label": "Xin làm Tutor",
+      "sublabel": "Tài khoản đã xác minh",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 104,
+          "end_line": 124
+        }
+      ]
+    },
+    {
+      "id": "roleReview",
+      "lane": "role",
+      "col": 1,
+      "type": "security",
+      "label": "Admin xét Tutor",
+      "sublabel": "Duyệt → role=tutor",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/services/admin-users.service.ts",
+          "line": 24,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "studio",
+      "lane": "role",
+      "col": 2,
+      "type": "frontend",
+      "label": "Tutor Studio",
+      "sublabel": "JWT + role=tutor",
+      "sources": [
+        {
+          "path": "apps/web/src/App.tsx",
+          "line": 176,
+          "end_line": 183
+        },
+        {
+          "path": "apps/api/src/courses/controllers/learning.controller.ts",
+          "line": 52,
+          "end_line": 89
+        }
+      ]
+    },
+    {
+      "id": "student",
+      "lane": "role",
+      "col": 3,
+      "type": "frontend",
+      "label": "Giữ quyền Student",
+      "sublabel": "Yêu cầu Tutor bị từ chối",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/services/admin-users.service.ts",
+          "line": 32,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "draft",
+      "lane": "course",
+      "col": 2,
+      "type": "backend",
+      "label": "Soạn khóa học",
+      "sublabel": "Draft · bài học + video",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 78,
+          "end_line": 96
+        },
+        {
+          "path": "apps/web/src/features/studio/components/CourseWorkspace.tsx",
+          "line": 560,
+          "end_line": 592
+        }
+      ]
+    },
+    {
+      "id": "submit",
+      "lane": "course",
+      "col": 3,
+      "type": "backend",
+      "label": "Gửi duyệt",
+      "sublabel": "pending_review",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 183,
+          "end_line": 213
+        }
+      ]
+    },
+    {
+      "id": "courseReview",
+      "lane": "admin",
+      "col": 4,
+      "type": "security",
+      "label": "Admin xét khóa học",
+      "sublabel": "Duyệt / từ chối + lý do",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 70,
+          "end_line": 98
+        },
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 121,
+          "end_line": 133
+        }
+      ]
+    },
+    {
+      "id": "published",
+      "lane": "admin",
+      "col": 5,
+      "type": "backend",
+      "label": "Công khai khóa học",
+      "sublabel": "published",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 86,
+          "end_line": 98
+        },
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 41,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "revise",
+      "lane": "revision",
+      "col": 4,
+      "type": "frontend",
+      "label": "Tutor sửa nội dung",
+      "sublabel": "Rejected / cập nhật",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 80,
+          "end_line": 95
+        },
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 130,
+          "end_line": 141
+        }
+      ]
+    },
+    {
+      "id": "hidden",
+      "lane": "revision",
+      "col": 5,
+      "type": "security",
+      "label": "Admin ẩn khóa học",
+      "sublabel": "hidden · cần lý do",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 80,
+          "end_line": 98
+        },
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 121,
+          "end_line": 133
+        }
+      ]
+    },
+    {
+      "id": "generate",
+      "lane": "assessment",
+      "col": 2,
+      "type": "cloud",
+      "label": "Tạo câu hỏi Gemini",
+      "sublabel": "Metadata học tập",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 51,
+          "end_line": 72
+        },
+        {
+          "path": "apps/api/src/assessment/services/question-generation.service.ts",
+          "line": 24,
+          "end_line": 85
+        }
+      ]
+    },
+    {
+      "id": "questions",
+      "lane": "assessment",
+      "col": 3,
+      "type": "database",
+      "label": "Ngân hàng câu hỏi",
+      "sublabel": "draft · Tutor sở hữu",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 59,
+          "end_line": 89
+        }
+      ]
+    },
+    {
+      "id": "approveQuestions",
+      "lane": "assessment",
+      "col": 4,
+      "type": "security",
+      "label": "Tutor duyệt câu hỏi",
+      "sublabel": "Chỉ dùng approved",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 91,
+          "end_line": 121
+        }
+      ]
+    },
+    {
+      "id": "publishQuiz",
+      "lane": "assessment",
+      "col": 5,
+      "type": "backend",
+      "label": "Công khai quiz",
+      "sublabel": "Tags + câu hỏi hợp lệ",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 97,
+          "end_line": 150
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "apply-to-roleReview",
+      "from": "apply",
+      "to": "roleReview",
+      "variant": "emphasis"
+    },
+    {
+      "id": "roleReview-to-studio",
+      "from": "roleReview",
+      "to": "studio",
+      "label": "Được duyệt",
+      "variant": "emphasis"
+    },
+    {
+      "id": "roleReview-to-student",
+      "from": "roleReview",
+      "to": "student",
+      "label": "Bị từ chối",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "studio-to-draft",
+      "from": "studio",
+      "to": "draft",
+      "variant": "emphasis"
+    },
+    {
+      "id": "draft-to-submit",
+      "from": "draft",
+      "to": "submit",
+      "label": "Có bài học",
+      "variant": "emphasis"
+    },
+    {
+      "id": "submit-to-courseReview",
+      "from": "submit",
+      "to": "courseReview",
+      "variant": "emphasis"
+    },
+    {
+      "id": "courseReview-to-published",
+      "from": "courseReview",
+      "to": "published",
+      "label": "approve",
+      "variant": "emphasis"
+    },
+    {
+      "id": "courseReview-to-revise",
+      "from": "courseReview",
+      "to": "revise",
+      "label": "reject + lý do",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "revise-to-submit",
+      "from": "revise",
+      "to": "submit",
+      "label": "Sửa và gửi lại",
+      "role": "return"
+    },
+    {
+      "id": "published-to-revise",
+      "from": "published",
+      "to": "revise",
+      "label": "Tutor sửa nội dung",
+      "role": "branch"
+    },
+    {
+      "id": "published-to-hidden",
+      "from": "published",
+      "to": "hidden",
+      "label": "hide + lý do",
+      "role": "branch",
+      "variant": "security"
+    },
+    {
+      "id": "hidden-to-revise",
+      "from": "hidden",
+      "to": "revise",
+      "label": "Tutor sửa và gửi lại",
+      "role": "return"
+    },
+    {
+      "id": "studio-to-generate",
+      "from": "studio",
+      "to": "generate",
+      "label": "Soạn quiz",
+      "role": "branch"
+    },
+    {
+      "id": "generate-to-questions",
+      "from": "generate",
+      "to": "questions"
+    },
+    {
+      "id": "questions-to-approveQuestions",
+      "from": "questions",
+      "to": "approveQuestions"
+    },
+    {
+      "id": "approveQuestions-to-publishQuiz",
+      "from": "approveQuestions",
+      "to": "publishQuiz",
+      "label": "Câu hỏi hợp lệ"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Hai cấp duyệt khác nhau",
+      "items": [
+        "Admin duyệt quyền Tutor và khóa học. Tutor tự duyệt câu hỏi của mình để xuất bản quiz.",
+        "Gửi POST /courses/:id/publish chỉ chuyển sang pending_review. Admin approve mới chuyển khóa học sang published.",
+        "Chỉ khóa pending_review được approve/reject; chỉ khóa published được hide. Reject/hide phải có lý do."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Chỉnh sửa và quyền sở hữu",
+      "items": [
+        "Tutor chỉ sửa khóa học và câu hỏi mình sở hữu. Admin kiểm duyệt, quản lý tags, báo cáo và tài khoản.",
+        "Một thay đổi có ý nghĩa trên khóa published đưa khóa học về pending_review; cần Admin duyệt lại.",
+        "R2 nhận video multipart qua URL ký số; API xác nhận upload và gắn video vào đúng bài học. Lưu trữ giữ private."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "AI có bước duyệt",
+      "items": [
+        "Gemini nhận chủ đề, mục tiêu học tập, độ khó và số câu hỏi; API kiểm tra JSON, bốn lựa chọn khác nhau và đáp án hợp lệ.",
+        "Thiếu cấu hình hoặc Gemini lỗi: tạo mới báo chưa khả dụng. Không tự sinh fallback trong QuestionGenerationService; câu hỏi đã duyệt có sẵn vẫn tái sử dụng được.",
+        "Quiz chỉ chứa câu hỏi approved thuộc Tutor và tags hợp lệ. Sau công khai, API thông báo cho người học phù hợp."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Phạm vi",
+      "items": [
+        "Luồng tóm tắt từ mã nguồn commit a3d511d. Không phải báo cáo triển khai hay kiểm thử tích hợp trực tiếp.",
+        "Nội dung tiếng Việt; nút điều khiển Archify dùng tiếng Anh. Các nhánh là hành động có điều kiện, không tự chạy khi người dùng chưa thao tác."
+      ]
+    }
+  ]
+}

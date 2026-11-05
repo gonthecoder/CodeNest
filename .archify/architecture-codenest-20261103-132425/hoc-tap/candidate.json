@@ -1,0 +1,479 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "CodeNest · Đăng nhập, thanh toán và học tập",
+    "output": ".archify/architecture-codenest-20261103-132425/hoc-tap/hoc-tap.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/gonthecoder/CodeNest.git",
+      "revision": "a3d511d2b6cfde248ac3f219129c961af61bcfeb",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Giao diện"
+        },
+        "backend": {
+          "label": "Nghiệp vụ API"
+        },
+        "database": {
+          "label": "Dữ liệu"
+        },
+        "cloud": {
+          "label": "Dịch vụ ngoài"
+        },
+        "security": {
+          "label": "Xác minh / quyền"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "account",
+      "label": "Tài khoản"
+    },
+    {
+      "id": "purchase",
+      "label": "Đăng ký học"
+    },
+    {
+      "id": "paid",
+      "label": "Thanh toán"
+    },
+    {
+      "id": "learn",
+      "label": "Học tập"
+    },
+    {
+      "id": "quiz",
+      "label": "Đánh giá"
+    }
+  ],
+  "mainPath": [
+    "register",
+    "verify",
+    "login",
+    "catalog",
+    "free",
+    "access",
+    "video",
+    "progress"
+  ],
+  "nodes": [
+    {
+      "id": "register",
+      "lane": "account",
+      "col": 0,
+      "type": "frontend",
+      "label": "Đăng ký",
+      "sublabel": "Student / xin làm Tutor",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 104,
+          "end_line": 124
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "lane": "account",
+      "col": 1,
+      "type": "security",
+      "label": "Xác minh email",
+      "sublabel": "CodeNest · hạn 24 giờ",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 139,
+          "end_line": 149
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 196,
+          "end_line": 217
+        }
+      ]
+    },
+    {
+      "id": "login",
+      "lane": "account",
+      "col": 2,
+      "type": "security",
+      "label": "Đăng nhập",
+      "sublabel": "JWT + refresh cookie",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 340,
+          "end_line": 376
+        }
+      ]
+    },
+    {
+      "id": "catalog",
+      "lane": "purchase",
+      "col": 2,
+      "type": "frontend",
+      "label": "Chọn khóa học",
+      "sublabel": "Chỉ published",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 41,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "free",
+      "lane": "purchase",
+      "col": 3,
+      "type": "backend",
+      "label": "Ghi danh miễn phí",
+      "sublabel": "Enrolment · upsert",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/enrolment.service.ts",
+          "line": 72,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "checkout",
+      "lane": "paid",
+      "col": 3,
+      "type": "cloud",
+      "label": "Stripe Checkout",
+      "sublabel": "API lấy giá từ khóa học",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 39,
+          "end_line": 102
+        }
+      ]
+    },
+    {
+      "id": "webhook",
+      "lane": "paid",
+      "col": 4,
+      "type": "security",
+      "label": "Kiểm tra webhook",
+      "sublabel": "Chữ ký + giá + metadata",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 114,
+          "end_line": 135
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 178,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "transaction",
+      "lane": "paid",
+      "col": 5,
+      "type": "database",
+      "label": "Cấp quyền học",
+      "sublabel": "Payment + Enrolment",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 161,
+          "end_line": 221
+        }
+      ]
+    },
+    {
+      "id": "access",
+      "lane": "learn",
+      "col": 3,
+      "type": "security",
+      "label": "Kiểm tra quyền học",
+      "sublabel": "Published + đã ghi danh",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 237,
+          "end_line": 250
+        },
+        {
+          "path": "apps/api/src/courses/services/enrolment.service.ts",
+          "line": 26,
+          "end_line": 35
+        }
+      ]
+    },
+    {
+      "id": "video",
+      "lane": "learn",
+      "col": 4,
+      "type": "cloud",
+      "label": "Học bài / xem video",
+      "sublabel": "R2 qua URL ký số",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-upload.service.ts",
+          "line": 207,
+          "end_line": 217
+        },
+        {
+          "path": "apps/web/src/features/courses/LearnCoursePage.tsx",
+          "line": 373,
+          "end_line": 397
+        }
+      ]
+    },
+    {
+      "id": "progress",
+      "lane": "learn",
+      "col": 5,
+      "type": "database",
+      "label": "Lưu tiến độ",
+      "sublabel": "Vị trí + thời gian + hoàn tất",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/learning-progress.service.ts",
+          "line": 164,
+          "end_line": 213
+        },
+        {
+          "path": "apps/api/src/courses/services/learning-progress.service.ts",
+          "line": 239,
+          "end_line": 285
+        }
+      ]
+    },
+    {
+      "id": "take",
+      "lane": "quiz",
+      "col": 2,
+      "type": "frontend",
+      "label": "Làm quiz",
+      "sublabel": "Quiz đã công khai",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 158,
+          "end_line": 185
+        },
+        {
+          "path": "apps/api/src/assessment/controllers/assessment.controller.ts",
+          "line": 60,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "score",
+      "lane": "quiz",
+      "col": 3,
+      "type": "backend",
+      "label": "API chấm điểm",
+      "sublabel": "Lưu QuizAttempt + tagScores",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 187,
+          "end_line": 247
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "lane": "quiz",
+      "col": 4,
+      "type": "frontend",
+      "label": "Kết quả + lịch sử",
+      "sublabel": "Phản hồi từng câu",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 248,
+          "end_line": 268
+        },
+        {
+          "path": "apps/api/src/assessment/controllers/assessment.controller.ts",
+          "line": 43,
+          "end_line": 59
+        }
+      ]
+    },
+    {
+      "id": "recommend",
+      "lane": "quiz",
+      "col": 5,
+      "type": "backend",
+      "label": "Gợi ý khóa học",
+      "sublabel": "Top 3 · có giải thích",
+      "sources": [
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 98,
+          "end_line": 118
+        },
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 148,
+          "end_line": 170
+        },
+        {
+          "path": "apps/api/src/recommendations/recommendation.logic.ts",
+          "line": 13,
+          "end_line": 20
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "register-to-verify",
+      "from": "register",
+      "to": "verify",
+      "variant": "emphasis"
+    },
+    {
+      "id": "verify-to-login",
+      "from": "verify",
+      "to": "login",
+      "label": "Đã xác minh",
+      "variant": "emphasis"
+    },
+    {
+      "id": "login-to-catalog",
+      "from": "login",
+      "to": "catalog",
+      "variant": "emphasis"
+    },
+    {
+      "id": "catalog-to-free",
+      "from": "catalog",
+      "to": "free",
+      "label": "Giá = 0",
+      "variant": "emphasis"
+    },
+    {
+      "id": "catalog-to-checkout",
+      "from": "catalog",
+      "to": "checkout",
+      "label": "Giá > 0",
+      "role": "branch"
+    },
+    {
+      "id": "checkout-to-webhook",
+      "from": "checkout",
+      "to": "webhook",
+      "label": "Stripe gửi",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "id": "webhook-to-transaction",
+      "from": "webhook",
+      "to": "transaction",
+      "label": "Hợp lệ + paid",
+      "variant": "security"
+    },
+    {
+      "id": "free-to-access",
+      "from": "free",
+      "to": "access",
+      "variant": "emphasis"
+    },
+    {
+      "id": "transaction-to-access",
+      "from": "transaction",
+      "to": "access",
+      "label": "Đã ghi danh",
+      "role": "return"
+    },
+    {
+      "id": "access-to-video",
+      "from": "access",
+      "to": "video",
+      "variant": "emphasis"
+    },
+    {
+      "id": "video-to-progress",
+      "from": "video",
+      "to": "progress",
+      "variant": "emphasis"
+    },
+    {
+      "id": "login-to-take",
+      "from": "login",
+      "to": "take",
+      "label": "Có phiên đăng nhập",
+      "role": "branch"
+    },
+    {
+      "id": "take-to-score",
+      "from": "take",
+      "to": "score",
+      "label": "Nộp đáp án"
+    },
+    {
+      "id": "score-to-result",
+      "from": "score",
+      "to": "result"
+    },
+    {
+      "id": "result-to-recommend",
+      "from": "result",
+      "to": "recommend"
+    },
+    {
+      "id": "progress-to-recommend",
+      "from": "progress",
+      "to": "recommend",
+      "label": "Dữ liệu tương tác",
+      "role": "branch"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Điều kiện bắt buộc",
+      "items": [
+        "Chưa xác minh email hoặc tài khoản bị khóa thì không đăng nhập. Sau đó API kiểm tra JWT và trạng thái tài khoản trên từng yêu cầu có bảo vệ.",
+        "Google OIDC là nhánh đăng nhập tùy chọn. Tài khoản Google mới/chưa xác minh phải hoàn thành xác minh CodeNest trước khi có phiên.",
+        "Trang checkout/success chỉ đọc trạng thái; webhook Stripe mới là nguồn quyết định cấp quyền. Webhook không hợp lệ không tạo ghi danh; checkout hết hạn chuyển Payment sang failed."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Các nhánh học độc lập",
+      "items": [
+        "Quiz công khai yêu cầu đăng nhập để làm bài; không bắt buộc mua khóa học hoặc hoàn thành bài học trước.",
+        "Tutor và Admin cũng có thể ghi danh học khóa của Tutor khác. Chủ khóa có chế độ preview; preview không ghi tiến độ.",
+        "Nếu đã có Enrolment, người học vào học trực tiếp. Luồng trong hình thể hiện ghi danh mới."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Gợi ý giải thích được",
+      "items": [
+        "Điểm: 45% khoảng trống kiến thức + 30% chủ đề theo dõi + 15% khớp độ khó + 10% tương tác.",
+        "Lọc khóa published, chưa ghi danh và không phải của chính người học; lấy top 3. Điểm không quyết định quyền truy cập.",
+        "Gemini chỉ viết câu giải thích khi đã cấu hình. Lỗi hoặc thiếu cấu hình dùng giải thích cố định; danh sách gợi ý vẫn tính được."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Cách đọc",
+      "items": [
+        "Các hàng phân biệt nhóm thao tác, không phải mỗi hàng là một dịch vụ triển khai riêng. Mũi tên biểu diễn thứ tự hoặc dữ liệu được dùng; không phải thời gian đo thực tế.",
+        "Nội dung tiếng Việt; nút điều khiển của Archify dùng tiếng Anh. Nguồn được ghim tại commit a3d511d, không có kiểm thử nhà cung cấp trực tiếp."
+      ]
+    }
+  ]
+}

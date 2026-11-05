@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "d258d23b-bddb-441d-8495-e15c7703f052",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html",
+  "specification": {
+    "sha256": "ac023f87cddd30a440b644fa364b00a70ac72952c7ea6f6247f08fccd6c03e67",
+    "bytes": 21704
+  },
+  "artifact": {
+    "sha256": "0ee05926a10969fcb32d99250edcf097cc54879d6aff7a7ba6d959fbd8cfa942",
+    "bytes": 883736
+  }
+}

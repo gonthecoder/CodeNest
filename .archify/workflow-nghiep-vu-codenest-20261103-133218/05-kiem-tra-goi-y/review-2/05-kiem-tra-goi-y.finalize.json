@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-03T06:52:08.568Z",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\candidate.json",
+    "sha256": "df7a4873596b3bc9c159320655f228d854e50cca8ee5c2561f6b73cec0140a51",
+    "bytes": 16852
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+    "sha256": "da6fcb3001b6473f3b2909271e37495e2fe86537b82e30dca3171e718d355f99",
+    "bytes": 877074
+  },
+  "stages": {
+    "validate": {
+      "status": "not-run",
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": 4059,
+      "command": [
+        "C:\\nvm4w\\nodejs\\node.exe",
+        "C:\\Users\\Admin\\AppData\\Local\\Temp\\codenest-archify-20261103\\package\\archify\\bin\\archify.mjs",
+        "deliver",
+        "workflow",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\candidate.json",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\CodeNest",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "c767cb67-a328-4773-b064-d5b8208bbc26",
+        "stage": "commit",
+        "type": "workflow",
+        "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\candidate.json",
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+        "error": "Could not commit verified delivery \"C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html\": Delivery pair commit failed and its previous files could not be fully restored.",
+        "diagnostics": [
+          {
+            "code": "output/target-indeterminate",
+            "severity": "error",
+            "message": "The HTML artifact target identity could not be determined safely.",
+            "subject": {
+              "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+              "role": "HTML artifact"
+            },
+            "evidence": {
+              "targetState": {
+                "code": "previous-delivery-target-quarantine-move-failed",
+                "filePath": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+                "systemCode": "EBUSY",
+                "message": "EBUSY: resource busy or locked, rename 'C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html' -> 'C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-remove-13b3f3ff030a05d3f7cfaf891fc17060\\05-kiem-tra-goi-y.html'"
+              }
+            },
+            "supportedFixes": [
+              "use an ordinary local filesystem path with stable file identity, then retry"
+            ]
+          },
+          {
+            "code": "delivery/commit-recovery-required",
+            "severity": "error",
+            "message": "Delivery rollback could not safely restore the previous output pair for \"C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html\".",
+            "subject": {
+              "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html"
+            },
+            "evidence": {
+              "reason": "The HTML artifact target identity could not be determined safely.",
+              "recoveryRequired": true,
+              "recoveryDirectory": "\\\\?\\C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-delivery-mArw10",
+              "recoverableBackups": [
+                {
+                  "label": "HTML artifact",
+                  "path": "\\\\?\\C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-delivery-mArw10\\.previous-output",
+                  "target": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+                  "verifiedPrevious": true
+                }
+              ],
+              "rollbackErrors": [
+                "HTML artifact: restore failed (a changed target claimant prevents restoring the previous file (delivery-candidate-identity-changed))"
+              ]
+            },
+            "supportedFixes": [
+              "leave the delivery lock, journal, current claimants, and retained backups untouched",
+              "inspect the reported files and restore the previous pair only after resolving every claimant"
+            ]
+          }
+        ],
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "stderr": "Recovery required: delivery backups were retained at \"\\\\?\\C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-delivery-mArw10\"."
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "output/target-indeterminate",
+      "severity": "error",
+      "message": "The HTML artifact target identity could not be determined safely.",
+      "subject": {
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+        "role": "HTML artifact"
+      },
+      "evidence": {
+        "targetState": {
+          "code": "previous-delivery-target-quarantine-move-failed",
+          "filePath": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+          "systemCode": "EBUSY",
+          "message": "EBUSY: resource busy or locked, rename 'C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html' -> 'C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-remove-13b3f3ff030a05d3f7cfaf891fc17060\\05-kiem-tra-goi-y.html'"
+        }
+      },
+      "supportedFixes": [
+        "use an ordinary local filesystem path with stable file identity, then retry"
+      ]
+    },
+    {
+      "code": "delivery/commit-recovery-required",
+      "severity": "error",
+      "message": "Delivery rollback could not safely restore the previous output pair for \"C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html\".",
+      "subject": {
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html"
+      },
+      "evidence": {
+        "reason": "The HTML artifact target identity could not be determined safely.",
+        "recoveryRequired": true,
+        "recoveryDirectory": "\\\\?\\C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-delivery-mArw10",
+        "recoverableBackups": [
+          {
+            "label": "HTML artifact",
+            "path": "\\\\?\\C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\.archify-delivery-mArw10\\.previous-output",
+            "target": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\05-kiem-tra-goi-y.html",
+            "verifiedPrevious": true
+          }
+        ],
+        "rollbackErrors": [
+          "HTML artifact: restore failed (a changed target claimant prevents restoring the previous file (delivery-candidate-identity-changed))"
+        ]
+      },
+      "supportedFixes": [
+        "leave the delivery lock, journal, current claimants, and retained backups untouched",
+        "inspect the reported files and restore the previous pair only after resolving every claimant"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\review-2\\05-kiem-tra-goi-y.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\05-kiem-tra-goi-y\\review-2\\05-kiem-tra-goi-y.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "deliver",
+  "finishedAt": "2026-11-03T06:52:13.072Z",
+  "durationMs": 4504,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\candidate.json",
+    "sha256": "e3cca051569afc44c36440dadde497743b4340475381682da50ed801905900f8",
+    "bytes": 16526
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\06-cong-dong-kiem-duyet.html"
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "workflow/explicit-pin-conflict",
+      "severity": "error",
+      "message": "Workflow edge \"ask-invalid\" has explicit geometry that violates lane/phase/group label clearance.",
+      "subject": {
+        "diagramType": "workflow",
+        "edge": "ask-invalid",
+        "from": "ask",
+        "to": "invalid"
+      },
+      "evidence": {
+        "invariant": "lane/phase/group label clearance",
+        "conflictingPins": [
+          {
+            "edge": "ask-invalid",
+            "field": "via",
+            "path": "/edges/1/via",
+            "value": [
+              [
+                118,
+                170
+              ],
+              [
+                260,
+                170
+              ],
+              [
+                260,
+                739
+              ]
+            ]
+          },
+          {
+            "edge": "ask-invalid",
+            "field": "fromSide",
+            "path": "/edges/1/fromSide",
+            "value": "bottom"
+          },
+          {
+            "edge": "ask-invalid",
+            "field": "toSide",
+            "path": "/edges/1/toSide",
+            "value": "right"
+          }
+        ],
+        "points": [
+          [
+            118,
+            145
+          ],
+          [
+            118,
+            170
+          ],
+          [
+            260,
+            170
+          ],
+          [
+            260,
+            739
+          ],
+          [
+            178,
+            739
+          ]
+        ],
+        "compositionObstacle": {
+          "kind": "lane-header",
+          "id": "exceptions",
+          "x": 54,
+          "y": 684,
+          "width": 210.8,
+          "height": 14
+        }
+      }
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\06-cong-dong-kiem-duyet.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\06-cong-dong-kiem-duyet.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5450,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\candidate.json",
+    "constraint": "Preserve unaffected semantics and geometry; apply each diagnostic's supportedFixes, or the fix its message names, and do not replace the whole candidate.",
+    "then": "finalize-once"
+  }
+}

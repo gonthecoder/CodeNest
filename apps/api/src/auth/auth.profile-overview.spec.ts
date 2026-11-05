@@ -183,6 +183,9 @@ function fixture() {
       dependencies.answers as never,
       dependencies.courseProgress as never,
     ),
+    {} as never,
+    {} as never,
+    {} as never,
   );
   return {
     service,

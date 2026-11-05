@@ -5,12 +5,12 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { InjectModel } from '@nestjs/mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'crypto';
 import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
-import { Model, Types } from 'mongoose';
+import { Connection, Model, Types } from 'mongoose';
 import { QuizAttempt } from '../assessment/schemas/quiz-attempt.schema';
 import {
   AccountUnavailableException,
@@ -44,6 +44,8 @@ import { ProfileDto } from './dto/profile.dto';
 import { RefreshSession } from './schemas/refresh-session.schema';
 import { User } from './schemas/user.schema';
 import { ProfileOverviewService } from './services/profile-overview.service';
+import { LearningRoadmap } from '../learning-roadmap/schemas/learning-roadmap.schema';
+import { LearningMessage } from '../learning-roadmap/schemas/learning-message.schema';
 type GoogleErrorCode =
   | 'oauth_cancelled'
   | 'invalid_google_response'
@@ -80,6 +82,11 @@ export class AuthService {
     @InjectModel(CourseProgress.name)
     private readonly courseProgress: Model<CourseProgress>,
     private readonly profileOverviewData: ProfileOverviewService,
+    @InjectModel(LearningRoadmap.name)
+    private readonly learningRoadmaps: Model<LearningRoadmap>,
+    @InjectModel(LearningMessage.name)
+    private readonly learningMessages: Model<LearningMessage>,
+    @InjectConnection() private readonly connection: Connection,
   ) {}
 
   private publicUser(user: User & { _id: Types.ObjectId }) {
@@ -473,26 +480,35 @@ export class AuthService {
   ) {
     if (!['progress', 'assessments', 'subjects', 'all'].includes(scope))
       throw new BadRequestException('Choose a valid learning-data category.');
-    const tasks: Promise<unknown>[] = [];
-    if (scope === 'progress' || scope === 'all')
-      tasks.push(
-        this.progress.deleteMany({ userId }),
-        this.courseProgress.deleteMany({ userId }),
+    await Promise.all([
+      this.learningRoadmaps.init(),
+      this.learningMessages.init(),
+    ]);
+    await this.connection.transaction(async (session) => {
+      await this.users.findByIdAndUpdate(
+        userId,
+        {
+          $set: {
+            learningGoal: '',
+            ...(scope === 'subjects' || scope === 'all'
+              ? { followedTags: [] }
+              : {}),
+          },
+          $inc: { learningAssistantRevision: 1 },
+        },
+        { session },
       );
-    if (scope === 'assessments' || scope === 'all')
-      tasks.push(
-        this.attempts.deleteMany({ studentId: userId }),
-        this.notifications.clearAssessmentResults(userId),
-      );
-    tasks.push(
-      this.users.findByIdAndUpdate(userId, {
-        learningGoal: '',
-        ...(scope === 'subjects' || scope === 'all'
-          ? { followedTags: [] }
-          : {}),
-      }),
-    );
-    await Promise.all(tasks);
+      await this.learningRoadmaps.deleteMany({ userId }, { session });
+      await this.learningMessages.deleteMany({ userId }, { session });
+      if (scope === 'progress' || scope === 'all') {
+        await this.progress.deleteMany({ userId }, { session });
+        await this.courseProgress.deleteMany({ userId }, { session });
+      }
+      if (scope === 'assessments' || scope === 'all') {
+        await this.attempts.deleteMany({ studentId: userId }, { session });
+        await this.notifications.clearAssessmentResults(userId, session);
+      }
+    });
     const messages = {
       progress: 'Course progress reset. Your enrolments are unchanged.',
       assessments: 'Assessment history cleared.',

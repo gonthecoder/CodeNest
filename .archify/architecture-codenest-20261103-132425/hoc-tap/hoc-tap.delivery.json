@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "71f162c3-3389-49f6-adae-dfb850eb875b",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\hoc-tap\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\hoc-tap\\hoc-tap.html",
+  "specification": {
+    "sha256": "b859f6061db28e90edcf1020017ea0a0a4dd325321e11f101a205ca0fddac6da",
+    "bytes": 12850
+  },
+  "artifact": {
+    "sha256": "b12191109a022d43ea9440d98486d56178cadc036b2ebcce19325c74c97c7157",
+    "bytes": 860136
+  }
+}

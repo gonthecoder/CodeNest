@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tong-quan\\candidate.json",
+    "sha256": "e09887950c1e9b2f5c066689b799d1a62204b3e59be16be1051577e0b528ca7a",
+    "bytes": 9457
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tong-quan\\tong-quan.html",
+    "sha256": "d7e9595a8e26e0e3b5876faea767afbf9a0a53c4dbb899a33392ce30c66bc675",
+    "bytes": 849994
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tong-quan\\tong-quan.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tong-quan\\tong-quan.finalize-summary.json",
+    "browserCheckReceipt": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tong-quan\\tong-quan.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "network",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 6043,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

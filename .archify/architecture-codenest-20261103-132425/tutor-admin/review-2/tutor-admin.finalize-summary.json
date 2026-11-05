@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tutor-admin\\candidate.json",
+    "sha256": "1df463bf9501a12ef83531cb9700ffcbb06aff7caf07c6d3180a4d87bd57d901",
+    "bytes": 12243
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tutor-admin\\tutor-admin.html",
+    "sha256": "95e0a13230bbe769bc66b90031443c89d64cff489dc48e294c585ee8c09370a6",
+    "bytes": 858828
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tutor-admin\\review-2\\tutor-admin.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tutor-admin\\review-2\\tutor-admin.finalize-summary.json",
+    "browserCheckReceipt": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tutor-admin\\review-2\\tutor-admin.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5838,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

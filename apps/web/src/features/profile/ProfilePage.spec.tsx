@@ -168,6 +168,12 @@ describe('profile feedback and recovery', () => {
     client.setQueryData(['learning-context', user.id], {
       goal: user.learningGoal,
     });
+    client.setQueryData(['learning-chat', user.id], {
+      messages: ['Private history'],
+    });
+    client.setQueryData(['learning-roadmap', user.id], {
+      active: 'Private plan',
+    });
     const institution = await screen.findByLabelText(
       'Institution or organisation',
     );
@@ -192,6 +198,12 @@ describe('profile feedback and recovery', () => {
     expect(client.getQueryData(['learning-context', user.id])).toEqual({
       goal: user.learningGoal,
     });
+    expect(client.getQueryData(['learning-chat', user.id])).toEqual({
+      messages: ['Private history'],
+    });
+    expect(client.getQueryData(['learning-roadmap', user.id])).toEqual({
+      active: 'Private plan',
+    });
     failClear = false;
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
@@ -203,6 +215,8 @@ describe('profile feedback and recovery', () => {
     );
     expect(client.getQueryData(['learning-progress', user.id])).toBeUndefined();
     expect(client.getQueryData(['learning-context', user.id])).toBeUndefined();
+    expect(client.getQueryData(['learning-chat', user.id])).toBeUndefined();
+    expect(client.getQueryData(['learning-roadmap', user.id])).toBeUndefined();
     expect(mocks.setSession).toHaveBeenCalledWith(
       'token',
       expect.objectContaining({ learningGoal: '', followedTags: [tag._id] }),

@@ -27,6 +27,14 @@ describe('AuthService profile data', () => {
     clearAssessmentResults: jest.fn().mockResolvedValue(undefined),
   };
   const courseProgress = { deleteMany: jest.fn() };
+  const session = { id: 'learning-reset-transaction' };
+  const learningRoadmaps = { init: jest.fn(), deleteMany: jest.fn() };
+  const learningMessages = { init: jest.fn(), deleteMany: jest.fn() };
+  const connection = {
+    transaction: jest.fn(async (work: (value: unknown) => Promise<void>) =>
+      work(session),
+    ),
+  };
 
   const service = new AuthService(
     users as never,
@@ -50,6 +58,9 @@ describe('AuthService profile data', () => {
       answers as never,
       courseProgress as never,
     ),
+    learningRoadmaps as never,
+    learningMessages as never,
+    connection as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -64,14 +75,33 @@ describe('AuthService profile data', () => {
       message: 'Course progress reset. Your enrolments are unchanged.',
     });
 
-    expect(progress.deleteMany).toHaveBeenCalledWith({ userId: 'student-1' });
-    expect(courseProgress.deleteMany).toHaveBeenCalledWith({
-      userId: 'student-1',
-    });
+    expect(progress.deleteMany).toHaveBeenCalledWith(
+      { userId: 'student-1' },
+      { session },
+    );
+    expect(courseProgress.deleteMany).toHaveBeenCalledWith(
+      {
+        userId: 'student-1',
+      },
+      { session },
+    );
     expect(attempts.deleteMany).not.toHaveBeenCalled();
-    expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
-      learningGoal: '',
-    });
+    expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
+      'student-1',
+      {
+        $set: { learningGoal: '' },
+        $inc: { learningAssistantRevision: 1 },
+      },
+      { session },
+    );
+    expect(learningRoadmaps.deleteMany).toHaveBeenCalledWith(
+      { userId: 'student-1' },
+      { session },
+    );
+    expect(learningMessages.deleteMany).toHaveBeenCalledWith(
+      { userId: 'student-1' },
+      { session },
+    );
   });
 
   it('clears each learning signal while preserving enrolments', async () => {
@@ -86,25 +116,39 @@ describe('AuthService profile data', () => {
     expect(attempts.deleteMany).toHaveBeenCalled();
     expect(notifications.clearAssessmentResults).toHaveBeenCalledWith(
       'student-1',
+      session,
     );
-    expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
-      followedTags: [],
-      learningGoal: '',
-    });
+    expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
+      'student-1',
+      {
+        $set: { followedTags: [], learningGoal: '' },
+        $inc: { learningAssistantRevision: 1 },
+      },
+      { session },
+    );
   });
 
   it('clears assessment evidence and result notifications without changing progress or subjects', async () => {
     await service.clearLearningData('student-1', 'assessments');
-    expect(attempts.deleteMany).toHaveBeenCalledWith({
-      studentId: 'student-1',
-    });
+    expect(attempts.deleteMany).toHaveBeenCalledWith(
+      {
+        studentId: 'student-1',
+      },
+      { session },
+    );
     expect(notifications.clearAssessmentResults).toHaveBeenCalledWith(
       'student-1',
+      session,
     );
     expect(progress.deleteMany).not.toHaveBeenCalled();
-    expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
-      learningGoal: '',
-    });
+    expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
+      'student-1',
+      {
+        $set: { learningGoal: '' },
+        $inc: { learningAssistantRevision: 1 },
+      },
+      { session },
+    );
   });
 
   it('reports failed assessment deletion rather than claiming success', async () => {
@@ -118,10 +162,14 @@ describe('AuthService profile data', () => {
 
   it('clears the goal and followed subjects without removing progress or assessments', async () => {
     await service.clearLearningData('student-1', 'subjects');
-    expect(users.findByIdAndUpdate).toHaveBeenCalledWith('student-1', {
-      followedTags: [],
-      learningGoal: '',
-    });
+    expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
+      'student-1',
+      {
+        $set: { followedTags: [], learningGoal: '' },
+        $inc: { learningAssistantRevision: 1 },
+      },
+      { session },
+    );
     expect(progress.deleteMany).not.toHaveBeenCalled();
     expect(attempts.deleteMany).not.toHaveBeenCalled();
   });

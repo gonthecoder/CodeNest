@@ -18,6 +18,7 @@
     "rag:catalog:test": "node --test scripts/audit-rag-catalog.test.mjs",
     "rag:index": "pnpm --filter @codenest/api rag:index",
     "rag:phase2": "node --env-file=.env scripts/check-rag-phase2.mjs",
+    "rag:phase3": "node --env-file=.env scripts/check-rag-phase3.mjs",
     "migrate": "pnpm --filter @codenest/api migrate",
     "seed": "pnpm --filter @codenest/api seed"
   },

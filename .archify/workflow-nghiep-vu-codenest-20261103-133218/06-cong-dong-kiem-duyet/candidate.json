@@ -1,0 +1,626 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "CodeNest · Hỏi đáp, bình chọn, báo cáo và kiểm duyệt",
+    "output": ".archify/workflow-nghiep-vu-codenest-20261103-133218/06-cong-dong-kiem-duyet/06-cong-dong-kiem-duyet.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/gonthecoder/CodeNest.git",
+      "revision": "a3d511d2b6cfde248ac3f219129c961af61bcfeb",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Thao tác người dùng"
+        },
+        "backend": {
+          "label": "Xử lý nghiệp vụ"
+        },
+        "security": {
+          "label": "Điều kiện / quyền"
+        },
+        "database": {
+          "label": "Kết quả được lưu"
+        },
+        "cloud": {
+          "label": "Dịch vụ bên ngoài"
+        },
+        "external": {
+          "label": "Tác nhân"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Hỏi đáp và chấp nhận trả lời"
+    },
+    {
+      "id": "unavailable",
+      "label": "Nội dung không còn khả dụng",
+      "variant": "exception"
+    },
+    {
+      "id": "interact",
+      "label": "Bình luận và bình chọn"
+    },
+    {
+      "id": "vote",
+      "label": "Nhánh bình chọn"
+    },
+    {
+      "id": "votechange",
+      "label": "Đổi chiều bình chọn"
+    },
+    {
+      "id": "report",
+      "label": "Báo cáo và kiểm duyệt"
+    },
+    {
+      "id": "hidden",
+      "label": "Kết quả ẩn nội dung"
+    },
+    {
+      "id": "exceptions",
+      "label": "Dữ liệu hoặc quyền bị từ chối",
+      "variant": "exception"
+    },
+    {
+      "id": "forbidden",
+      "label": "Thao tác bị từ chối",
+      "variant": "exception"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "ask",
+      "lane": "main",
+      "col": 0,
+      "type": "frontend",
+      "label": "Đặt câu hỏi",
+      "sublabel": "Đã đăng nhập, chủ đề hợp lệ",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 117,
+          "end_line": 124
+        }
+      ],
+      "width": 140
+    },
+    {
+      "id": "public",
+      "lane": "main",
+      "col": 1,
+      "type": "database",
+      "label": "Câu hỏi hiển thị",
+      "sublabel": "Khách có thể xem nội dung công khai",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 71,
+          "end_line": 86
+        }
+      ],
+      "width": 176
+    },
+    {
+      "id": "answer",
+      "lane": "main",
+      "col": 2,
+      "type": "frontend",
+      "label": "Người khác trả lời",
+      "sublabel": "Câu hỏi còn hiển thị",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 149,
+          "end_line": 172
+        }
+      ],
+      "width": 120
+    },
+    {
+      "id": "notify",
+      "lane": "main",
+      "col": 3,
+      "type": "backend",
+      "label": "Thông báo chủ câu hỏi",
+      "sublabel": "Lưu và gửi thông báo trả lời",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 163,
+          "end_line": 171
+        },
+        {
+          "path": "apps/api/src/notifications/notifications.service.ts",
+          "line": 25,
+          "end_line": 44
+        }
+      ],
+      "width": 140
+    },
+    {
+      "id": "accept",
+      "lane": "main",
+      "col": 4,
+      "type": "frontend",
+      "label": "Chủ câu hỏi chấp nhận",
+      "sublabel": "Đúng câu hỏi, câu trả lời còn hiển thị",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 203,
+          "end_line": 214
+        }
+      ],
+      "width": 192
+    },
+    {
+      "id": "comment",
+      "lane": "interact",
+      "col": 2,
+      "type": "frontend",
+      "label": "Bình luận nội dung",
+      "sublabel": "Câu hỏi / câu trả lời còn hiển thị",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 217,
+          "end_line": 249
+        }
+      ],
+      "width": 172
+    },
+    {
+      "id": "vote",
+      "lane": "interact",
+      "col": 3,
+      "type": "frontend",
+      "label": "Bình chọn",
+      "sublabel": "Không tự bình chọn nội dung mình",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 269,
+          "end_line": 286
+        }
+      ],
+      "width": 164
+    },
+    {
+      "id": "newvote",
+      "lane": "vote",
+      "col": 3,
+      "type": "database",
+      "label": "Tạo bình chọn",
+      "sublabel": "Lần đầu bình chọn",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 287,
+          "end_line": 310
+        }
+      ],
+      "width": 92
+    },
+    {
+      "id": "toggle",
+      "lane": "vote",
+      "col": 4,
+      "type": "database",
+      "label": "Bỏ bình chọn",
+      "sublabel": "Bấm lại cùng chiều",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 289,
+          "end_line": 292
+        }
+      ],
+      "width": 92
+    },
+    {
+      "id": "change",
+      "lane": "votechange",
+      "col": 4,
+      "type": "database",
+      "label": "Đổi chiều bình chọn",
+      "sublabel": "Đổi từ chiều ngược",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 293,
+          "end_line": 305
+        }
+      ],
+      "width": 124
+    },
+    {
+      "id": "report",
+      "lane": "report",
+      "col": 2,
+      "type": "frontend",
+      "label": "Gửi báo cáo",
+      "sublabel": "Còn hiển thị",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 313,
+          "end_line": 339
+        }
+      ],
+      "width": 92
+    },
+    {
+      "id": "dedupe",
+      "lane": "report",
+      "col": 3,
+      "type": "database",
+      "label": "Giữ một báo cáo mở",
+      "sublabel": "Trùng: lấy bản cũ",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 326,
+          "end_line": 355
+        }
+      ],
+      "width": 120
+    },
+    {
+      "id": "admin",
+      "lane": "report",
+      "col": 4,
+      "type": "security",
+      "label": "Quản trị xét báo cáo",
+      "sublabel": "Chỉ báo cáo đang mở",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/services/admin-moderation.service.ts",
+          "line": 18,
+          "end_line": 22
+        },
+        {
+          "path": "apps/api/src/admin/services/admin-moderation.service.ts",
+          "line": 56,
+          "end_line": 59
+        }
+      ],
+      "width": 132
+    },
+    {
+      "id": "hide",
+      "lane": "hidden",
+      "col": 4,
+      "type": "database",
+      "label": "Ẩn nội dung vi phạm",
+      "sublabel": "Đóng các báo cáo mở cùng nội dung",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/services/admin-moderation.service.ts",
+          "line": 60,
+          "end_line": 93
+        }
+      ],
+      "width": 168
+    },
+    {
+      "id": "dismiss",
+      "lane": "exceptions",
+      "col": 4,
+      "type": "database",
+      "label": "Bỏ qua báo cáo",
+      "sublabel": "Đóng báo cáo, giữ nội dung",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/services/admin-moderation.service.ts",
+          "line": 56,
+          "end_line": 60
+        },
+        {
+          "path": "apps/api/src/admin/services/admin-moderation.service.ts",
+          "line": 92,
+          "end_line": 93
+        }
+      ],
+      "width": 136
+    },
+    {
+      "id": "invalid",
+      "lane": "exceptions",
+      "col": 0,
+      "type": "security",
+      "label": "Yêu cầu sửa chủ đề",
+      "sublabel": "Chủ đề sai / thiếu",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 117,
+          "end_line": 123
+        }
+      ],
+      "width": 120
+    },
+    {
+      "id": "unavailable",
+      "lane": "unavailable",
+      "col": 2,
+      "type": "security",
+      "label": "Nội dung không khả dụng",
+      "sublabel": "Không tồn tại / đã ẩn",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 71,
+          "end_line": 85
+        },
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 149,
+          "end_line": 154
+        },
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 223,
+          "end_line": 230
+        }
+      ],
+      "width": 152
+    },
+    {
+      "id": "forbidden",
+      "lane": "forbidden",
+      "col": 4,
+      "type": "security",
+      "label": "Từ chối thao tác",
+      "sublabel": "Vi phạm điều kiện",
+      "sources": [
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 203,
+          "end_line": 210
+        },
+        {
+          "path": "apps/api/src/community/services/community.service.ts",
+          "line": 279,
+          "end_line": 281
+        },
+        {
+          "path": "apps/api/src/common.ts",
+          "line": 119,
+          "end_line": 127
+        }
+      ],
+      "width": 104
+    }
+  ],
+  "edges": [
+    {
+      "id": "ask-public",
+      "from": "ask",
+      "to": "public",
+      "role": "main",
+      "label": "Hợp lệ",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ask-invalid",
+      "from": "ask",
+      "to": "invalid",
+      "role": "error",
+      "label": "Chủ đề sai",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "right",
+      "via": [
+        [
+          118,
+          170
+        ],
+        [
+          280,
+          170
+        ],
+        [
+          280,
+          987
+        ]
+      ]
+    },
+    {
+      "id": "invalid-ask",
+      "from": "invalid",
+      "to": "ask",
+      "role": "return",
+      "label": "Sửa rồi gửi lại",
+      "route": "return-left",
+      "fromSide": "left",
+      "toSide": "left",
+      "labelSegment": 1,
+      "labelDx": 80
+    },
+    {
+      "id": "public-answer",
+      "from": "public",
+      "to": "answer",
+      "role": "main",
+      "label": "Trả lời",
+      "variant": "emphasis"
+    },
+    {
+      "id": "answer-notify",
+      "from": "answer",
+      "to": "notify",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "notify-accept",
+      "from": "notify",
+      "to": "accept",
+      "role": "main",
+      "label": "Chủ câu hỏi chọn",
+      "variant": "emphasis"
+    },
+    {
+      "id": "public-comment",
+      "from": "public",
+      "to": "comment",
+      "role": "branch",
+      "label": "Bình luận",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "public-vote",
+      "from": "public",
+      "to": "vote",
+      "role": "branch",
+      "label": "Muốn bình chọn",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    },
+    {
+      "id": "vote-newvote",
+      "from": "vote",
+      "to": "newvote",
+      "role": "branch",
+      "label": "Chưa bình chọn"
+    },
+    {
+      "id": "vote-toggle",
+      "from": "vote",
+      "to": "toggle",
+      "role": "branch",
+      "label": "Cùng chiều"
+    },
+    {
+      "id": "vote-change",
+      "from": "vote",
+      "to": "change",
+      "role": "branch",
+      "label": "Ngược chiều"
+    },
+    {
+      "id": "vote-forbidden",
+      "from": "vote",
+      "to": "forbidden",
+      "role": "error",
+      "label": "Nội dung của mình",
+      "variant": "security"
+    },
+    {
+      "id": "accept-forbidden",
+      "from": "accept",
+      "to": "forbidden",
+      "role": "error",
+      "label": "Không phải chủ câu hỏi",
+      "variant": "security",
+      "route": "outside-right",
+      "fromSide": "right",
+      "toSide": "right"
+    },
+    {
+      "id": "public-report",
+      "from": "public",
+      "to": "report",
+      "role": "branch",
+      "label": "Muốn báo cáo",
+      "fromSide": "bottom",
+      "toSide": "left"
+    },
+    {
+      "id": "report-dedupe",
+      "from": "report",
+      "to": "dedupe",
+      "role": "main",
+      "label": "Lấy báo cáo mở",
+      "variant": "emphasis"
+    },
+    {
+      "id": "dedupe-admin",
+      "from": "dedupe",
+      "to": "admin",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "admin-hide",
+      "from": "admin",
+      "to": "hide",
+      "role": "main",
+      "label": "Chọn ẩn",
+      "variant": "emphasis"
+    },
+    {
+      "id": "admin-dismiss",
+      "from": "admin",
+      "to": "dismiss",
+      "role": "branch",
+      "label": "Chọn bỏ qua"
+    },
+    {
+      "id": "answer-unavailable",
+      "from": "answer",
+      "to": "unavailable",
+      "role": "error",
+      "label": "Câu hỏi không còn hiển thị",
+      "variant": "security"
+    },
+    {
+      "id": "comment-unavailable",
+      "from": "comment",
+      "to": "unavailable",
+      "role": "error",
+      "label": "Nội dung cha không khả dụng",
+      "variant": "security"
+    }
+  ],
+  "mainPath": [
+    "ask",
+    "public",
+    "answer",
+    "notify",
+    "accept"
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Quyền sở hữu và tương tác",
+      "items": [
+        "Chỉ chủ câu hỏi được chấp nhận câu trả lời. Chỉ tác giả được sửa câu hỏi, câu trả lời, bình luận của mình. Tác giả hoặc quản trị có thể ẩn nội dung theo quyền được cấp.",
+        "Không bắt buộc phải có bình chọn, bình luận hoặc chấp nhận câu trả lời. Đây là lựa chọn độc lập, không phải điều kiện để gửi báo cáo."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Báo cáo không tự động ẩn",
+      "items": [
+        "Gửi báo cáo chỉ tạo hoặc lấy lại báo cáo mở. Quản trị mới quyết định ẩn hay bỏ qua; gửi trùng không làm tăng số báo cáo của cùng người cho cùng nội dung.",
+        "Ẩn câu trả lời cập nhật số lượng trả lời và bỏ dấu chấp nhận nếu cần. Ẩn nội dung đóng các báo cáo mở liên quan; bỏ qua chỉ đóng báo cáo được chọn."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Trạng thái không hợp lệ",
+      "items": [
+        "Câu hỏi/nội dung cha đã ẩn hoặc không tồn tại sẽ chặn trả lời/bình luận/báo cáo tương ứng. Báo cáo đã xử lý không được quyết định lại qua luồng đang mở.",
+        "Tài khoản bị khóa không thể vượt kiểm tra xác thực để thực hiện các hành động được bảo vệ."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Cách đọc và phạm vi",
+      "items": [
+        "Mũi tên xanh lá: luồng chính. Mũi tên xám: nhánh có điều kiện hoặc quay lại. Đường đỏ: điều kiện bị từ chối; đường tím: thông báo/sự kiện bất đồng bộ.",
+        "Các mũi tên có điều kiện không tự chạy: người dùng hoặc quản trị viên phải thực hiện thao tác tương ứng. Sơ đồ mô tả nghiệp vụ từ mã nguồn tại commit a3d511d, chưa xác nhận trạng thái triển khai.",
+        "Nội dung nghiệp vụ bằng tiếng Việt. Các điều khiển cố định của trình xem Archify vẫn dùng tiếng Anh."
+      ]
+    }
+  ]
+}

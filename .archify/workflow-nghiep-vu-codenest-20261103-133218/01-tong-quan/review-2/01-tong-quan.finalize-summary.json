@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\candidate.json",
+    "sha256": "896c7faeb990d4807148aeaa86e0f7364d042da797b2b218a35cbdfe667a42ca",
+    "bytes": 19500
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\01-tong-quan.html"
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "workflow/explicit-pin-conflict",
+      "severity": "error",
+      "message": "Workflow edge \"public-catalog\" has explicit geometry that violates explicit route-route crossing.",
+      "subject": {
+        "diagramType": "workflow",
+        "edge": "public-catalog",
+        "from": "public",
+        "to": "catalog"
+      },
+      "evidence": {
+        "invariant": "explicit route-route crossing",
+        "conflictingPins": [
+          {
+            "edge": "public-catalog",
+            "field": "via",
+            "path": "/edges/17/via",
+            "value": [
+              [
+                1520,
+                491
+              ],
+              [
+                1520,
+                310
+              ],
+              [
+                660,
+                310
+              ],
+              [
+                660,
+                243
+              ]
+            ]
+          },
+          {
+            "edge": "public-catalog",
+            "field": "fromSide",
+            "path": "/edges/17/fromSide",
+            "value": "right"
+          },
+          {
+            "edge": "public-catalog",
+            "field": "toSide",
+            "path": "/edges/17/toSide",
+            "value": "right"
+          }
+        ],
+        "point": [
+          1483,
+          310
+        ],
+        "segmentIndex": 1,
+        "otherSegmentIndex": 2,
+        "routeSegments": [
+          {
+            "edge": "enrolled-access",
+            "from": [
+              1483,
+              367
+            ],
+            "to": [
+              1483,
+              201
+            ]
+          },
+          {
+            "edge": "public-catalog",
+            "from": [
+              1520,
+              310
+            ],
+            "to": [
+              660,
+              310
+            ]
+          }
+        ],
+        "sourceRouteSegments": [
+          {
+            "edge": "enrolled-access",
+            "from": [
+              1483,
+              367
+            ],
+            "to": [
+              1483,
+              201
+            ]
+          },
+          {
+            "edge": "public-catalog",
+            "from": [
+              1520,
+              310
+            ],
+            "to": [
+              660,
+              310
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\review-2\\01-tong-quan.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\review-2\\01-tong-quan.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 14680,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\candidate.json",
+    "constraint": "Preserve unaffected semantics and geometry; apply each diagnostic's supportedFixes, or the fix its message names, and do not replace the whole candidate.",
+    "then": "finalize-once"
+  }
+}

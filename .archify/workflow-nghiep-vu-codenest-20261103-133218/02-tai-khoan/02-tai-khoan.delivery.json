@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "99024d34-95e2-4f90-99ca-08e240654f40",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\02-tai-khoan.html",
+  "specification": {
+    "sha256": "0d08b508ba8a58623a3a7a282f5a92ca8308afc251010dae78a1b7df3a279a29",
+    "bytes": 24909
+  },
+  "artifact": {
+    "sha256": "13bfe9f78418da7e0e2e41d59e3f46691e41733a8438b7287601fce8e08017f2",
+    "bytes": 905051
+  }
+}

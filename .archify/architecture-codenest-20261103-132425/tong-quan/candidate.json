@@ -1,0 +1,352 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CodeNest · Kiến trúc và luồng dữ liệu",
+    "output": ".archify/architecture-codenest-20261103-132425/tong-quan/tong-quan.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/gonthecoder/CodeNest.git",
+      "revision": "a3d511d2b6cfde248ac3f219129c961af61bcfeb",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Giao diện React",
+      "sublabel": "Student · Tutor · Admin",
+      "pos": [
+        40,
+        250
+      ],
+      "size": [
+        185,
+        72
+      ],
+      "sources": [
+        {
+          "path": "apps/web/src/App.tsx",
+          "line": 176,
+          "end_line": 207
+        },
+        {
+          "path": "apps/web/src/api.ts",
+          "line": 25,
+          "end_line": 54
+        },
+        {
+          "path": "apps/web/src/features/courses/LearnCoursePage.tsx",
+          "line": 373,
+          "end_line": 397
+        }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "NestJS API",
+      "sublabel": "Kiểm tra quyền + nghiệp vụ",
+      "pos": [
+        400,
+        250
+      ],
+      "size": [
+        210,
+        80
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/app.module.ts",
+          "line": 33,
+          "end_line": 53
+        },
+        {
+          "path": "apps/api/src/main.ts",
+          "line": 14,
+          "end_line": 29
+        },
+        {
+          "path": "apps/api/src/common.ts",
+          "line": 45,
+          "end_line": 77
+        }
+      ]
+    },
+    {
+      "id": "mongo",
+      "type": "database",
+      "label": "MongoDB",
+      "sublabel": "Mongoose · dữ liệu nghiệp vụ",
+      "pos": [
+        800,
+        250
+      ],
+      "size": [
+        185,
+        72
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/database/database.module.ts",
+          "line": 50,
+          "end_line": 74
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 195,
+          "end_line": 214
+        }
+      ]
+    },
+    {
+      "id": "google",
+      "type": "security",
+      "label": "Google OIDC",
+      "sublabel": "Đăng nhập khi đã cấu hình",
+      "pos": [
+        400,
+        40
+      ],
+      "size": [
+        185,
+        72
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 671,
+          "end_line": 714
+        }
+      ]
+    },
+    {
+      "id": "stripe",
+      "type": "cloud",
+      "label": "Stripe",
+      "sublabel": "Checkout + webhook ký số",
+      "pos": [
+        800,
+        40
+      ],
+      "size": [
+        185,
+        72
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 39,
+          "end_line": 85
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 114,
+          "end_line": 135
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 178,
+          "end_line": 214
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "type": "cloud",
+      "label": "Cloudflare R2",
+      "sublabel": "Video + avatar riêng tư",
+      "pos": [
+        40,
+        475
+      ],
+      "size": [
+        185,
+        72
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/storage/object-storage.service.ts",
+          "line": 73,
+          "end_line": 81
+        },
+        {
+          "path": "apps/api/src/courses/services/course-upload.service.ts",
+          "line": 207,
+          "end_line": 217
+        },
+        {
+          "path": "apps/web/src/utils/multipartUpload.ts",
+          "line": 1,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "smtp",
+      "type": "cloud",
+      "label": "Email SMTP",
+      "sublabel": "Xác minh + đặt lại mật khẩu",
+      "pos": [
+        400,
+        475
+      ],
+      "size": [
+        185,
+        72
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/email/email.service.ts",
+          "line": 35,
+          "end_line": 60
+        },
+        {
+          "path": "apps/api/src/email/email.service.ts",
+          "line": 70,
+          "end_line": 95
+        }
+      ]
+    },
+    {
+      "id": "gemini",
+      "type": "cloud",
+      "label": "Gemini",
+      "sublabel": "Tạo câu hỏi / diễn giải",
+      "pos": [
+        800,
+        475
+      ],
+      "size": [
+        185,
+        72
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/question-generation.service.ts",
+          "line": 24,
+          "end_line": 85
+        },
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 59,
+          "end_line": 96
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "web-to-api",
+      "from": "web",
+      "to": "api",
+      "label": "REST + JWT",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-to-web",
+      "from": "api",
+      "to": "web",
+      "label": "Socket.IO",
+      "variant": "dashed"
+    },
+    {
+      "id": "api-to-mongo",
+      "from": "api",
+      "to": "mongo",
+      "label": "Đọc / ghi",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-to-google",
+      "from": "api",
+      "to": "google",
+      "label": "OIDC tùy chọn",
+      "variant": "security"
+    },
+    {
+      "id": "api-to-stripe",
+      "from": "api",
+      "to": "stripe",
+      "label": "Tạo checkout"
+    },
+    {
+      "id": "stripe-to-api",
+      "from": "stripe",
+      "to": "api",
+      "label": "Webhook xác thực",
+      "variant": "security"
+    },
+    {
+      "id": "api-to-r2",
+      "from": "api",
+      "to": "r2",
+      "label": "Cấp URL ký số",
+      "variant": "security"
+    },
+    {
+      "id": "web-to-r2",
+      "from": "web",
+      "to": "r2",
+      "label": "Upload / phát"
+    },
+    {
+      "id": "api-to-smtp",
+      "from": "api",
+      "to": "smtp",
+      "label": "Gửi email"
+    },
+    {
+      "id": "api-to-gemini",
+      "from": "api",
+      "to": "gemini",
+      "label": "Khi có cấu hình"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Một API, nhiều mô-đun",
+      "items": [
+        "NestJS là modular monolith: Auth, Courses, Community, Assessment, Recommendations, Admin và Notifications cùng nằm trong một API.",
+        "Luồng HTTP: React → API client → Controller → Service → Mongoose → MongoDB. Các mô-đun không phải microservice độc lập."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Điểm kiểm soát quyền",
+      "items": [
+        "Đăng ký → email xác minh CodeNest có hạn 24 giờ → đăng nhập. Google cũng yêu cầu emailVerified của CodeNest.",
+        "JWT, trạng thái tài khoản, vai trò và quyền sở hữu được kiểm tra ở API. Xin làm Tutor chỉ được cấp quyền sau quyết định của Admin.",
+        "Stripe webhook xác thực chữ ký, giá, tiền tệ và metadata trước giao dịch ghi Payment + Enrolment."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Học tập và AI",
+      "items": [
+        "Tutor gửi khóa học → pending_review → Admin approve → published. Chỉnh nội dung đã công khai có thể đưa khóa học về hàng chờ.",
+        "Gợi ý khóa học là điểm cố định: khoảng trống kiến thức 45%, chủ đề theo dõi 30%, độ khó 15%, tương tác 10%. Gemini chỉ diễn giải gợi ý.",
+        "Gemini tạo câu hỏi draft; Tutor duyệt câu hỏi trước khi tạo quiz. Thiếu Gemini, thao tác tạo câu hỏi báo chưa khả dụng; quiz đã có vẫn dùng được."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Thông báo và cộng đồng",
+      "items": [
+        "Notifications lưu MongoDB, chống trùng, rồi đẩy notification:new vào phòng Socket.IO riêng của người dùng đã xác thực.",
+        "Community hỗ trợ câu hỏi, trả lời, bình luận, bình chọn, chấp nhận câu trả lời và báo cáo. Admin xử lý kiểm duyệt.",
+        "Nguồn bổ sung: apps/api/src/notifications/notifications.service.ts:25–44; notifications.gateway.ts:37–81; community/controllers/community.controller.ts."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Phạm vi",
+      "items": [
+        "Sơ đồ tĩnh từ mã nguồn tại commit a3d511d. Không khẳng định các nhà cung cấp đang được cấu hình hay đã triển khai.",
+        "Nội dung sơ đồ bằng tiếng Việt; các nút điều khiển cố định của Archify dùng tiếng Anh. Nguồn giữ chế độ local-only để không tạo liên kết công khai chưa xác minh."
+      ]
+    }
+  ]
+}
