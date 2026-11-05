@@ -186,6 +186,10 @@ export function ProfilePage() {
         }),
       });
       setSession(token || '', updated);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
+      ]);
       showSuccess('Academic profile updated.');
     } catch (caught) {
       setError(errorText(caught));
@@ -208,6 +212,8 @@ export function ProfilePage() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
       ]);
       showSuccess('Learning interests updated.');
     } catch (caught) {

@@ -151,6 +151,8 @@ export function QuizAttemptPage() {
         queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
         queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
       ]);
     } catch (caught) {
       setError(errorText(caught));

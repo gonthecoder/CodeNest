@@ -247,7 +247,7 @@ describe('assessment history and performance', () => {
       screen.queryByText('JavaScript Fundamentals'),
     ).not.toBeInTheDocument();
   });
-  it('refreshes history, analytics, Profile and Recommendation after submission', async () => {
+  it('refreshes history, analytics, Profile, Recommendation and learning advisor after submission', async () => {
     mocks.request.mockImplementation(async (path: string) =>
       path.endsWith('/attempts')
         ? { attempt: { score: 100 }, feedback: [], recommendations: [] }
@@ -271,13 +271,15 @@ describe('assessment history and performance', () => {
       screen.getByRole('button', { name: 'Submit assessment' }),
     );
     await screen.findByText('Here is your next-study evidence');
-    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(5));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(7));
     for (const key of [
       'quiz-history',
       'assessment-performance',
       'profile-overview',
       'recommendations',
       'tutor-analytics',
+      'learning-roadmap',
+      'learning-chat',
     ])
       expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
     expect(

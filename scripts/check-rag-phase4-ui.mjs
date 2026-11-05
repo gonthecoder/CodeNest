@@ -1,0 +1,481 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// The Phase 3 harness supplies its isolated Atlas database and real Nest application.
+export async function checkLearningAdvisorUi({
+  api,
+  models,
+  courses,
+  provider,
+  base,
+  checked,
+  live,
+}) {
+  const web = createRequire(
+    new URL('../apps/web/package.json', import.meta.url),
+  );
+  const { chromium, expect } = web('@playwright/test');
+  const AxeBuilder = web('@axe-core/playwright').default;
+  const { createServer } = await import(
+    pathToFileURL(web.resolve('vite')).href
+  );
+  const directory = fileURLToPath(
+    new URL('../test-results/rag-phase4/', import.meta.url),
+  );
+  await mkdir(directory, { recursive: true });
+  const previousDirectory = process.cwd();
+  const password = 'Temporary-phase4-fixture-only!';
+  const passwordHash = await api('argon2').hash(password);
+  const [learner, other] = await models.User.create([
+    {
+      displayName: 'Roadmap demo student',
+      email: 'ui@rag3.example.test',
+      emailVerified: true,
+      role: 'student',
+      passwordHash,
+      skillLevel: 'beginner',
+    },
+    {
+      displayName: 'Other demo student',
+      email: 'ui-other@rag3.example.test',
+      emailVerified: true,
+      role: 'student',
+      passwordHash,
+    },
+  ]);
+  const completedCourse = courses.find(
+    (course) => course.title === 'JavaScript Foundations',
+  );
+  await models.Enrolment.create({
+    userId: learner._id,
+    courseId: completedCourse._id,
+    source: 'free',
+  });
+  await models.LessonProgress.create({
+    userId: learner._id,
+    courseId: completedCourse._id,
+    lessonId: completedCourse.modules[0].lessons[0]._id,
+    completed: true,
+  });
+  process.chdir(fileURLToPath(new URL('../apps/web/', import.meta.url)));
+  const vite = await createServer({
+    root: fileURLToPath(new URL('../apps/web/', import.meta.url)),
+    configFile: fileURLToPath(
+      new URL('../apps/web/vite.config.ts', import.meta.url),
+    ),
+    cacheDir: fileURLToPath(
+      new URL('../apps/web/node_modules/.vite-phase4/', import.meta.url),
+    ),
+    define: { 'import.meta.env.VITE_API_URL': JSON.stringify(base) },
+    server: { host: '127.0.0.1', port: 0, strictPort: false },
+    logLevel: 'error',
+  }).catch((error) => {
+    process.chdir(previousDirectory);
+    throw error;
+  });
+  let browser;
+  let uiHold;
+  const result = {
+    realNest: true,
+    realAtlas: true,
+    realQwen: live,
+    screenshots: [],
+    accessibility: [],
+  };
+  try {
+    await vite.listen();
+    const origin = 'http://127.0.0.1:' + vite.httpServer.address().port;
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 1000 },
+      reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const login = async (email) => {
+      await page.goto(origin + '/login');
+      await page.getByLabel('Email').fill(email);
+      await page.getByLabel('Password', { exact: true }).fill(password);
+      const response = page.waitForResponse(
+        (item) =>
+          item.url() === base + '/auth/login' &&
+          item.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      const session = await (await response).json();
+      assert(session.accessToken);
+      await expect(
+        page.getByRole('heading', { name: 'My Learning', exact: true }),
+      ).toBeVisible();
+      return session.accessToken;
+    };
+    let token = await login(learner.email);
+    const apiRequest = async (path, method = 'GET', body) => {
+      const response = await fetch(base + path, {
+        method,
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }).catch((error) =>
+        assert.fail(
+          `Fixture API transport: ${error.cause?.code || error.message}`,
+        ),
+      );
+      assert(response.ok, `${method} ${path} returned ${response.status}`);
+      return response.json();
+    };
+    const state = () => apiRequest('/me/learning-roadmap');
+    const region = (name) => page.getByRole('region', { name, exact: true });
+    await page
+      .getByRole('link', { name: 'Learning advisor', exact: true })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: 'Learning Advisor', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('No confirmed goal yet.')).toBeVisible();
+    await page.getByText('Your learning evidence', { exact: true }).click();
+    await expect(page.getByText('Not assessed', { exact: true })).toBeVisible();
+    provider.live = live;
+    const started = Date.now();
+    await page.getByText('Set a learning goal', { exact: true }).click();
+    await page
+      .getByLabel('What do you want to learn?')
+      .fill('Build Node.js REST APIs');
+    await page
+      .getByRole('button', { name: 'Propose goal', exact: true })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Confirm goal', exact: true }),
+    ).toBeVisible({ timeout: 120_000 });
+    assert.equal((await state()).goal, null);
+    await page
+      .getByRole('button', { name: 'Confirm goal', exact: true })
+      .click();
+    await expect(page.getByText('No confirmed goal yet.')).toHaveCount(0);
+    const proposalResponse = page.waitForResponse(
+      (item) =>
+        item.url() === base + '/me/learning-roadmap/proposals' &&
+        item.request().method() === 'POST',
+      { timeout: 240_000 },
+    );
+    await page
+      .getByRole('button', { name: 'Create roadmap proposal', exact: true })
+      .click();
+    const draft = await (await proposalResponse).json();
+    assert.equal(
+      draft.assistantMessage.reply.mode,
+      'AI',
+      'UI must receive validated AI output, not silently fall back',
+    );
+    assert(draft.pending?.stages.length);
+    assert.equal(draft.active, null);
+    result.retrievalMode = draft.pending.retrievalMode;
+    await expect(region('Roadmap proposal')).toBeVisible();
+    await expect(
+      region('Roadmap proposal')
+        .getByText(
+          'Completion criterion: complete the course using its lesson progress.',
+        )
+        .first(),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Accept roadmap', exact: true })
+      .click();
+    await expect(
+      region('Accepted roadmap').getByText('Version 1', { exact: true }),
+    ).toBeVisible();
+    const accepted = await state();
+    assert.equal(accepted.active.id, draft.pending.id);
+    assert.equal(accepted.pending, null);
+    result.generationFlowMs = Date.now() - started;
+    provider.live = false;
+    checked(
+      'Browser: real login → propose goal → confirm → generate draft → accept; existing progress is kept',
+    );
+
+    const { JwtService } = api('@nestjs/jwt');
+    const expired = new JwtService({
+      secret: process.env.JWT_ACCESS_SECRET,
+    }).sign({ id: String(learner._id), role: 'student' }, { expiresIn: -1 });
+    let injectedExpiredToken = false;
+    await page.route(base + '/me/learning-roadmap', async (route) => {
+      if (injectedExpiredToken) return route.continue();
+      injectedExpiredToken = true;
+      return route.continue({
+        headers: {
+          ...route.request().headers(),
+          authorization: 'Bearer ' + expired,
+        },
+      });
+    });
+    await page.reload();
+    await expect(
+      region('Accepted roadmap').getByText('Version 1', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('log')
+        .getByText('My new learning goal is: Build Node.js REST APIs', {
+          exact: true,
+        }),
+    ).toBeVisible();
+    assert.equal(
+      (await state()).learnerContext.courses.find(
+        (c) => c.courseId === String(completedCourse._id),
+      ).status,
+      'COMPLETED',
+    );
+    assert(injectedExpiredToken);
+    await page.unroute(base + '/me/learning-roadmap');
+    checked(
+      'Browser: cookie renewal recovers from a real expired JWT; conversation and accepted plan survive reload',
+    );
+
+    for (const viewport of [
+      { width: 1440, height: 1000 },
+      { width: 375, height: 812 },
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 768, height: 400 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const audit = await new AxeBuilder({ page }).include('main').analyze();
+      assert.deepEqual(
+        audit.violations
+          .filter((v) => ['serious', 'critical'].includes(v.impact))
+          .map((v) => ({
+            id: v.id,
+            impact: v.impact,
+            targets: v.nodes.map((n) => n.target),
+          })),
+        [],
+      );
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      );
+      const file = `advisor-${viewport.width}x${viewport.height}.png`;
+      await page.screenshot({ path: directory + '/' + file, fullPage: true });
+      result.screenshots.push(file);
+      result.accessibility.push({
+        ...viewport,
+        seriousOrCritical: 0,
+        overflow: false,
+      });
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByLabel('Message the learning advisor').focus();
+    await page.keyboard.press('Tab');
+    assert(
+      await page
+        .getByRole('button', { name: 'Send message' })
+        .evaluate((button) => button.disabled),
+    );
+    await page.getByRole('link', { name: 'My Learning', exact: true }).click();
+    await expect(
+      region('Your learning roadmap').getByText(accepted.active.goal, {
+        exact: true,
+      }),
+    ).toBeVisible();
+    checked(
+      'Browser: My Learning roadmap, desktop/mobile/landscape, reduced motion and accessibility checks',
+    );
+
+    const freeCourse = courses.find(
+      (course) => course.title === 'Testing the Full Stack',
+    );
+    await apiRequest(`/courses/${freeCourse._id}/enrol`, 'POST');
+    await page.goto(origin + `/courses/${freeCourse._id}/learn`);
+    await expect(
+      page.getByRole('button', { name: 'Mark as completed', exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Mark as completed', exact: true })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Mark as incomplete', exact: true }),
+    ).toBeVisible();
+    await page.goto(origin + '/learning/advisor');
+    await expect(
+      page.getByText(
+        'New learning data or course changes are available. You choose when to request and accept an update.',
+      ),
+    ).toBeVisible();
+    const afterCompletion = await state();
+    assert.equal(afterCompletion.active.id, accepted.active.id);
+    assert.equal(
+      afterCompletion.learnerContext.courses.find(
+        (c) => c.courseId === String(freeCourse._id),
+      ).status,
+      'COMPLETED',
+    );
+    if (
+      afterCompletion.active.stages.some(
+        (s) => s.courseId === String(freeCourse._id),
+      )
+    )
+      assert.equal(
+        afterCompletion.active.stages.find(
+          (s) => s.courseId === String(freeCourse._id),
+        ).completionSatisfied,
+        true,
+      );
+    checked(
+      'Browser: completing a lesson updates progress and offers an update without replacing the roadmap',
+    );
+
+    const hold = provider.holdNext();
+    uiHold = hold;
+    await page
+      .getByRole('button', { name: 'Request roadmap update', exact: true })
+      .click();
+    await hold.entered.promise;
+    await page.reload();
+    await expect(
+      page.getByText(
+        'Preparing your learning guidance. This may take a little while.',
+      ),
+    ).toBeVisible();
+    hold.release.resolve();
+    await expect(region('Roadmap proposal')).toBeVisible();
+    await expect(
+      page
+        .getByRole('log')
+        .getByText(
+          'This advice uses reviewed public course metadata only. Full coverage and prerequisite relationships are not verified.',
+          { exact: true },
+        )
+        .last(),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Discard proposal', exact: true })
+      .click();
+    await expect(region('Roadmap proposal')).toHaveCount(0);
+    assert.equal((await state()).active.id, accepted.active.id);
+    checked(
+      'Browser: reopening during generation recovers the finished reply and proposal without resubmitting',
+    );
+
+    provider.fail = true;
+    await page
+      .getByRole('button', { name: 'Request roadmap update', exact: true })
+      .click();
+    await expect(
+      page.getByText('AI unavailable · Course suggestions use tag matching.'),
+    ).toBeVisible();
+    assert.equal((await state()).active.id, accepted.active.id);
+    assert.equal((await state()).pending, null);
+    provider.fail = false;
+    checked(
+      'Browser: provider failure shows rule-based course suggestions and keeps the accepted roadmap',
+    );
+
+    await page
+      .getByRole('button', { name: 'Delete chat', exact: true })
+      .click();
+    await expect(
+      page.getByRole('dialog', { name: 'Delete conversation?' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Delete chat', exact: true }),
+    ).toBeFocused();
+    await page
+      .getByRole('button', { name: 'Delete chat', exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: 'Delete conversation', exact: true })
+      .click();
+    await expect(
+      page.getByText(
+        'Conversation deleted. Your confirmed goal and accepted roadmap are kept.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole('log')
+        .getByText('My new learning goal is: Build Node.js REST APIs', {
+          exact: true,
+        }),
+    ).toHaveCount(0);
+    assert.equal((await state()).active.id, accepted.active.id);
+    assert.equal((await state()).goal, accepted.goal);
+    checked(
+      'Browser: chat deletion confirms, returns keyboard focus, clears history and preserves the goal/roadmap',
+    );
+
+    await page
+      .getByRole('link', {
+        name: "Open Roadmap demo student's profile",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole('button', { name: 'Clear assessments', exact: true })
+      .click();
+    await expect(
+      page.getByRole('dialog', { name: 'Clear assessment history?' }),
+    ).toBeVisible();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Confirm', exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('link', { name: 'My learning', exact: true }).click();
+    await page
+      .getByRole('link', { name: 'Learning advisor', exact: true })
+      .click();
+    await expect(page.getByText('No confirmed goal yet.')).toBeVisible();
+    const cleared = await state();
+    assert.equal(cleared.active, null);
+    assert.equal(cleared.goal, null);
+    assert.equal(
+      cleared.learnerContext.courses.find(
+        (c) => c.courseId === String(freeCourse._id),
+      ).status,
+      'COMPLETED',
+    );
+    checked(
+      'Browser: Profile reset clears roadmap/chat caches while preserving course progress and enrolments',
+    );
+
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    token = await login(other.email);
+    await page
+      .getByRole('link', { name: 'Learning advisor', exact: true })
+      .click();
+    await expect(page.getByText('No confirmed goal yet.')).toBeVisible();
+    await expect(
+      region('Accepted roadmap').getByText('Version 1', { exact: true }),
+    ).toHaveCount(0);
+    assert.equal((await state()).active, null);
+    assert.deepEqual(pageErrors, []);
+    checked(
+      'Browser: changing accounts clears private roadmap and conversation from the UI',
+    );
+    return result;
+  } catch (error) {
+    if (browser) {
+      const pages = browser.contexts().flatMap((context) => context.pages());
+      await pages[0]
+        ?.screenshot({ path: directory + '/failure.png', fullPage: true })
+        .catch(() => undefined);
+    }
+    throw error;
+  } finally {
+    uiHold?.release.resolve();
+    provider.live = false;
+    provider.fail = false;
+    await browser?.close();
+    await vite.close();
+    process.chdir(previousDirectory);
+  }
+}

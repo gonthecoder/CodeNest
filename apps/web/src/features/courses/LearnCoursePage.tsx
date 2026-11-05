@@ -103,7 +103,17 @@ export function LearnCoursePage() {
       },
     )
       .then((progress) => {
+        const previous = queryClient.getQueryData<CourseProgress>([
+          'course-progress',
+          id,
+        ]);
         queryClient.setQueryData(['course-progress', id], progress);
+        if (previous?.status !== progress.status) {
+          void queryClient.invalidateQueries({
+            queryKey: ['learning-roadmap'],
+          });
+          void queryClient.invalidateQueries({ queryKey: ['learning-chat'] });
+        }
         void queryClient.invalidateQueries({ queryKey: ['learning-progress'] });
         void queryClient.invalidateQueries({ queryKey: ['profile-overview'] });
         void queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] });
@@ -207,6 +217,8 @@ export function LearnCoursePage() {
     },
     onSettled: async () => {
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
         queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
         queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
@@ -234,7 +246,20 @@ export function LearnCoursePage() {
           body: JSON.stringify({ watchedSeconds }),
         },
       );
+      const previous = queryClient.getQueryData<CourseProgress>([
+        'course-progress',
+        id,
+      ]);
       queryClient.setQueryData(['course-progress', id], progress);
+      if (
+        previous?.status !== progress.status ||
+        previous?.completedLessonsCount !== progress.completedLessonsCount
+      ) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+          queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
+        ]);
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),

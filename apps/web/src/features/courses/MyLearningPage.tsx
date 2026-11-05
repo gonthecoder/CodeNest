@@ -7,6 +7,7 @@ import { Alert, Loading } from '../../components/ui/Feedback';
 import type { Recommendation } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { RecommendationList } from '../assessment/RecommendationList';
+import { LearningRoadmapSummary } from '../learning-advisor/LearningRoadmapSummary';
 import { LearningAssessments } from './LearningAssessments';
 import { LearningCourses } from './LearningCourses';
 
@@ -29,6 +30,9 @@ export function MyLearningPage() {
           </p>
         </div>
         <div className="action-row">
+          <Link className="button" to="/learning/advisor">
+            Learning advisor
+          </Link>
           <Link className="button secondary" to="/learning/assessments">
             Quiz history
           </Link>
@@ -39,6 +43,7 @@ export function MyLearningPage() {
       </div>
       <div className="learning-workspace">
         <LearningCourses />
+        <LearningRoadmapSummary />
         <LearningAssessments />
         <div
           className="assessment-panel"

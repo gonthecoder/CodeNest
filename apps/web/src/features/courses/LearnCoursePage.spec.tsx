@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -213,7 +219,15 @@ describe('LearnCoursePage progress controls', () => {
 
   it('marks a lesson completed and updates the course progress without reload', async () => {
     const user = userEvent.setup();
-    renderPage();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const roadmapKey = ['learning-roadmap', 'student-1'];
+    const historyKey = ['learning-chat', 'student-1', 'conversation-1'];
+    const active = { active: { id: 'accepted-plan', version: 1 } };
+    client.setQueryData(roadmapKey, active);
+    client.setQueryData(historyKey, { pages: [] });
+    renderPage(client);
 
     await user.click(
       await screen.findByRole('button', { name: 'Mark as completed' }),
@@ -230,6 +244,102 @@ describe('LearnCoursePage progress controls', () => {
       'access-token',
       expect.objectContaining({ method: 'PATCH' }),
     );
+    await waitFor(() =>
+      expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
+    );
+    expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryData(roadmapKey)).toEqual(active);
+    expect(
+      mocks.request.mock.calls.some(
+        ([path]) =>
+          path === '/me/learning-roadmap/proposals' ||
+          path === '/me/learning-chat/messages',
+      ),
+    ).toBe(false);
+  });
+
+  it('refreshes roadmap evidence only when a watch update changes canonical progress, without generating a proposal', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const roadmapKey = ['learning-roadmap', 'student-1'];
+    const historyKey = ['learning-chat', 'student-1', 'conversation-1'];
+    const active = { active: { id: 'accepted-plan', version: 1 } };
+    client.setQueryData(roadmapKey, active);
+    client.setQueryData(historyKey, { pages: [] });
+    let watchResponse = initialProgress;
+    const original = mocks.request.getMockImplementation()!;
+    mocks.request.mockImplementation(
+      (path: string, token: string, init?: RequestInit) => {
+        if (path === '/courses/course-1/learn')
+          return Promise.resolve({
+            course: {
+              ...course,
+              modules: course.modules.map((module) => ({
+                ...module,
+                lessons: module.lessons.map((lesson) => ({
+                  ...lesson,
+                  storagePath: 'fixture-video',
+                })),
+              })),
+            },
+            preview: false,
+          });
+        if (path.endsWith('/video-url'))
+          return Promise.resolve({
+            videoUrl: 'https://media.example.test/lesson.mp4',
+          });
+        if (
+          path === '/courses/course-1/lessons/lesson-2/progress' &&
+          init?.method === 'POST'
+        )
+          return Promise.resolve(watchResponse);
+        return original(path, token, init);
+      },
+    );
+    renderPage(client);
+    await waitFor(() => expect(document.querySelector('video')).not.toBeNull());
+    const video = document.querySelector('video')!;
+    video.currentTime = 10;
+    fireEvent.timeUpdate(video);
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/courses/course-1/lessons/lesson-2/progress',
+        'access-token',
+        { method: 'POST', body: JSON.stringify({ watchedSeconds: 10 }) },
+      ),
+    );
+    await waitFor(() =>
+      expect(client.getQueryData(['course-progress', 'course-1'])).toEqual(
+        initialProgress,
+      ),
+    );
+    expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(historyKey)?.isInvalidated).toBe(false);
+    watchResponse = {
+      ...initialProgress,
+      status: 'COMPLETED',
+      progressPercentage: 100,
+      completedLessonsCount: 2,
+      completedLessons: [
+        ...initialProgress.completedLessons,
+        { lessonId: 'lesson-2', completedAt: '2026-09-19T00:01:00.000Z' },
+      ],
+    };
+    video.currentTime = 80;
+    fireEvent.timeUpdate(video);
+    await waitFor(() =>
+      expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
+    );
+    expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryData(roadmapKey)).toEqual(active);
+    expect(
+      mocks.request.mock.calls.some(
+        ([path]) =>
+          path === '/me/learning-roadmap/proposals' ||
+          path === '/me/learning-chat/messages',
+      ),
+    ).toBe(false);
   });
 
   it('rolls an optimistic completion back when the server rejects it', async () => {

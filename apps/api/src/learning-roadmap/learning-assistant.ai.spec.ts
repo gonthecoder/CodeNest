@@ -56,6 +56,11 @@ describe('learning assistant output boundary', () => {
     { ...answer, answer: 'Visit https://example.test/course' },
     { ...answer, answer: '<script>alert(1)</script>' },
     { ...answer, answer: 'These courses assume some prior knowledge.' },
+    {
+      ...answer,
+      answer:
+        'This roadmap assumes your JavaScript proficiency is sufficient for intermediate Node.js work.',
+    },
     { ...answer, answer: 'You must first complete another course.' },
   ])(
     'rejects invented references, extra criteria and unsupported claims %p',

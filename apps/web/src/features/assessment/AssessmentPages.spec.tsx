@@ -23,13 +23,12 @@ const quiz = {
   questions: [{ id: 'q1', stem: 'Pick an option', options: ['One', 'Two'] }],
 };
 
-function renderPage(element: React.ReactNode) {
+function renderPage(
+  element: React.ReactNode,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/quizzes/quiz-1']}>
         <Routes>
           <Route path="/quizzes/:id" element={element} />
@@ -65,6 +64,15 @@ describe('assessment feedback', () => {
   });
 
   it('locks the submitted choices, preserves answers on failure and focuses the successful result', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const roadmapKey = ['learning-roadmap', 'student-1'];
+    const historyKey = ['learning-chat', 'student-1', 'conversation-1'];
+    const active = { active: { id: 'accepted-plan', version: 1 } };
+    const history = { pages: [{ items: ['Saved conversation'] }] };
+    client.setQueryData(roadmapKey, active);
+    client.setQueryData(historyKey, history);
     let reject!: (reason: Error) => void;
     let response = new Promise((_, rejectResponse) => {
       reject = rejectResponse;
@@ -72,7 +80,7 @@ describe('assessment feedback', () => {
     mocks.request.mockImplementation((path: string) =>
       path.endsWith('/attempts') ? response : Promise.resolve(quiz),
     );
-    renderPage(<QuizAttemptPage />);
+    renderPage(<QuizAttemptPage />, client);
     const one = await screen.findByRole('radio', { name: 'One' });
     expect(screen.getByRole('status')).toHaveTextContent(
       '0 of 1 questions answered',
@@ -89,6 +97,8 @@ describe('assessment feedback', () => {
     );
     expect(one).toBeChecked();
     expect(one).toBeEnabled();
+    expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(historyKey)?.isInvalidated).toBe(false);
     response = Promise.resolve({
       attempt: { score: 100 },
       feedback: [],
@@ -101,6 +111,19 @@ describe('assessment feedback', () => {
       name: 'Here is your next-study evidence',
     });
     await waitFor(() => expect(heading).toHaveFocus());
+    await waitFor(() =>
+      expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
+    );
+    expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryData(roadmapKey)).toEqual(active);
+    expect(client.getQueryData(historyKey)).toEqual(history);
+    expect(
+      mocks.request.mock.calls.some(
+        ([path]) =>
+          path === '/me/learning-roadmap/proposals' ||
+          path === '/me/learning-chat/messages',
+      ),
+    ).toBe(false);
     expect(mocks.request).toHaveBeenLastCalledWith(
       '/quizzes/quiz-1/attempts',
       'token',

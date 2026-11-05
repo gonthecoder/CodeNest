@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { MyLearningPage } from './MyLearningPage';
+import { initialState } from '../learning-advisor/test-fixtures';
 import type {
   AssessmentPerformance,
   MyLearningProgress,
@@ -159,6 +160,7 @@ describe('My Learning dashboard', () => {
     performanceData = performance;
     mocks.request.mockReset();
     mocks.request.mockImplementation(async (path: string) => {
+      if (path === '/me/learning-roadmap') return initialState;
       if (path === '/me/learning-progress') return progressData;
       if (path.startsWith('/me/quiz-history')) return historyData;
       if (path === '/me/assessment-performance') return performanceData;

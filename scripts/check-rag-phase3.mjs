@@ -94,7 +94,9 @@ class FixtureProvider extends RagProvider {
       if (/new learning goal/i.test(content)) {
         const goal = /Python/i.test(content)
           ? 'Learn Python programming'
-          : 'Build React interfaces';
+          : /Node/i.test(content)
+            ? 'Build Node.js REST APIs'
+            : 'Build React interfaces';
         return { intent: 'GOAL', query: goal, goal };
       }
       if (/write code/i.test(content))
@@ -139,6 +141,7 @@ const report = {
   checks,
   liveRequested: process.argv.includes('--live'),
 };
+const uiRequested = process.argv.includes('--ui');
 let app;
 const checked = (name) => {
   checks.push(name);
@@ -203,6 +206,10 @@ async function main() {
       })
       .compile();
     app = module.createNestApplication({ logger: false });
+    if (uiRequested) {
+      app.enableCors({ origin: true, credentials: true });
+      app.use(api('cookie-parser')());
+    }
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -655,7 +662,7 @@ async function main() {
       'Unsupported goals abstain, withdrawn sources block acceptance/links and general code-writing requests stay out of scope',
     );
 
-    if (report.liveRequested) {
+    if (report.liveRequested && !uiRequested) {
       const liveUser = await models.User.create({
         displayName: 'Live fixture',
         email: 'live@rag3.example.test',
@@ -705,6 +712,19 @@ async function main() {
         'Real Qwen: propose goal → student confirms → generate grounded draft → accept; English reply to Vietnamese input',
       );
     }
+    if (uiRequested) {
+      const { checkLearningAdvisorUi } =
+        await import('./check-rag-phase4-ui.mjs');
+      report.ui = await checkLearningAdvisorUi({
+        api,
+        models,
+        courses,
+        provider,
+        base,
+        checked,
+        live: report.liveRequested,
+      });
+    }
     report.status = 'PASS';
   } catch (error) {
     report.failure = {
@@ -712,9 +732,10 @@ async function main() {
       code: error.code ?? null,
       location: error.stack
         ?.split('\n')
-        .find((line) => line.includes('check-rag-phase3.mjs:'))
+        .find((line) => /check-rag-phase[34]/.test(line))
         ?.trim(),
       ...(error.name === 'AssertionError' ? { check: error.message } : {}),
+      ...(uiRequested ? { uiMessage: error.message?.slice(0, 1600) } : {}),
     };
     process.exitCode = 1;
   } finally {
@@ -729,9 +750,12 @@ async function main() {
       process.exitCode = 1;
     }
     await client.close();
-    await mkdir('test-results/rag-phase3', { recursive: true });
+    const reportDirectory = uiRequested
+      ? 'test-results/rag-phase4'
+      : 'test-results/rag-phase3';
+    await mkdir(reportDirectory, { recursive: true });
     await writeFile(
-      'test-results/rag-phase3/latest.json',
+      `${reportDirectory}/latest.json`,
       JSON.stringify(report, null, 2) + '\n',
     );
     console.log(JSON.stringify(report));

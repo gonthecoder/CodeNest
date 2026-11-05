@@ -42,7 +42,7 @@ type AuthState = {
   register: (data: Record<string, unknown>) => Promise<RegistrationResult>;
   signOut: () => Promise<void>;
   setSession: (token: string, user: User) => void;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<string | undefined>;
 };
 type Session = { accessToken: string; user: User };
 const AuthContext = createContext<AuthState | null>(null);
@@ -60,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshStarted = useRef(false);
   const identity = useRef<{ id: string; role: User['role'] } | null>(null);
   const authVersion = useRef(0);
-  const refreshPromise = useRef<Promise<void> | null>(null);
+  const refreshPromise = useRef<Promise<string | undefined> | null>(null);
   const setSession = useCallback(
     (accessToken: string, nextUser: User) => {
       const previous = identity.current;
@@ -95,8 +95,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(async (session) => {
         if (version !== authVersion.current) return;
         const hydratedUser = await hydrateUser(session);
-        if (version === authVersion.current)
+        if (version === authVersion.current) {
           setSession(session.accessToken, hydratedUser);
+          return session.accessToken;
+        }
       })
       .catch((error: unknown) => {
         if (version === authVersion.current && shouldClearSession(error))

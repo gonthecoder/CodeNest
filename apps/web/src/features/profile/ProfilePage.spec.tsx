@@ -171,6 +171,9 @@ describe('profile feedback and recovery', () => {
     client.setQueryData(['learning-chat', user.id], {
       messages: ['Private history'],
     });
+    client.setQueryData(['learning-chat', user.id, 'conversation-1'], {
+      pages: [{ items: ['Private paginated history'] }],
+    });
     client.setQueryData(['learning-roadmap', user.id], {
       active: 'Private plan',
     });
@@ -201,6 +204,11 @@ describe('profile feedback and recovery', () => {
     expect(client.getQueryData(['learning-chat', user.id])).toEqual({
       messages: ['Private history'],
     });
+    expect(
+      client.getQueryData(['learning-chat', user.id, 'conversation-1']),
+    ).toEqual({
+      pages: [{ items: ['Private paginated history'] }],
+    });
     expect(client.getQueryData(['learning-roadmap', user.id])).toEqual({
       active: 'Private plan',
     });
@@ -216,6 +224,9 @@ describe('profile feedback and recovery', () => {
     expect(client.getQueryData(['learning-progress', user.id])).toBeUndefined();
     expect(client.getQueryData(['learning-context', user.id])).toBeUndefined();
     expect(client.getQueryData(['learning-chat', user.id])).toBeUndefined();
+    expect(
+      client.getQueryData(['learning-chat', user.id, 'conversation-1']),
+    ).toBeUndefined();
     expect(client.getQueryData(['learning-roadmap', user.id])).toBeUndefined();
     expect(mocks.setSession).toHaveBeenCalledWith(
       'token',
@@ -223,6 +234,133 @@ describe('profile feedback and recovery', () => {
     );
     expect(institution).toHaveValue('Unsaved institution');
   });
+
+  it.each(['level', 'subjects'] as const)(
+    'refreshes roadmap and chat evidence after a %s change without replacing the accepted plan',
+    async (change) => {
+      mocks.request.mockImplementation(
+        async (path: string, _token: string, init?: RequestInit) => {
+          if (path === '/tags') return [tag];
+          if (path === '/me' && init?.method === 'PATCH')
+            return {
+              ...user,
+              ...(change === 'level'
+                ? { skillLevel: 'intermediate' }
+                : { followedTags: [] }),
+            };
+          return overview;
+        },
+      );
+      const client = renderProfile();
+      const roadmapKey = ['learning-roadmap', user.id];
+      const historyKey = ['learning-chat', user.id, 'conversation-1'];
+      const active = { active: { id: 'accepted-plan', version: 1 } };
+      client.setQueryData(roadmapKey, active);
+      client.setQueryData(historyKey, { pages: [] });
+      if (change === 'level') {
+        await userEvent.selectOptions(
+          await screen.findByLabelText('Current confidence'),
+          'intermediate',
+        );
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Save academic profile' }),
+        );
+      } else {
+        await userEvent.click(
+          await screen.findByRole('checkbox', { name: /TypeScript/ }),
+        );
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Save learning interests' }),
+        );
+      }
+      await waitFor(() =>
+        expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
+      );
+      expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
+      expect(client.getQueryData(roadmapKey)).toEqual(active);
+      expect(
+        mocks.request.mock.calls.some(
+          ([path]) =>
+            path === '/me/learning-roadmap/proposals' ||
+            path === '/me/learning-chat/messages',
+        ),
+      ).toBe(false);
+      const profileWrite = mocks.request.mock.calls.find(
+        ([path, , init]) => path === '/me' && init?.method === 'PATCH',
+      );
+      expect(JSON.parse(profileWrite![2].body)).toEqual(
+        expect.objectContaining(
+          change === 'level'
+            ? { skillLevel: 'intermediate' }
+            : { followedTagIds: [] },
+        ),
+      );
+    },
+  );
+
+  it.each([
+    ['assessments', 'Clear assessments'],
+    ['subjects', 'Clear subjects'],
+    ['all', 'Clear all data'],
+  ] as const)(
+    'clears private advisor caches for %s reset and preserves unrelated learning categories',
+    async (scope, button) => {
+      mocks.request.mockImplementation(async (path: string) => {
+        if (path === '/tags') return [tag];
+        if (path === `/me/learning-data/${scope}`)
+          return { message: 'Learning data cleared.' };
+        return overview;
+      });
+      const client = renderProfile();
+      const roadmapKey = ['learning-roadmap', user.id];
+      const historyKey = ['learning-chat', user.id, 'conversation-1'];
+      const progressKey = ['learning-progress', user.id];
+      const assessmentKey = ['quiz-history', user.id];
+      client.setQueryData(roadmapKey, { active: 'Private plan' });
+      client.setQueryData(historyKey, { pages: [{ items: ['Private chat'] }] });
+      client.setQueryData(progressKey, { completed: 8 });
+      client.setQueryData(assessmentKey, { attempts: 3 });
+      await userEvent.click(
+        await screen.findByRole('button', { name: button }),
+      );
+      expect(screen.getByRole('dialog')).toHaveTextContent('chat history');
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Confirm',
+        }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(client.getQueryData(roadmapKey)).toBeUndefined();
+      expect(client.getQueryData(historyKey)).toBeUndefined();
+      expect(client.getQueryData(progressKey)).toEqual(
+        scope === 'all' ? undefined : { completed: 8 },
+      );
+      expect(client.getQueryData(assessmentKey)).toEqual(
+        scope === 'subjects' ? { attempts: 3 } : undefined,
+      );
+      expect(mocks.setSession).toHaveBeenCalledWith(
+        'token',
+        expect.objectContaining({
+          learningGoal: '',
+          followedTags: scope === 'assessments' ? [tag._id] : [],
+        }),
+      );
+      expect(mocks.request).toHaveBeenCalledWith(
+        `/me/learning-data/${scope}`,
+        'token',
+        { method: 'DELETE' },
+      );
+      expect(
+        mocks.request.mock.calls.some(
+          ([path]) =>
+            path === '/me/learning-roadmap/proposals' ||
+            path === '/me/learning-chat/messages',
+        ),
+      ).toBe(false);
+    },
+  );
 
   it('explains public fields for learners and falls back to initials when an avatar fails', async () => {
     renderProfile();

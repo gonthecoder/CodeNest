@@ -205,6 +205,8 @@ export function CourseDetailPage() {
         );
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
+          queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+          queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
           queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
         ]);
         setFeedback({ message: result.message, tone: 'success' });
