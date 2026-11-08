@@ -40,7 +40,7 @@ type CourseDraft = {
   description: string;
   tagIds: string[];
   difficulty: string;
-  priceCents: number;
+  priceVnd: number;
   modules: DraftModule[];
 };
 type DraftAction =
@@ -85,7 +85,7 @@ const fromCourse = (course: Course): CourseDraft => ({
   description: course.description,
   tagIds: course.tagIds.map((tag) => tag._id),
   difficulty: course.difficulty,
-  priceCents: course.priceCents,
+  priceVnd: course.priceVnd,
   modules: (course.modules || []).map((module) => ({
     key: module._id || key(),
     _id: module._id,
@@ -203,7 +203,7 @@ export function CourseWorkspace({
           description: '',
           tagIds: [],
           difficulty: 'beginner',
-          priceCents: 0,
+          priceVnd: 0,
           modules: [],
         },
   );
@@ -267,7 +267,7 @@ export function CourseWorkspace({
                 lessons
               </small>
             </span>
-            <span>{formatPrice(course.priceCents)}</span>
+            <span>{formatPrice(course.priceVnd)}</span>
           </button>
         ))}
         {!courses.length && (
@@ -350,7 +350,7 @@ function CreateCourseForm({
           description: data.get('description'),
           tagIds: [data.get('tagId')],
           difficulty: data.get('difficulty'),
-          priceCents: Number(data.get('priceCents')),
+          priceVnd: Number(data.get('priceVnd')),
           modules: [
             {
               title: 'Getting started',
@@ -439,12 +439,12 @@ function CreateCourseForm({
           </select>
         </label>
         <label>
-          Price (USD cents)
+          Price (VND)
           <input
-            name="priceCents"
+            name="priceVnd"
             type="number"
             min="0"
-            max="999999"
+            max="250000000"
             defaultValue="0"
             required
             disabled={busy}
@@ -773,18 +773,18 @@ function CourseEditor({
               </select>
             </label>
             <label>
-              Price (USD cents)
+              Price (VND)
               <input
                 type="number"
                 required
                 step="1"
                 min="0"
-                max="999999"
-                value={draft.priceCents}
+                max="250000000"
+                value={draft.priceVnd}
                 onChange={(event) =>
                   dispatch({
                     type: 'field',
-                    field: 'priceCents',
+                    field: 'priceVnd',
                     value: Number(event.target.value),
                   })
                 }

@@ -1,6 +1,9 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { ROLES_KEY } from '../common';
 import { AdminCoursesService } from './admin-courses.service';
+import { AdminController } from './admin.controller';
+import { UpdateCoursePlatformFeeDto } from './dto/admin-courses.dto';
 
 describe('AdminCoursesService', () => {
   const adminId = new Types.ObjectId();
@@ -18,7 +21,9 @@ describe('AdminCoursesService', () => {
     findById: jest.fn(),
     find: jest.fn(),
     countDocuments: jest.fn(),
+    updateOne: jest.fn(),
   };
+  const payments = { aggregate: jest.fn() };
   const notifications = {
     recipientsFollowingTags: jest.fn(),
     courseEnrolleeIds: jest.fn(),
@@ -29,13 +34,17 @@ describe('AdminCoursesService', () => {
     users as never,
     courses as never,
     notifications as never,
+    payments as never,
   );
 
   beforeEach(() => {
     jest.clearAllMocks();
     courses.find.mockReturnValue(courseListQuery);
     courses.countDocuments.mockResolvedValue(1);
-    courseListQuery.lean.mockResolvedValue([{ title: 'Pending course' }]);
+    courseListQuery.lean.mockResolvedValue([
+      { _id: courseId, title: 'Pending course' },
+    ]);
+    payments.aggregate.mockResolvedValue([]);
     notifications.recipientsFollowingTags.mockResolvedValue([
       new Types.ObjectId().toString(),
     ]);
@@ -75,6 +84,73 @@ describe('AdminCoursesService', () => {
       total: 1,
       totalPages: 1,
     });
+    expect(result.items[0]).toMatchObject({
+      platformFeePercent: 10,
+      platformFeeVnd: 0,
+    });
+    expect(result.totalPlatformFeeVnd).toBe(0);
+  });
+
+  it('keeps overall fees independent of course filters and pagination', async () => {
+    payments.aggregate.mockResolvedValue([
+      {
+        total: [{ amount: 25000 }],
+        courses: [{ _id: courseId, amount: 10000 }],
+      },
+    ]);
+    const result = await service.list({
+      status: 'published',
+      page: 2,
+      limit: 5,
+    });
+    expect(result.totalPlatformFeeVnd).toBe(25000);
+    expect(result.items[0].platformFeeVnd).toBe(10000);
+    expect(payments.aggregate.mock.calls[0][0][0].$match).toMatchObject({
+      status: 'paid',
+      currency: 'VND',
+    });
+    expect(payments.aggregate.mock.calls[0][0][1].$facet.total).toEqual([
+      { $group: { _id: null, amount: { $sum: '$platformFeeVnd' } } },
+    ]);
+  });
+
+  it('updates only the selected course fee and leaves recorded payment snapshots alone', async () => {
+    courses.updateOne.mockResolvedValue({ matchedCount: 1 });
+    await expect(
+      service.updatePlatformFee(courseId.toString(), 5),
+    ).resolves.toEqual({ platformFeePercent: 5 });
+    expect(courses.updateOne).toHaveBeenCalledWith(
+      { _id: courseId.toString() },
+      { $set: { platformFeePercent: 5 } },
+      { runValidators: true },
+    );
+    expect(payments.aggregate).not.toHaveBeenCalled();
+    courses.updateOne.mockResolvedValue({ matchedCount: 0 });
+    await expect(
+      service.updatePlatformFee(courseId.toString(), 5),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('requires an admin role and validates integral 5–10 percent fees at the route boundary', async () => {
+    expect(Reflect.getMetadata(ROLES_KEY, AdminController)).toEqual(['admin']);
+    const pipe = new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    const validate = (platformFeePercent: unknown) =>
+      pipe.transform(
+        { platformFeePercent },
+        { type: 'body', metatype: UpdateCoursePlatformFeeDto },
+      );
+    for (const percent of [5, 10])
+      await expect(validate(percent)).resolves.toMatchObject({
+        platformFeePercent: percent,
+      });
+    for (const percent of [4, 11, 5.5, '10', null, undefined])
+      await expect(validate(percent)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
   });
 
   it('approves a pending course and only then notifies interested students', async () => {

@@ -16,7 +16,7 @@ describe('LearningService free enrolment notifications', () => {
     updateOne: jest.fn(),
     exists: jest.fn(),
   };
-  const payments = { updateOne: jest.fn() };
+  const payments = { create: jest.fn() };
   const progress = { find: jest.fn() };
   const notifications = {
     createNotification: jest.fn(),
@@ -55,11 +55,11 @@ describe('LearningService free enrolment notifications', () => {
     courses.findOne.mockResolvedValue({
       _id: courseId,
       tutorId,
-      priceCents: 0,
+      priceVnd: 0,
     });
     enrolments.updateOne.mockResolvedValue({ upsertedCount: 1 });
     enrolments.exists.mockResolvedValue(false);
-    payments.updateOne.mockResolvedValue({ upsertedCount: 1 });
+    payments.create.mockResolvedValue(undefined);
     progress.find.mockResolvedValue([]);
     notifications.createNotification.mockResolvedValue(undefined);
   });
@@ -162,35 +162,28 @@ describe('LearningService free enrolment notifications', () => {
         _id: courseId,
         tutorId,
         title: 'Paid course',
-        priceCents: 2500,
-        currency: 'USD',
+        priceVnd: 100000,
+        currency: 'VND',
       });
-      jest.spyOn(paymentService as never, 'stripe' as never).mockReturnValue({
-        checkout: {
-          sessions: {
-            create: jest.fn().mockResolvedValue({
-              id: 'cs_learner',
-              url: 'https://checkout.example.test/session',
-            }),
-          },
-        },
-      } as never);
+      jest.replaceProperty(process, 'env', {
+        ...process.env,
+        SEPAY_MERCHANT_ID: 'merchant_fixture',
+        SEPAY_SECRET_KEY: 'spsk_test_fixture',
+        SEPAY_IPN_SECRET_KEY: 'ipn-fixture-secret',
+        SEPAY_CALLBACK_ORIGIN: 'https://callback.example.test',
+      });
 
       await expect(
         paymentService.checkout(courseId.toString(), { ...student, role }),
-      ).resolves.toEqual({
-        checkoutUrl: 'https://checkout.example.test/session',
+      ).resolves.toMatchObject({
+        checkoutUrl: 'https://pay-sandbox.sepay.vn/v1/checkout/init',
       });
-      expect(payments.updateOne).toHaveBeenCalledWith(
-        { sessionId: 'cs_learner' },
+      expect(payments.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          $setOnInsert: expect.objectContaining({
-            userId: studentId,
-            courseId,
-            status: 'pending',
-          }),
+          userId: studentId,
+          courseId,
+          status: 'pending',
         }),
-        { upsert: true },
       );
     },
   );

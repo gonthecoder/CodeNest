@@ -21,8 +21,10 @@ const course = {
   summary: 'Build reliable interfaces with accessible React patterns.',
   description: 'A detailed course description for an administrator to review.',
   difficulty: 'intermediate',
-  priceCents: 0,
-  currency: 'USD',
+  priceVnd: 100000,
+  currency: 'VND',
+  platformFeePercent: 10,
+  platformFeeVnd: 10000,
   status: 'pending_review',
   submittedAt: '2026-09-12T00:00:00.000Z',
   tutorId: {
@@ -58,6 +60,7 @@ const course = {
 
 const response = {
   items: [course],
+  totalPlatformFeeVnd: 25000,
   pagination: { page: 1, limit: 8, total: 1, totalPages: 1 },
 };
 
@@ -98,6 +101,28 @@ describe('CourseManagement', () => {
   });
 
   afterEach(cleanup);
+
+  it('shows Sandbox fees and sends an explicit per-course rate update', async () => {
+    renderManagement();
+    const user = userEvent.setup();
+    expect(
+      await screen.findByText(/Sandbox platform fees across all courses/),
+    ).toHaveTextContent(/25\.000\s₫/);
+    expect(screen.getByText(/Sandbox fees 10\.000/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit platform fee' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const fee = dialog.getByRole('combobox', { name: 'Platform fee' });
+    expect(fee).toHaveValue('10');
+    await user.selectOptions(fee, '5');
+    await user.click(dialog.getByRole('button', { name: 'Save fee' }));
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/admin/courses/course-1/platform-fee',
+        'admin-token',
+        { method: 'PATCH', body: JSON.stringify({ platformFeePercent: 5 }) },
+      ),
+    );
+  });
 
   it('loads the pending queue and approves a submitted course', async () => {
     renderManagement();

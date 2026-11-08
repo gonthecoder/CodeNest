@@ -12,7 +12,9 @@ import { Tag } from '../../database/schemas/tag.schema';
 import { Course } from '../schemas/course.schema';
 import { Enrolment } from '../schemas/enrolment.schema';
 import { LessonProgress } from '../schemas/lesson-progress.schema';
+import { Payment } from '../schemas/payment.schema';
 import { summarizeLessonProgress } from '../utils/learning-progress';
+import { confirmedSandboxPayment } from '../utils/sandbox-payment-revenue';
 import { CourseStudentReviewsService } from './course-student-reviews.service';
 
 const enrolledLearners: PipelineStage[] = [
@@ -69,6 +71,7 @@ export class TutorAnalyticsService {
     private readonly attempts: Model<QuizAttempt>,
     @InjectModel(Tag.name) private readonly tags: Model<Tag>,
     private readonly studentReviews: CourseStudentReviewsService,
+    @InjectModel(Payment.name) private readonly payments: Model<Payment>,
   ) {}
 
   private async completedByCourse(
@@ -261,6 +264,7 @@ export class TutorAnalyticsService {
           quizAttemptCount: 0,
           averageRating: null,
           reviewCount: 0,
+          tutorRevenueVnd: 0,
         },
         courses: [],
         topics: [],
@@ -275,7 +279,7 @@ export class TutorAnalyticsService {
           .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : [])),
       ]),
     );
-    const [enrolmentGroups, completed, quiz, ratings] = await Promise.all([
+    const [groups, completed, quiz, ratings, revenue] = await Promise.all([
       this.enrolments.aggregate<EnrolmentTotals>([
         {
           $match: {
@@ -309,12 +313,24 @@ export class TutorAnalyticsService {
       this.completedByCourse(courseIds, lessons),
       this.quizPerformance(courseIds, user),
       this.studentReviews.analytics(courseIds.map(String)),
+      this.payments.aggregate<{ _id: Types.ObjectId; amount: number }>([
+        {
+          $match: {
+            ...confirmedSandboxPayment,
+            tutorId: new Types.ObjectId(user.id),
+            courseId: { $in: courseIds },
+          },
+        },
+        {
+          $group: { _id: '$courseId', amount: { $sum: '$tutorRevenueVnd' } },
+        },
+      ]),
     ]);
     const enrolments = new Map(
-      enrolmentGroups[0]?.courses.map((row) => [
-        row._id.toString(),
-        row.enrollments,
-      ]),
+      groups[0]?.courses.map((row) => [row._id.toString(), row.enrollments]),
+    );
+    const courseRevenue = new Map(
+      revenue.map(({ _id, amount }) => [_id.toString(), amount]),
     );
     const courses = ownedCourses.map((course) => {
       const courseId = course._id.toString();
@@ -339,6 +355,7 @@ export class TutorAnalyticsService {
           ? Math.round(performance.sum / performance.count)
           : null,
         quizAttemptCount: performance?.count || 0,
+        tutorRevenueVnd: courseRevenue.get(courseId) ?? 0,
         ...(ratings.courses.get(courseId) || {
           averageRating: null,
           reviewCount: 0,
@@ -356,8 +373,8 @@ export class TutorAnalyticsService {
     return {
       summary: {
         totalCourses: courses.length,
-        uniqueStudents: enrolmentGroups[0]?.summary[0]?.uniqueStudents || 0,
-        totalEnrollments: enrolmentGroups[0]?.summary[0]?.totalEnrollments || 0,
+        uniqueStudents: groups[0]?.summary[0]?.uniqueStudents || 0,
+        totalEnrollments: groups[0]?.summary[0]?.totalEnrollments || 0,
         eligibleEnrollments,
         completedEnrollments,
         completionRate: completionRate(
@@ -366,6 +383,10 @@ export class TutorAnalyticsService {
         ),
         averageQuizScore: quiz.averageQuizScore,
         quizAttemptCount: quiz.quizAttemptCount,
+        tutorRevenueVnd: courses.reduce(
+          (sum, course) => sum + course.tutorRevenueVnd,
+          0,
+        ),
         ...ratings.summary,
       },
       courses,

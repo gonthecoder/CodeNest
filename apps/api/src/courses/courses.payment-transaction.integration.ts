@@ -2,9 +2,10 @@ import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Model, Types, createConnection } from 'mongoose';
 import { strict as assert } from 'node:assert';
-import Stripe from 'stripe';
 import { AppModule } from '../app.module';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
+import { Notification } from '../notifications/schemas/notification.schema';
 import { Course } from './schemas/course.schema';
 import { Enrolment } from './schemas/enrolment.schema';
 import { Payment } from './schemas/payment.schema';
@@ -41,33 +42,41 @@ async function main() {
       (await connection.db.admin().command({ hello: 1 })).setName,
       'A replica set is required; standalone MongoDB is insufficient.',
     );
-    const delivered: string[] = [];
-    const notifications = {
-      async createNotification(input: { type: string }) {
-        // Read without the transaction session: notifications must see committed writes.
-        assert.equal(await payments.countDocuments({ status: 'paid' }), 1);
-        assert.equal(await enrolments.countDocuments({ source: 'paid' }), 1);
-        delivered.push(input.type);
-      },
-    };
+    let deliveries = 0;
     app = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(getConnectionToken())
       .useValue(connection)
-      .overrideProvider(NotificationsService)
-      .useValue(notifications)
+      .overrideProvider(NotificationsGateway)
+      .useValue({ emitToUser: () => deliveries++ })
       .compile();
     await app.init();
     const payments = app.get<Model<Payment>>(getModelToken(Payment.name));
     const enrolments = app.get<Model<Enrolment>>(getModelToken(Enrolment.name));
     const courses = app.get<Model<Course>>(getModelToken(Course.name));
+    const notices = app.get<Model<Notification>>(
+      getModelToken(Notification.name),
+    );
+    const notifications = app.get(NotificationsService);
+    const createNotification =
+      notifications.createNotification.bind(notifications);
+    notifications.createNotification = async (input) => {
+      // Read without a session to prove the writes committed before delivery.
+      assert.equal(await payments.countDocuments({ status: 'paid' }), 1);
+      assert.equal(await enrolments.countDocuments({ source: 'paid' }), 1);
+      return createNotification(input);
+    };
     await payments.createCollection();
+    await payments.createIndexes();
     await courses.createCollection();
+    await notices.createCollection();
+    await notices.createIndexes();
     // A server-side insert rejection proves rollback rather than a mock transaction.
     await connection.db.createCollection(enrolments.collection.name, {
       validator: {
         $jsonSchema: { required: ['deliberateIntegrationFailure'] },
       },
     });
+    await enrolments.createIndexes();
     const userId = new Types.ObjectId();
     const course = await courses.create({
       tutorId: new Types.ObjectId(),
@@ -76,45 +85,43 @@ async function main() {
       description: 'No user data or external providers are involved.',
       tagIds: [],
       difficulty: 'beginner',
-      priceCents: 2500,
+      priceVnd: 100000,
       status: 'published',
     });
+    const id = new Types.ObjectId();
     const payment = await payments.create({
+      _id: id,
       userId,
       courseId: course._id,
-      sessionId: 'cs_transaction_fixture',
-      expectedAmount: 2500,
-      currency: 'USD',
+      tutorId: course.tutorId,
+      sessionId: `CN-${id}`,
+      expectedAmount: 100000,
+      currency: 'VND',
+      platformFeePercent: 10,
+      platformFeeVnd: 10000,
+      tutorRevenueVnd: 90000,
       status: 'pending',
     });
     const service = app.get(CoursePaymentService);
-    process.env.STRIPE_SECRET_KEY = 'sk_test_refactor_offline_fixture';
-    process.env.STRIPE_WEBHOOK_SECRET = 'whsec_refactor_offline_fixture';
-    const payload = JSON.stringify({
-      id: 'evt_transaction_fixture',
-      object: 'event',
-      type: 'checkout.session.completed',
-      data: {
-        object: {
-          id: payment.sessionId,
-          payment_status: 'paid',
-          amount_total: payment.expectedAmount,
-          currency: 'usd',
-          metadata: {
-            courseId: course._id.toString(),
-            userId: userId.toString(),
-          },
-        },
+    const ipnSecret = 'sepay-fixture-ipn-secret';
+    process.env.SEPAY_IPN_SECRET_KEY = ipnSecret;
+    const payload = {
+      notification_type: 'ORDER_PAID',
+      order: {
+        order_invoice_number: payment.sessionId,
+        order_status: 'CAPTURED',
+        order_amount: '100000.00',
+        order_currency: 'VND',
       },
-    });
-    const fulfil = () =>
-      service.fulfilStripeWebhook(
-        Buffer.from(payload),
-        Stripe.webhooks.generateTestHeaderString({
-          payload,
-          secret: process.env.STRIPE_WEBHOOK_SECRET!,
-        }),
-      );
+      transaction: {
+        transaction_id: 'transfer-fixture',
+        transaction_type: 'PAYMENT',
+        transaction_status: 'APPROVED',
+        transaction_amount: '100000',
+        transaction_currency: 'VND',
+      },
+    };
+    const fulfil = () => service.fulfilSePayIpn(payload, ipnSecret);
     await assert.rejects(fulfil(), (error) =>
       Boolean(
         error &&
@@ -128,7 +135,7 @@ async function main() {
     assert.equal(rolledBack.status, 'pending');
     assert.equal(rolledBack.eventId, undefined);
     assert.equal(await enrolments.countDocuments(), 0);
-    assert.deepEqual(delivered, []);
+    assert.equal(await notices.countDocuments(), 0);
     console.log(
       'PASS: a real MongoDB enrolment insert failure rolls back the payment write and emits no notification.',
     );
@@ -138,11 +145,11 @@ async function main() {
       validator: {},
     });
     assert.deepEqual(await fulfil(), { received: true });
-    assert.equal((await payments.findById(payment._id).lean())?.status, 'paid');
-    assert.equal(
-      (await payments.findById(payment._id).lean())?.eventId,
-      'evt_transaction_fixture',
-    );
+    const paid = await payments.findById(payment._id).lean();
+    assert.equal(paid?.status, 'paid');
+    assert.equal(paid?.eventId, 'sepay:transfer-fixture');
+    assert.equal(paid?.platformFeeVnd, 10000);
+    assert.equal(paid?.tutorRevenueVnd, 90000);
     assert.equal(
       await enrolments.countDocuments({
         userId,
@@ -151,20 +158,31 @@ async function main() {
       }),
       1,
     );
-    assert.deepEqual(delivered, ['PAYMENT_SUCCESS', 'COURSE_ENROLLED']);
+    assert.equal(
+      await notices.countDocuments({
+        type: 'PAYMENT_SUCCESS',
+        recipientId: userId,
+      }),
+      1,
+    );
+    assert.equal(
+      await notices.countDocuments({
+        type: 'COURSE_ENROLLED',
+        recipientId: course.tutorId,
+      }),
+      1,
+    );
+    assert.equal(deliveries, 2);
     console.log(
       'PASS: payment and enrolment commit together before learner/tutor notifications.',
     );
 
     assert.deepEqual(await fulfil(), { received: true, duplicate: true });
     assert.equal(await enrolments.countDocuments(), 1);
-    assert.deepEqual(delivered, [
-      'PAYMENT_SUCCESS',
-      'COURSE_ENROLLED',
-      'PAYMENT_SUCCESS',
-    ]);
+    assert.equal(await notices.countDocuments(), 2);
+    assert.equal(deliveries, 2);
     console.log(
-      'PASS: replay preserves one enrolment and retries only the deduplicated learner-notification request.',
+      'PASS: replay preserves one enrolment and one persisted notification per recipient.',
     );
   } finally {
     if (

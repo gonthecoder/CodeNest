@@ -75,7 +75,7 @@ export class EnrolmentService {
   async enrolFree(id: string, user: AuthUser) {
     const course = await this.courses.findOne({ _id: id, status: 'published' });
     if (!course) throw new CourseNotFoundException(id);
-    if (course.priceCents !== 0)
+    if (course.priceVnd !== 0)
       throw new BadRequestException('This course requires checkout.');
     if (course.tutorId.toString() === user.id)
       throw new BadRequestException(
@@ -108,7 +108,10 @@ export class EnrolmentService {
       recipientId: tutorId,
       actorId: learnerId,
       type: NotificationType.COURSE_ENROLLED,
-      title: 'A learner enrolled in your course',
+      title:
+        source === 'paid'
+          ? 'A learner purchased your course'
+          : 'A learner enrolled in your course',
       entityType: 'course',
       entityId: courseId,
       metadata: { source },

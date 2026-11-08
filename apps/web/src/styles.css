@@ -5009,6 +5009,9 @@ h4 {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
+.analytics-metric-wide {
+  grid-column: 1 / -1;
+}
 .analytics-metric dt {
   color: var(--color-body);
   font-weight: 600;

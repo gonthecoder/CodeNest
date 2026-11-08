@@ -209,7 +209,7 @@ export class RecommendationService {
           id: item.course._id.toString(),
           title: item.course.title,
           summary: item.course.summary,
-          priceCents: item.course.priceCents,
+          priceVnd: item.course.priceVnd,
           currency: item.course.currency,
           difficulty: item.course.difficulty,
           tags: item.course.tagIds,

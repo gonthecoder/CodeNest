@@ -32,7 +32,10 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET = 'phase3-disposable-fixture-jwt-secret';
 for (const key of [
   'GEMINI_API_KEY',
-  'STRIPE_SECRET_KEY',
+  'SEPAY_MERCHANT_ID',
+  'SEPAY_SECRET_KEY',
+  'SEPAY_IPN_SECRET_KEY',
+  'SEPAY_CALLBACK_ORIGIN',
   'SMTP_HOST',
   'SMTP_PASS',
   'R2_ACCOUNT_ID',
@@ -174,7 +177,7 @@ async function main() {
             description: 1,
             difficulty: 1,
             tagIds: 1,
-            priceCents: 1,
+            priceVnd: 1,
             currency: 1,
             'modules.title': 1,
             'modules.lessons.title': 1,
@@ -255,6 +258,7 @@ async function main() {
     const courses = await models.Course.create(
       publicCourses.map((course) => ({
         ...course,
+        priceVnd: course.priceVnd ?? 0,
         tutorId: b._id,
         status: 'published',
         modules: course.modules.map((m) => ({

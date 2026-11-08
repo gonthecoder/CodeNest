@@ -38,7 +38,7 @@ export type AdvisorCourse = {
   available: boolean;
   unavailableReason: string | null;
   url: string | null;
-  price: { priceCents: number; currency: string } | null;
+  price: { priceVnd: number; currency: string } | null;
   access: 'ENROLLED' | 'ENROLMENT_REQUIRED' | 'UNAVAILABLE';
   progress: {
     status: LearningProgressStatus;

@@ -114,7 +114,9 @@ Access checks retain their distinct purposes. General course access permits the 
 
 `GET /courses/:id/learn` returns only `{ course, preview }`, without querying lesson progress. Learners fetch completion and resume data from `GET /courses/:id/progress`; owner tutor previews do not fetch progress. API and web must ship together: clients using the removed raw `progress` field must switch to the progress endpoint.
 
-CoursePaymentService uses Payment and Enrolment models directly inside one MongoDB session/transaction, with notifications afterward. Validation, event replay, conditional writes and expiry behavior remain unchanged. CourseUploadService retains await/catch ordering, ownership checks, conditional video replacement/removal, rollback and cleanup. Avatar and video cleanup intentionally retain different failure semantics. R2 algorithms, path formats, URL TTL and Stripe SDK behavior are unchanged.
+CoursePaymentService signs SePay Sandbox checkout using the server-owned VND price and records the fee split on the pending Payment. An authenticated IPN verifies the invoice, payment status, amount and currency before updating Payment and Enrolment in one MongoDB transaction. Tutor and learner notifications are deduplicated after commit.
+
+CourseUploadService retains await/catch ordering, ownership checks, conditional video replacement/removal, rollback and cleanup. Avatar and video cleanup intentionally retain different failure semantics. R2 algorithms, path formats and URL TTL are unchanged.
 
 AuthService retains authentication, Google OAuth, cookie/session, email verification, password-reset and existing profile behavior. ProfileOverviewService only extracts overview/contribution aggregation; AuthService keeps its overview facade. AvatarService still depends on AuthService, with no reverse dependency.
 
@@ -124,7 +126,7 @@ NotificationPresenterService owns response presentation and entity availability.
 
 ## Data safety and retained scope
 
-MongoDB indexes enforce one vote per target/user, one enrolment/course-progress session per course/user, one lesson-progress fact per course/user/lesson, and unique Stripe checkout session/event records. Progress is derived from the current curriculum. Temporary MediaUpload records retain owner/context/MIME/size/provider ID and TTL. Private course videos use signed URLs after existing access checks.
+MongoDB indexes enforce one vote per target/user, one enrolment/course-progress session per course/user, one lesson-progress fact per course/user/lesson, and unique payment invoice and transaction identifiers. Progress is derived from the current curriculum. Temporary MediaUpload records retain owner/context/MIME/size/provider ID and TTL. Private course videos use signed URLs after existing access checks.
 
 Refresh cookies retain sessionId.secret, indexed session lookup, Argon2id verification and rotation semantics. No frontend routing/state/UI, dependency versions, deployment configuration, seed behavior, migrations, progress computation, quiz scoring or recommendation formula changed. Existing bugs are recorded separately instead of silently changing rules.
 

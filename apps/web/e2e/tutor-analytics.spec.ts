@@ -14,6 +14,7 @@ const empty: TutorAnalyticsResponse = {
     quizAttemptCount: 0,
     averageRating: null,
     reviewCount: 0,
+    tutorRevenueVnd: 0,
   },
   courses: [],
   topics: [],
@@ -31,6 +32,7 @@ const populated: TutorAnalyticsResponse = {
     quizAttemptCount: 5,
     averageRating: 2.8,
     reviewCount: 5,
+    tutorRevenueVnd: 90000,
   },
   courses: [
     {
@@ -45,6 +47,7 @@ const populated: TutorAnalyticsResponse = {
       quizAttemptCount: 3,
       averageRating: 3.7,
       reviewCount: 3,
+      tutorRevenueVnd: 90000,
     },
     {
       courseId: '222222222222222222222222',
@@ -58,6 +61,7 @@ const populated: TutorAnalyticsResponse = {
       quizAttemptCount: 2,
       averageRating: 1.5,
       reviewCount: 2,
+      tutorRevenueVnd: 0,
     },
   ],
   topics: [
@@ -208,6 +212,7 @@ test('new tutor, no activity, and zero scores have truthful empty states', async
         quizAttemptCount: 0,
         averageRating: null,
         reviewCount: 0,
+        tutorRevenueVnd: 0,
       },
     ],
   };

@@ -17,12 +17,12 @@ describe('Course enrolment and access contracts', () => {
   const matrix = (['student', 'tutor', 'admin'] as const).flatMap((role) =>
     [false, true].flatMap((own) =>
       (['published', 'draft'] as const).flatMap((status) =>
-        [0, 2500].flatMap((priceCents) =>
+        [0, 2500].flatMap((priceVnd) =>
           [false, true].map((enrolled) => ({
             role,
             own,
             status,
-            priceCents,
+            priceVnd,
             enrolled,
           })),
         ),
@@ -35,7 +35,7 @@ describe('Course enrolment and access contracts', () => {
       _id: courseId,
       tutorId,
       status: 'published',
-      priceCents: 0,
+      priceVnd: 0,
       modules: [
         {
           lessons: [
@@ -102,14 +102,14 @@ describe('Course enrolment and access contracts', () => {
   }
 
   it.each(matrix)(
-    'preserves role=$role own=$own status=$status price=$priceCents enrolled=$enrolled',
-    async ({ role, own, status, priceCents, enrolled }) => {
+    'preserves role=$role own=$own status=$status price=$priceVnd enrolled=$enrolled',
+    async ({ role, own, status, priceVnd, enrolled }) => {
       const f = fixture();
       const actor = { ...user, role };
       Object.assign(f.course, {
         tutorId: own ? learnerId : tutorId,
         status,
-        priceCents,
+        priceVnd,
       });
       f.courses.findOne.mockResolvedValue(
         status === 'published' ? f.course : null,
@@ -137,7 +137,7 @@ describe('Course enrolment and access contracts', () => {
         await expect(enrolment).rejects.toMatchObject({
           code: 'COURSE_NOT_FOUND',
         });
-      else if (priceCents)
+      else if (priceVnd)
         await expect(enrolment).rejects.toThrow(
           'This course requires checkout.',
         );
@@ -162,7 +162,7 @@ describe('Course enrolment and access contracts', () => {
         _id: courseId.toString(),
         status: 'published',
       });
-      if (status !== 'published' || priceCents || own) {
+      if (status !== 'published' || priceVnd || own) {
         expect(f.enrolments.updateOne).not.toHaveBeenCalled();
         expect(f.notifications.createNotification).not.toHaveBeenCalled();
       }

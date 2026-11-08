@@ -52,6 +52,7 @@ async function verify() {
     const course = await courses.create({
       tutorId: tutor._id,
       title: 'Integration course',
+      priceVnd: 0,
       summary: 'Rating test course',
       description: 'Disposable course',
       difficulty: 'beginner',

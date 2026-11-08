@@ -63,6 +63,7 @@ export type TutorAnalyticsResponse = {
     quizAttemptCount: number;
     averageRating: number | null;
     reviewCount: number;
+    tutorRevenueVnd: number;
   };
   courses: {
     courseId: string;
@@ -76,6 +77,7 @@ export type TutorAnalyticsResponse = {
     quizAttemptCount: number;
     averageRating: number | null;
     reviewCount: number;
+    tutorRevenueVnd: number;
   }[];
   topics: {
     topicId: string;
@@ -98,7 +100,7 @@ export type Course = {
   summary: string;
   description: string;
   difficulty: string;
-  priceCents: number;
+  priceVnd: number;
   currency: string;
   tagIds: Tag[];
   tutorId: Author;
@@ -239,7 +241,7 @@ export type Recommendation = {
     title: string;
     summary: string;
     difficulty: string;
-    priceCents: number;
+    priceVnd: number;
     currency: string;
     tags: Tag[];
   };

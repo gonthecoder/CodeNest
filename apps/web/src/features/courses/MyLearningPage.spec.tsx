@@ -118,8 +118,8 @@ const recommendation: Recommendation = {
     title: 'Recommended algorithms',
     summary: '',
     difficulty: 'beginner',
-    priceCents: 0,
-    currency: 'USD',
+    priceVnd: 0,
+    currency: 'VND',
     tags: [],
   },
   breakdown: {

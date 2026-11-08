@@ -674,47 +674,77 @@ export function googleErrorMessage(code: string) {
 }
 
 export function CheckoutSuccessPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [params] = useSearchParams();
   const sessionId = params.get('session_id');
+  const outcome = params.get('outcome');
+  const [endedSessionId, setEndedSessionId] = useState<string | null>(null);
+  const cancelled = outcome === 'cancel';
+  const failed = outcome === 'error';
+  const keepChecking = Boolean(
+    token && sessionId && !cancelled && !failed && endedSessionId !== sessionId,
+  );
+  useEffect(() => {
+    if (!keepChecking) return;
+    const timeout = window.setTimeout(
+      () => setEndedSessionId(sessionId),
+      30_000,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [keepChecking, sessionId]);
   const {
     data: status,
     isFetching,
     error,
     refetch,
   } = useQuery({
-    queryKey: ['payment-status', sessionId],
+    queryKey: ['payment-status', user?.id, sessionId],
     queryFn: () =>
       request<{ status: string; enrolled: boolean; courseId: string }>(
         `/payments/checkout/${encodeURIComponent(sessionId || '')}/status`,
         token,
       ),
     enabled: Boolean(token && sessionId),
-    refetchInterval: (query) => (query.state.data?.enrolled ? false : 3000),
+    retry: false,
+    refetchInterval: (query) =>
+      keepChecking && !query.state.error && query.state.data?.status !== 'paid'
+        ? 3000
+        : false,
   });
+  const paid = status?.status === 'paid' && status.enrolled;
+  const title = paid
+    ? 'Payment confirmed'
+    : cancelled
+      ? 'Checkout cancelled'
+      : failed
+        ? 'Checkout could not finish'
+        : 'Waiting for payment confirmation';
   return (
     <Page>
       <div className="empty-state">
-        <CheckCircle2 size={40} aria-hidden="true" />
-        <h1>Checkout returned successfully</h1>
-        <p>
-          Course access is granted only after the signed Stripe webhook confirms
-          payment.
-        </p>
+        {paid && <CheckCircle2 size={40} aria-hidden="true" />}
+        <h1>{title}</h1>
+        <p>SePay Sandbox · Simulated payment</p>
         {error && <Alert>{errorText(error)}</Alert>}
         <p role="status">
           {isFetching
             ? 'Checking this payment…'
-            : status?.enrolled
-              ? 'Payment confirmed. Your course is ready.'
-              : sessionId
-                ? 'Payment confirmation is still processing.'
-                : 'The checkout session identifier is missing.'}
+            : paid
+              ? 'Your course is ready.'
+              : !sessionId
+                ? 'The checkout reference is missing.'
+                : cancelled || failed
+                  ? 'You can return to the course and try again.'
+                  : 'CodeNest will open the course once SePay confirms payment.'}
         </p>
         <div className="action-row">
-          {status?.enrolled ? (
+          {paid ? (
             <Link className="button" to={`/courses/${status.courseId}/learn`}>
               Start course
+            </Link>
+          ) : status?.courseId ? (
+            <Link className="button" to={`/courses/${status.courseId}`}>
+              Back to course
             </Link>
           ) : (
             <Link className="button" to="/learning">
@@ -724,7 +754,7 @@ export function CheckoutSuccessPage() {
           <button
             className="button secondary"
             type="button"
-            disabled={!sessionId}
+            disabled={!token || !sessionId || isFetching}
             onClick={() => refetch()}
           >
             Check again

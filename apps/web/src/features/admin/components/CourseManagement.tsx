@@ -17,12 +17,17 @@ import {
 } from '../../../components/ui/Feedback';
 import { Modal } from '../../../components/ui/Modal';
 import type { Course, CourseStatus } from '../../../types/models';
-import { errorText, formatPrice } from '../../../utils/format';
+import { errorText, formatPrice, formatVnd } from '../../../utils/format';
 
 type CourseStatusFilter = '' | CourseStatus;
 type ModerationAction = 'reject' | 'hide';
+type ManagedCourse = Course & {
+  platformFeePercent: number;
+  platformFeeVnd: number;
+};
 type ManagedCoursesResponse = {
-  items: Course[];
+  items: ManagedCourse[];
+  totalPlatformFeeVnd: number;
   pagination: {
     page: number;
     limit: number;
@@ -60,6 +65,8 @@ export function CourseManagement({ token }: { token: string | null }) {
   const [actionError, setActionError] = useState('');
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [note, setNote] = useState('');
+  const [feeCourse, setFeeCourse] = useState<ManagedCourse | null>(null);
+  const [feePercent, setFeePercent] = useState(10);
 
   useEffect(() => {
     if (linkedCourseId) {
@@ -124,6 +131,27 @@ export function CourseManagement({ token }: { token: string | null }) {
       void moderate(confirmation.course, confirmation.action, note);
   };
 
+  const savePlatformFee = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!feeCourse) return;
+    setBusy(feeCourse._id);
+    setMessage('');
+    setActionError('');
+    try {
+      await request(`/admin/courses/${feeCourse._id}/platform-fee`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({ platformFeePercent: feePercent }),
+      });
+      await queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
+      setFeeCourse(null);
+      setMessage(`Platform fee updated for ${feeCourse.title}.`);
+    } catch (caught) {
+      setActionError(errorText(caught));
+    } finally {
+      setBusy('');
+    }
+  };
+
   const data = coursesQuery.data;
   const courses = data?.items ?? [];
   const pagination = data?.pagination;
@@ -136,7 +164,7 @@ export function CourseManagement({ token }: { token: string | null }) {
         onDismiss={() => setMessage('')}
       />
       <Toast
-        message={confirmation ? '' : actionError}
+        message={confirmation || feeCourse ? '' : actionError}
         tone="error"
         onDismiss={() => setActionError('')}
       />
@@ -156,6 +184,13 @@ export function CourseManagement({ token }: { token: string | null }) {
           </span>
         )}
       </div>
+
+      {data && (
+        <p className="assessment-note">
+          Sandbox platform fees across all courses{' '}
+          <strong>{formatVnd(data.totalPlatformFeeVnd)}</strong>
+        </p>
+      )}
 
       <div className="admin-course-filters">
         <form
@@ -251,7 +286,11 @@ export function CourseManagement({ token }: { token: string | null }) {
                       <span>
                         {lessons} {lessons === 1 ? 'lesson' : 'lessons'}
                       </span>
-                      <span>{formatPrice(course.priceCents)}</span>
+                      <span>{formatPrice(course.priceVnd)}</span>
+                      <span>{course.platformFeePercent}% platform fee</span>
+                      <span>
+                        Sandbox fees {formatVnd(course.platformFeeVnd)}
+                      </span>
                       <span>
                         {course.submittedAt
                           ? `Submitted ${reviewDate.format(new Date(course.submittedAt))}`
@@ -292,6 +331,18 @@ export function CourseManagement({ token }: { token: string | null }) {
                   </details>
 
                   <div className="user-management-actions">
+                    <button
+                      className="button small secondary"
+                      type="button"
+                      disabled={Boolean(busy)}
+                      onClick={() => {
+                        setActionError('');
+                        setFeePercent(course.platformFeePercent);
+                        setFeeCourse(course);
+                      }}
+                    >
+                      Edit platform fee
+                    </button>
                     {courseStatus === 'pending_review' && (
                       <>
                         <button
@@ -415,6 +466,49 @@ export function CourseManagement({ token }: { token: string | null }) {
                   : confirmation.action === 'reject'
                     ? 'Reject course'
                     : 'Hide course'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(feeCourse)}
+        title="Edit platform fee"
+        onClose={() => !busy && setFeeCourse(null)}
+      >
+        {feeCourse && (
+          <form
+            className="course-moderation-form"
+            onSubmit={(event) => void savePlatformFee(event)}
+          >
+            <p>The new rate applies to new orders for {feeCourse.title}.</p>
+            {actionError && <Alert>{actionError}</Alert>}
+            <label>
+              Platform fee
+              <select
+                value={feePercent}
+                disabled={Boolean(busy)}
+                onChange={(event) => setFeePercent(Number(event.target.value))}
+              >
+                {[5, 6, 7, 8, 9, 10].map((percent) => (
+                  <option key={percent} value={percent}>
+                    {percent}%
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="action-row modal-actions">
+              <button
+                className="button small secondary"
+                type="button"
+                disabled={Boolean(busy)}
+                onClick={() => setFeeCourse(null)}
+              >
+                Cancel
+              </button>
+              <button className="button small" disabled={Boolean(busy)}>
+                {busy ? 'Saving…' : 'Save fee'}
               </button>
             </div>
           </form>

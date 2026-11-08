@@ -188,7 +188,7 @@ describe('Learning Advisor', () => {
     expect(
       region('Accepted roadmap').getByText(/No roadmap accepted yet/),
     ).toBeInTheDocument();
-    expect(region('Roadmap proposal').getByText('$14.99')).toBeInTheDocument();
+    expect(region('Roadmap proposal').getByText('374.750 ₫')).toBeInTheDocument();
     expect(
       region('Roadmap proposal').getByText('Enrolment required'),
     ).toBeInTheDocument();

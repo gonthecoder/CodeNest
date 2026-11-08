@@ -8,6 +8,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
 import { createConnection, Types } from 'mongoose';
+import { AdminCoursesService } from '../admin/admin-courses.service';
 import {
   QuizAttempt,
   QuizAttemptSchema,
@@ -18,6 +19,7 @@ import { AuthUser, JwtAuthGuard, RolesGuard } from '../common';
 import { courseStudentReviewsMigration } from '../database/migrations/013-course-student-reviews';
 import { tutorAnalyticsIndexesMigration } from '../database/migrations/014-tutor-analytics-indexes';
 import { Tag, TagSchema } from '../database/schemas/tag.schema';
+import type { NotificationsService } from '../notifications/notifications.service';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { TutorAnalyticsController } from './controllers/tutor-analytics.controller';
 import {
@@ -34,6 +36,7 @@ import {
   LessonProgress,
   LessonProgressSchema,
 } from './schemas/lesson-progress.schema';
+import { Payment, PaymentSchema } from './schemas/payment.schema';
 import { CourseStudentReviewsService } from './services/course-student-reviews.service';
 import { LearningProgressService } from './services/learning-progress.service';
 import { TutorAnalyticsService } from './services/tutor-analytics.service';
@@ -68,6 +71,7 @@ async function verify() {
     const users = connection.model(User.name, UserSchema);
     const courses = connection.model(Course.name, CourseSchema);
     const enrolments = connection.model(Enrolment.name, EnrolmentSchema);
+    const payments = connection.model(Payment.name, PaymentSchema);
     const lessonProgress = connection.model(
       LessonProgress.name,
       LessonProgressSchema,
@@ -107,6 +111,7 @@ async function verify() {
       attempts,
       tags,
       reviewService,
+      payments,
     );
     const makeUser = (
       name: string,
@@ -157,6 +162,7 @@ async function verify() {
         quizAttemptCount: 0,
         averageRating: null,
         reviewCount: 0,
+        tutorRevenueVnd: 0,
       },
       courses: [],
       topics: [],
@@ -182,6 +188,7 @@ async function verify() {
         summary: 'Disposable analytics course',
         description: 'Only this isolated test database.',
         difficulty: 'beginner',
+        priceVnd: 0,
         tagIds: [],
         modules: [
           {
@@ -233,6 +240,52 @@ async function verify() {
     );
     checks.push(
       'all five owned statuses count; courses without learners expose null metrics',
+    );
+
+    const payment = (courseId: Types.ObjectId, tutorId: Types.ObjectId) => ({
+      sessionId: `CN-${new Types.ObjectId()}`,
+      userId: learners[0]._id,
+      courseId,
+      tutorId,
+      expectedAmount: 100000,
+      currency: 'VND',
+      status: 'paid',
+      platformFeePercent: 10,
+      platformFeeVnd: 10000,
+      tutorRevenueVnd: 90000,
+    });
+    await payments.collection.insertMany([
+      payment(published._id, tutor._id),
+      payment(otherCourse._id, otherTutor._id),
+      { ...payment(hidden._id, tutor._id), status: 'pending' },
+      {
+        ...payment(hidden._id, tutor._id),
+        currency: 'USD',
+        sessionId: 'cs_test_legacy',
+      },
+    ]);
+    const adminCourses = new AdminCoursesService(
+      users,
+      courses,
+      {} as NotificationsService,
+      payments,
+    );
+    await adminCourses.updatePlatformFee(String(published._id), 5);
+    const adminRevenue = await adminCourses.list({
+      courseId: String(published._id),
+    });
+    assert.equal(adminRevenue.totalPlatformFeeVnd, 20000);
+    assert.equal(adminRevenue.items[0].platformFeeVnd, 10000);
+    assert.equal(adminRevenue.items[0].platformFeePercent, 5);
+    overview = await service.overview(actor(tutor));
+    assert.equal(overview.summary.tutorRevenueVnd, 90000);
+    assert.equal(
+      overview.courses.find((course) => course.courseId === String(hidden._id))
+        ?.tutorRevenueVnd,
+      0,
+    );
+    checks.push(
+      'confirmed Sandbox fees preserve the recorded split after a rate change and stay scoped by tutor',
     );
 
     await enrolments.create([

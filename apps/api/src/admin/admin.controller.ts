@@ -21,6 +21,7 @@ import { AdminCoursesService } from './admin-courses.service';
 import {
   CourseModerationDto,
   ListAdminCoursesQueryDto,
+  UpdateCoursePlatformFeeDto,
 } from './dto/admin-courses.dto';
 import {
   ListUsersQueryDto,
@@ -74,6 +75,13 @@ export class AdminController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.adminCourses.moderate(id, dto.action, dto.note, user.id);
+  }
+  @Patch('courses/:id/platform-fee')
+  updateCoursePlatformFee(
+    @Param('id', ParseMongoIdPipe) id: string,
+    @Body() dto: UpdateCoursePlatformFeeDto,
+  ) {
+    return this.adminCourses.updatePlatformFee(id, dto.platformFeePercent);
   }
   @Get('tags') tags() {
     return this.adminTags.tagsList();

@@ -10,7 +10,7 @@ export const advisorCourse: AdvisorCourse = {
   available: true,
   unavailableReason: null,
   url: '/courses/111111111111111111111111',
-  price: { priceCents: 1499, currency: 'USD' },
+  price: { priceVnd: 374_750, currency: 'VND' },
   access: 'ENROLMENT_REQUIRED',
   progress: null,
 };

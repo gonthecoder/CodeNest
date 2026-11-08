@@ -6,7 +6,7 @@ import { useAuth } from '../../../auth';
 import { Alert, EmptyState, Loading } from '../../../components/ui/Feedback';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
 import type { TutorAnalyticsResponse } from '../../../types/models';
-import { errorText, formatDateTime } from '../../../utils/format';
+import { errorText, formatDateTime, formatVnd } from '../../../utils/format';
 
 const percent = (value: number | null) =>
   value === null ? 'No data' : `${value}%`;
@@ -81,6 +81,13 @@ export function TutorAnalytics({
               <dl className="analytics-metrics" aria-label="Analytics overview">
                 {[
                   {
+                    label: 'Sandbox revenue',
+                    value: formatVnd(summary.tutorRevenueVnd),
+                    detail:
+                      'Your share of confirmed payments after platform fees.',
+                    featured: true,
+                  },
+                  {
                     label: 'Total courses',
                     value: summary.totalCourses.toLocaleString(),
                     detail: 'Every course you own, across all statuses.',
@@ -115,7 +122,14 @@ export function TutorAnalytics({
                     detail: `${summary.reviewCount} ${summary.reviewCount === 1 ? 'review' : 'reviews'} across your courses.`,
                   },
                 ].map((metric) => (
-                  <div className="analytics-metric" key={metric.label}>
+                  <div
+                    className={
+                      metric.featured
+                        ? 'analytics-metric analytics-metric-wide'
+                        : 'analytics-metric'
+                    }
+                    key={metric.label}
+                  >
                     <dt>{metric.label}</dt>
                     <dd>
                       {metric.value}
@@ -157,6 +171,7 @@ export function TutorAnalytics({
                         <th scope="col">Completion rate</th>
                         <th scope="col">Quiz average</th>
                         <th scope="col">Rating</th>
+                        <th scope="col">Sandbox revenue</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -194,6 +209,7 @@ export function TutorAnalytics({
                               : `${course.averageRating.toFixed(1)} / 5`}
                             <small>{course.reviewCount} reviews</small>
                           </td>
+                          <td>{formatVnd(course.tutorRevenueVnd)}</td>
                         </tr>
                       ))}
                     </tbody>

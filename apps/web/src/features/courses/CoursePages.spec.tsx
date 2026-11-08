@@ -33,8 +33,8 @@ const course = {
   summary: 'Learning about C++',
   description: 'Course description',
   difficulty: 'beginner',
-  priceCents: 0,
-  currency: 'USD',
+  priceVnd: 0,
+  currency: 'VND',
   tagIds: [],
   tutorId: { _id: 'tutor-1', displayName: 'Avery Tutor', role: 'tutor' },
   modules: [],
@@ -103,6 +103,39 @@ describe('CourseDetailPage feedback', () => {
     const toast = await screen.findByRole('status');
     expect(toast).toHaveClass('feedback-toast', 'success');
     expect(toast).toHaveTextContent('You are enrolled in this free course.');
+  });
+
+  it('posts the signed checkout fields to SePay without sending a price to CodeNest', async () => {
+    const checkoutUrl = 'https://pay-sandbox.sepay.vn/v1/checkout/init';
+    const fields = { order_amount: '100000', signature: 'sandbox-signature' };
+    const fallback = mocks.request.getMockImplementation();
+    mocks.request.mockImplementation((path: string) => {
+      if (path === '/courses/course-1')
+        return Promise.resolve({ ...course, priceVnd: 100000 });
+      if (path === '/courses/course-1/checkout')
+        return Promise.resolve({ checkoutUrl, fields });
+      return fallback?.(path);
+    });
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit');
+    submit.mockImplementation(function (this: HTMLFormElement) {
+      expect(this.action).toBe(checkoutUrl);
+      expect(this.method).toBe('post');
+      expect(Object.fromEntries(new FormData(this))).toEqual(fields);
+    });
+    try {
+      renderCourse();
+      await userEvent.click(
+        await screen.findByRole('button', { name: /checkout/i }),
+      );
+      expect(submit).toHaveBeenCalledOnce();
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/courses/course-1/checkout',
+        'access-token',
+        { method: 'POST' },
+      );
+    } finally {
+      submit.mockRestore();
+    }
   });
 
   it('retries a failed catalogue without claiming no matching courses', async () => {

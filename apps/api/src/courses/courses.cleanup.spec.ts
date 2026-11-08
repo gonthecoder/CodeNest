@@ -49,7 +49,7 @@ describe('LearningService course media cleanup', () => {
     description: 'A sufficiently long course description.',
     tagIds: [new Types.ObjectId().toString()],
     difficulty: 'beginner' as const,
-    priceCents: 0,
+    priceVnd: 0,
     modules: [],
   };
 

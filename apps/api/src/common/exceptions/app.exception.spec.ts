@@ -3,7 +3,7 @@ import {
   CourseNotFoundException,
   EmailAlreadyExistsException,
   StorageUnavailableException,
-  StripeSignatureVerificationException,
+  SePayIpnAuthenticationException,
 } from '.';
 
 describe('domain-specific exceptions', () => {
@@ -11,11 +11,7 @@ describe('domain-specific exceptions', () => {
     [new CourseNotFoundException('course-1'), 'COURSE_NOT_FOUND', 404],
     [new EmailAlreadyExistsException(), 'EMAIL_ALREADY_EXISTS', 409],
     [new StorageUnavailableException(), 'STORAGE_UNAVAILABLE', 503],
-    [
-      new StripeSignatureVerificationException(),
-      'STRIPE_SIGNATURE_INVALID',
-      400,
-    ],
+    [new SePayIpnAuthenticationException(), 'SEPAY_IPN_UNAUTHORIZED', 401],
   ])('%s exposes a stable code and status', (exception, code, status) => {
     expect(exception.code).toBe(code);
     expect(exception.getStatus()).toBe(status);

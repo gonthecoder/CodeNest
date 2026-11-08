@@ -35,9 +35,13 @@ services:
         sync: false
       - key: SMTP_FROM
         sync: false
-      - key: STRIPE_SECRET_KEY
+      - key: SEPAY_MERCHANT_ID
         sync: false
-      - key: STRIPE_WEBHOOK_SECRET
+      - key: SEPAY_SECRET_KEY
+        sync: false
+      - key: SEPAY_IPN_SECRET_KEY
+        sync: false
+      - key: SEPAY_CALLBACK_ORIGIN
         sync: false
       - key: R2_ACCOUNT_ID
         sync: false

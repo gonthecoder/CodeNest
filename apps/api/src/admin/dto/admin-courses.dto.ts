@@ -11,8 +11,6 @@ import {
 } from 'class-validator';
 import { type CourseStatus } from '../../courses/types/course-status';
 
-
-
 export class ListAdminCoursesQueryDto {
   @IsOptional()
   @IsIn(['draft', 'pending_review', 'published', 'rejected', 'hidden'])
@@ -27,4 +25,8 @@ export class CourseModerationDto {
   @IsIn(['approve', 'reject', 'hide'])
   action!: 'approve' | 'reject' | 'hide';
   @IsOptional() @IsString() @Length(3, 500) note?: string;
+}
+
+export class UpdateCoursePlatformFeeDto {
+  @IsInt() @Min(5) @Max(10) platformFeePercent!: number;
 }

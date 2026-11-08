@@ -89,7 +89,7 @@ export class LearningService {
     return this.courses.create({
       ...dto,
       tutorId: user.id,
-      currency: 'USD',
+      currency: 'VND',
       modules,
     });
   }
@@ -129,7 +129,7 @@ export class LearningService {
       .filter((lessonId): lessonId is string => Boolean(lessonId));
     const wasPublished = course.status === 'published';
     const wasPendingReview = course.status === 'pending_review';
-    Object.assign(course, dto, { modules, currency: 'USD' });
+    Object.assign(course, dto, { modules, currency: 'VND' });
     const meaningfulUpdate = course.isModified();
     if (wasPublished && meaningfulUpdate) {
       course.status = 'pending_review';

@@ -195,12 +195,12 @@ async function main() {
     report.referenceCases = evaluationCases;
     const priceRows = await courseModel
       .find({ _id: { $in: sources.map((s) => s.metadata.courseId) } })
-      .select('priceCents currency')
+      .select('priceVnd currency')
       .lean();
     const prices = new Map(
       priceRows.map((c) => [
         String(c._id),
-        { priceCents: c.priceCents, currency: c.currency },
+        { priceVnd: c.priceVnd, currency: c.currency },
       ]),
     );
     const rawProvider = new OllamaProvider(new ConfigService());

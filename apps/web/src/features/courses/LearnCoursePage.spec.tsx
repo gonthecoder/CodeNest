@@ -44,8 +44,8 @@ const course = {
   summary: 'Learn TypeScript',
   description: 'Course description',
   difficulty: 'beginner',
-  priceCents: 0,
-  currency: 'USD',
+  priceVnd: 0,
+  currency: 'VND',
   tagIds: [],
   tutorId: { _id: 'tutor-1', displayName: 'Tutor', role: 'tutor' },
   modules: [

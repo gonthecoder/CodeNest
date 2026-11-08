@@ -37,8 +37,8 @@ describe('My Learning recommendations', () => {
         title: `Course ${i + 1}`,
         summary: 'Summary',
         difficulty: 'beginner',
-        priceCents: 0,
-        currency: 'USD',
+        priceVnd: 0,
+        currency: 'VND',
         tagIds: [{ _id: tagId, name: 'JavaScript', slug: 'javascript' }],
       })).reverse();
       const courses = {

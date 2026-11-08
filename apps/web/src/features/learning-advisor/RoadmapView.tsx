@@ -22,7 +22,7 @@ export function AdvisorCourseCard({
           <div className="advisor-course-meta">
             {course.price && (
               <strong>
-                {formatPrice(course.price.priceCents, course.price.currency)}
+                {formatPrice(course.price.priceVnd)}
               </strong>
             )}
             <span>

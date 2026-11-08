@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CheckoutSuccessPage,
   ForgotPasswordPage,
   GoogleCallbackPage,
   LoginPage,
@@ -28,6 +29,7 @@ vi.mock('../../api', () => ({
 
 vi.mock('../../auth', () => ({
   useAuth: () => ({
+    token: 'access-token',
     register: mocks.register,
     signIn: mocks.signIn,
     setSession: mocks.setSession,
@@ -38,13 +40,13 @@ function LocationProbe() {
   return <output data-testid="location">{useLocation().pathname}</output>;
 }
 
-const renderPage = (children: ReactNode) => {
+const renderPage = (children: ReactNode, entry = '/') => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         {children}
         <LocationProbe />
       </MemoryRouter>
@@ -59,6 +61,51 @@ describe('authentication pages', () => {
   });
 
   afterEach(cleanup);
+
+  it('waits for backend confirmation before linking to the paid course', async () => {
+    mocks.request
+      .mockResolvedValueOnce({
+        status: 'pending',
+        enrolled: true,
+        courseId: 'course-1',
+      })
+      .mockResolvedValueOnce({
+        status: 'paid',
+        enrolled: true,
+        courseId: 'course-1',
+      });
+    renderPage(
+      <CheckoutSuccessPage />,
+      '/checkout/success?session_id=CN-order&outcome=success',
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Back to course' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Start course' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(
+      await screen.findByRole('link', { name: 'Start course' }),
+    ).toHaveAttribute('href', '/courses/course-1/learn');
+  });
+
+  it('returns the learner to the course after cancelling', async () => {
+    mocks.request.mockResolvedValueOnce({
+      status: 'pending',
+      enrolled: false,
+      courseId: 'course-1',
+    });
+    renderPage(
+      <CheckoutSuccessPage />,
+      '/checkout/success?session_id=CN-order&outcome=cancel',
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Checkout cancelled' }),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole('link', { name: 'Back to course' }),
+    ).toHaveAttribute('href', '/courses/course-1');
+    expect(screen.queryByRole('link', { name: 'Start course' })).toBeNull();
+  });
 
   it('lands on My Learning after password sign-in', async () => {
     mocks.signIn.mockResolvedValueOnce(undefined);

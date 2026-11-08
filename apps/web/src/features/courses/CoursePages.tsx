@@ -136,7 +136,7 @@ export function CourseCard({
     <Link className="course-card" to={`/courses/${course._id}`}>
       <div className="course-top">
         <span className="level-pill">{course.difficulty}</span>
-        <strong>{formatPrice(course.priceCents, course.currency)}</strong>
+        <strong>{formatPrice(course.priceVnd)}</strong>
       </div>
       <h2>{course.title}</h2>
       <p>{course.summary}</p>
@@ -197,7 +197,7 @@ export function CourseDetailPage() {
     setBusy(true);
     setFeedback(null);
     try {
-      if (course.priceCents === 0) {
+      if (course.priceVnd === 0) {
         const result = await request<{ message: string }>(
           `/courses/${id}/enrol`,
           token,
@@ -213,14 +213,35 @@ export function CourseDetailPage() {
       } else {
         const result = await request<{
           checkoutUrl?: string;
+          fields?: Record<string, string>;
           message?: string;
         }>(`/courses/${id}/checkout`, token, { method: 'POST' });
-        if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
-        else
+        if (result.checkoutUrl && result.fields) {
+          const form = document.createElement('form');
+          form.method = 'POST';
+          form.action = result.checkoutUrl;
+          form.hidden = true;
+          for (const [name, value] of Object.entries(result.fields)) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            form.append(input);
+          }
+          document.body.append(form);
+          try {
+            form.submit();
+          } finally {
+            form.remove();
+          }
+        } else if (result.message) {
           setFeedback({
-            message: result.message || 'You are already enrolled.',
+            message: result.message,
             tone: 'success',
           });
+        } else {
+          throw new Error('The payment gateway could not start checkout.');
+        }
       }
     } catch (caught) {
       setFeedback({ message: errorText(caught), tone: 'error' });
@@ -257,7 +278,7 @@ export function CourseDetailPage() {
         <div>
           <div className="course-top">
             <span className="level-pill">{course.difficulty}</span>
-            <strong>{formatPrice(course.priceCents, course.currency)}</strong>
+            <strong>{formatPrice(course.priceVnd)}</strong>
           </div>
           <h1>{course.title}</h1>
           <p>{course.summary}</p>
@@ -314,9 +335,9 @@ export function CourseDetailPage() {
             <button className="button" disabled={busy} onClick={enrol}>
               {busy
                 ? 'Preparing…'
-                : course.priceCents === 0
+                : course.priceVnd === 0
                   ? 'Enrol free'
-                  : `Checkout · ${formatPrice(course.priceCents, course.currency)}`}{' '}
+                  : `Checkout · ${formatPrice(course.priceVnd)}`}{' '}
               {!busy && <ArrowRight size={18} aria-hidden="true" />}
             </button>
           )}

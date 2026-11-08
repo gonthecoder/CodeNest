@@ -41,8 +41,12 @@ export class Course {
   @Prop({ type: [{ type: SchemaTypes.ObjectId, ref: 'Tag' }], required: true })
   tagIds!: Types.ObjectId[];
   @Prop({ enum: DIFFICULTIES, required: true }) difficulty!: Level;
-  @Prop({ min: 0, default: 0 }) priceCents!: number;
-  @Prop({ default: 'USD' }) currency!: string;
+  @Prop({ required: true, min: 0, max: 250_000_000, validate: Number.isInteger })
+  priceVnd!: number;
+  @Prop({ select: false }) priceCents?: number;
+  @Prop({ default: 'VND', enum: ['VND'] }) currency!: string;
+  @Prop({ min: 5, max: 10, default: 10, validate: Number.isInteger })
+  platformFeePercent?: number;
   @Prop({
     enum: ['draft', 'pending_review', 'published', 'rejected', 'hidden'],
     default: 'draft',

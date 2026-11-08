@@ -124,7 +124,7 @@ async function seed() {
       'Use components, hooks, forms, and client-side routing in a practical project.',
       ['react', 'typescript'],
       'intermediate',
-      1299,
+      324_750,
     ],
     [
       'Node.js REST APIs',
@@ -132,7 +132,7 @@ async function seed() {
       'Build a REST API with validation, authentication boundaries, and MongoDB persistence.',
       ['nodejs', 'rest-api', 'mongodb'],
       'intermediate',
-      1499,
+      374_750,
     ],
     [
       'Testing the Full Stack',
@@ -145,7 +145,7 @@ async function seed() {
   ] as const;
   const courseDocs = await Promise.all(
     courseSpecs.map(
-      async ([title, summary, description, tagSlugs, difficulty, priceCents]) =>
+      async ([title, summary, description, tagSlugs, difficulty, priceVnd]) =>
         courses.findOneAndUpdate(
           { title },
           {
@@ -156,8 +156,8 @@ async function seed() {
               description,
               tagIds: tagSlugs.map((slug) => bySlug[slug]._id),
               difficulty,
-              priceCents,
-              currency: 'USD',
+              priceVnd,
+              currency: 'VND',
               status: 'published',
               modules: [
                 {

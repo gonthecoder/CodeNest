@@ -37,7 +37,7 @@ import { RagProviderError } from './rag-provider';
 type Resources = {
   context: LearnerContext;
   catalog: CatalogSources;
-  prices: Map<string, { priceCents: number; currency: string }>;
+  prices: Map<string, { priceVnd: number; currency: string }>;
 };
 const sourceRef = (source: LearningSource): SourceRef => ({
   courseId: source.courseId,
@@ -79,7 +79,7 @@ export class LearningAssistantService {
             _id: { $in: catalog.map((s) => s.metadata.courseId) },
             status: 'published',
           })
-          .select('priceCents currency')
+          .select('priceVnd currency')
           .lean()
       : [];
     return {
@@ -88,7 +88,7 @@ export class LearningAssistantService {
       prices: new Map(
         prices.map((c) => [
           String(c._id),
-          { priceCents: c.priceCents, currency: c.currency },
+          { priceVnd: c.priceVnd, currency: c.currency },
         ]),
       ),
     };

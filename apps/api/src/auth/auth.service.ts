@@ -24,7 +24,7 @@ import {
   MemberProfileNotFoundException,
   TutorProfileNotFoundException,
 } from '../common/exceptions';
-import { googleAuthConfigured } from '../config';
+import { googleAuthConfigured, sepayConfigured } from '../config';
 import { CourseProgress } from '../courses/schemas/course-progress.schema';
 import { Course } from '../courses/schemas/course.schema';
 import { LessonProgress } from '../courses/schemas/lesson-progress.schema';
@@ -179,7 +179,7 @@ export class AuthService {
     return {
       google: googleAuthConfigured(),
       smtp: this.email.configured,
-      stripe: Boolean(process.env.STRIPE_SECRET_KEY),
+      sepay: sepayConfigured(),
       r2: this.storage.configured,
       gemini: Boolean(process.env.GEMINI_API_KEY),
     };

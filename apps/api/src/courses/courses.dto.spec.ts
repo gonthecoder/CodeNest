@@ -12,7 +12,7 @@ describe('Course DTO media boundary', () => {
       description: 'A sufficiently long course description.',
       tagIds: ['507f1f77bcf86cd799439011'],
       difficulty: 'beginner',
-      priceCents: 0,
+      priceVnd: 0,
       modules: [
         {
           title: 'Module one',
@@ -41,7 +41,7 @@ describe('Course DTO media boundary', () => {
       description: 'A sufficiently long course description.',
       tagIds: ['not-an-object-id', 'not-an-object-id'],
       difficulty: 'expert',
-      priceCents: 0,
+      priceVnd: 0,
     });
 
     const errors = await validate(dto);

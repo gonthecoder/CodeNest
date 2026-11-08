@@ -1,6 +1,16 @@
-import { Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Redirect,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
 import { AuthUser, CurrentUser, JwtAuthGuard } from '../../common';
 import { CoursePaymentService } from '../services/course-payment.service';
 
@@ -14,12 +24,20 @@ export class PaymentController {
   status(@Param('sessionId') sessionId: string, @CurrentUser() user: AuthUser) {
     return this.payments.paymentStatus(sessionId, user);
   }
-  @Post('stripe/webhook') webhook(
-    @Req() request: Request & { rawBody?: Buffer },
+  @Post('sepay/ipn')
+  @HttpCode(200)
+  ipn(
+    @Body() body: unknown,
+    @Headers('x-secret-key') secret: string | undefined,
   ) {
-    return this.payments.fulfilStripeWebhook(
-      request.rawBody,
-      request.headers['stripe-signature'] as string | undefined,
-    );
+    return this.payments.fulfilSePayIpn(body, secret);
+  }
+  @Get('sepay/return')
+  @Redirect()
+  checkoutReturn(
+    @Query('session_id') sessionId: unknown,
+    @Query('outcome') outcome: unknown,
+  ) {
+    return { url: this.payments.checkoutReturnUrl(sessionId, outcome) };
   }
 }

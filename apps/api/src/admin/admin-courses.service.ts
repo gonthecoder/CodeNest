@@ -4,7 +4,9 @@ import { FilterQuery, HydratedDocument, Model, Types } from 'mongoose';
 import { User } from '../auth/schemas/user.schema';
 import { CourseNotFoundException } from '../common/exceptions';
 import { Course } from '../courses/schemas/course.schema';
+import { Payment } from '../courses/schemas/payment.schema';
 import { type CourseStatus } from '../courses/types/course-status';
+import { confirmedSandboxPayment } from '../courses/utils/sandbox-payment-revenue';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/types/notification.types';
 import { escapeRegex } from './admin.utils';
@@ -20,6 +22,7 @@ export class AdminCoursesService {
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     private readonly notifications: NotificationsService,
+    @InjectModel(Payment.name) private readonly payments: Model<Payment>,
   ) {}
 
   async list(dto: ListAdminCoursesQueryDto) {
@@ -56,8 +59,37 @@ export class AdminCoursesService {
       this.courses.countDocuments(filter),
     ]);
 
+    const [fees] = await this.payments.aggregate<{
+      total: { amount: number }[];
+      courses: { _id: Types.ObjectId; amount: number }[];
+    }>([
+      { $match: confirmedSandboxPayment },
+      {
+        $facet: {
+          total: [
+            { $group: { _id: null, amount: { $sum: '$platformFeeVnd' } } },
+          ],
+          courses: [
+            {
+              $match: { courseId: { $in: items.map((course) => course._id) } },
+            },
+            {
+              $group: { _id: '$courseId', amount: { $sum: '$platformFeeVnd' } },
+            },
+          ],
+        },
+      },
+    ]);
+    const courseFees = new Map(
+      fees?.courses.map(({ _id, amount }) => [_id.toString(), amount]),
+    );
     return {
-      items,
+      totalPlatformFeeVnd: fees?.total[0]?.amount ?? 0,
+      items: items.map((course) => ({
+        ...course,
+        platformFeePercent: course.platformFeePercent ?? 10,
+        platformFeeVnd: courseFees.get(course._id.toString()) ?? 0,
+      })),
       pagination: {
         page,
         limit,
@@ -65,6 +97,16 @@ export class AdminCoursesService {
         totalPages: Math.max(1, Math.ceil(total / limit)),
       },
     };
+  }
+
+  async updatePlatformFee(id: string, platformFeePercent: number) {
+    const { matchedCount } = await this.courses.updateOne(
+      { _id: id },
+      { $set: { platformFeePercent } },
+      { runValidators: true },
+    );
+    if (!matchedCount) throw new CourseNotFoundException(id);
+    return { platformFeePercent };
   }
 
   async moderate(

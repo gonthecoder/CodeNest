@@ -418,7 +418,10 @@ export function NotificationBell() {
                       </span>
                       <span className="notification-copy">
                         <strong>
-                          {labels[item.type](item.actor?.displayName)}
+                          {item.type === 'COURSE_ENROLLED' &&
+                          item.metadata.source === 'paid'
+                            ? `${item.actor?.displayName || 'A student'} bought your course`
+                            : labels[item.type](item.actor?.displayName)}
                         </strong>
                         <span>
                           {item.isAvailable
