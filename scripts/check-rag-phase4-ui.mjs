@@ -332,6 +332,10 @@ export async function checkLearningAdvisorUi({
     );
 
     const hold = provider.holdNext();
+    const repliesBeforeReopen = await page
+      .getByRole('log')
+      .locator('article.advisor-message.assistant')
+      .count();
     uiHold = hold;
     await page
       .getByRole('button', { name: 'Request roadmap update', exact: true })
@@ -346,14 +350,8 @@ export async function checkLearningAdvisorUi({
     hold.release.resolve();
     await expect(region('Roadmap proposal')).toBeVisible();
     await expect(
-      page
-        .getByRole('log')
-        .getByText(
-          'This advice uses reviewed public course metadata only. Full coverage and prerequisite relationships are not verified.',
-          { exact: true },
-        )
-        .last(),
-    ).toBeVisible();
+      page.getByRole('log').locator('article.advisor-message.assistant'),
+    ).toHaveCount(repliesBeforeReopen + 1);
     await page
       .getByRole('button', { name: 'Discard proposal', exact: true })
       .click();
@@ -361,6 +359,193 @@ export async function checkLearningAdvisorUi({
     assert.equal((await state()).active.id, accepted.active.id);
     checked(
       'Browser: reopening during generation recovers the finished reply and proposal without resubmitting',
+    );
+
+    const proposeGoal = async (goal) => {
+      if (
+        (await page.locator('.advisor-goal-form').getAttribute('open')) === null
+      )
+        await page.getByText('Change learning goal', { exact: true }).click();
+      await page.getByLabel('What do you want to learn?').fill(goal);
+      await page
+        .getByRole('button', { name: 'Propose goal', exact: true })
+        .click();
+      await expect(
+        page.getByRole('button', { name: 'Confirm goal', exact: true }),
+      ).toBeEnabled();
+    };
+    const confirmGoal = async (goal) => {
+      await proposeGoal(goal);
+      await page
+        .getByRole('button', { name: 'Confirm goal', exact: true })
+        .click();
+      await expect(
+        page.getByRole('button', { name: 'Confirm goal', exact: true }),
+      ).toHaveCount(0);
+    };
+    await proposeGoal('Build React interfaces');
+    assert.equal((await state()).goal, accepted.goal);
+    assert.equal((await state()).active.id, accepted.active.id);
+    await page
+      .getByRole('button', { name: 'Discard goal', exact: true })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Confirm goal', exact: true }),
+    ).toHaveCount(0);
+    assert.equal((await state()).goal, accepted.goal);
+    await confirmGoal('Build React interfaces');
+    const changedGoal = await state();
+    assert.equal(changedGoal.goal, 'Build React interfaces');
+    assert.equal(changedGoal.active.id, accepted.active.id);
+    assert.equal(changedGoal.active.version, 1);
+    assert.equal(changedGoal.pending, null);
+    await confirmGoal('Build Node.js REST APIs');
+    checked(
+      'Browser: changing goals requires confirmation; discarding preserves the goal and confirmation preserves the accepted roadmap',
+    );
+
+    await confirmGoal('Learn Python programming');
+    const noMatchResponse = page.waitForResponse(
+      (item) =>
+        item.url() === base + '/me/learning-roadmap/proposals' &&
+        item.request().method() === 'POST',
+    );
+    await page
+      .getByRole('button', { name: 'Request roadmap update', exact: true })
+      .click();
+    const noMatch = await (await noMatchResponse).json();
+    assert.equal(noMatch.assistantMessage.reply.fallbackReason, 'NO_MATCH');
+    assert.equal(noMatch.pending, null);
+    assert.equal(noMatch.active.id, accepted.active.id);
+    await expect(
+      page
+        .getByRole('log')
+        .getByText(noMatch.assistantMessage.content, { exact: true }),
+    ).toBeVisible();
+    await expect(region('Roadmap proposal')).toHaveCount(0);
+    await confirmGoal('Build Node.js REST APIs');
+    checked(
+      'Browser: an unsupported confirmed goal reports no match without inventing courses or replacing the roadmap',
+    );
+
+    await page
+      .getByLabel('Message the learning advisor')
+      .fill('Please write code for me.');
+    const scopeResponse = page.waitForResponse(
+      (item) =>
+        item.url() === base + '/me/learning-chat/messages' &&
+        item.request().method() === 'POST',
+    );
+    await page
+      .getByRole('button', { name: 'Send message', exact: true })
+      .click();
+    const outOfScope = await (await scopeResponse).json();
+    assert.equal(outOfScope.assistantMessage.reply.intent, 'OUT_OF_SCOPE');
+    assert.equal(outOfScope.active.id, accepted.active.id);
+    assert.equal(outOfScope.pending, null);
+    await expect(
+      page
+        .getByRole('log')
+        .getByText(outOfScope.assistantMessage.content, { exact: true }),
+    ).toBeVisible();
+    checked(
+      'Browser: general code-writing stays out of scope and preserves the learning plan',
+    );
+
+    await page
+      .getByRole('button', { name: 'Request roadmap update', exact: true })
+      .click();
+    await expect(region('Roadmap proposal')).toBeVisible();
+    const beforeWithdrawal = await state();
+    assert.equal(beforeWithdrawal.active.id, accepted.active.id);
+    await expect(
+      region('Roadmap proposal')
+        .getByText(/Kept|Reordered|Updated/)
+        .first(),
+    ).toBeVisible();
+    const withdrawnId = beforeWithdrawal.pending.stages[0].courseId;
+    await models.Course.updateOne(
+      { _id: withdrawnId },
+      { $set: { status: 'hidden' } },
+    );
+    try {
+      await page.reload();
+      await expect(
+        page.getByRole('button', { name: 'Accept roadmap', exact: true }),
+      ).toBeDisabled();
+      await expect(
+        region('Roadmap proposal')
+          .getByText(
+            'This course source has changed or is no longer available. Review a new proposal.',
+          )
+          .first(),
+      ).toBeVisible();
+      const withdrawn = await state();
+      assert.equal(withdrawn.pending.stale, true);
+      assert.equal(
+        withdrawn.pending.stages.find((s) => s.courseId === withdrawnId).course
+          .url,
+        null,
+      );
+      assert.equal(withdrawn.active.id, accepted.active.id);
+    } finally {
+      await models.Course.updateOne(
+        { _id: withdrawnId },
+        { $set: { status: 'published' } },
+      );
+    }
+    await page
+      .getByRole('button', { name: 'Discard proposal', exact: true })
+      .click();
+    await expect(region('Roadmap proposal')).toHaveCount(0);
+    checked(
+      'Browser: proposal comparison preserves the active plan; withdrawing a source disables acceptance and its course link',
+    );
+
+    await page
+      .getByRole('button', { name: 'Request roadmap update', exact: true })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Accept roadmap', exact: true }),
+    ).toBeEnabled();
+    await models.User.updateOne(
+      { _id: learner._id },
+      { $set: { skillLevel: 'intermediate' } },
+    );
+    try {
+      const conflictResponse = page.waitForResponse(
+        (item) =>
+          /\/me\/learning-roadmap\/proposals\/[^/]+\/accept$/.test(
+            item.url(),
+          ) && item.request().method() === 'POST',
+      );
+      await page
+        .getByRole('button', { name: 'Accept roadmap', exact: true })
+        .click();
+      const conflict = await conflictResponse;
+      assert.equal(conflict.status(), 409);
+      assert.equal((await conflict.json()).code, 'LEARNING_STATE_CONFLICT');
+      await expect(
+        page
+          .getByRole('alert')
+          .filter({ hasText: 'Your learning state changed' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Accept roadmap', exact: true }),
+      ).toBeDisabled();
+      assert.equal((await state()).active.id, accepted.active.id);
+    } finally {
+      await models.User.updateOne(
+        { _id: learner._id },
+        { $set: { skillLevel: 'beginner' } },
+      );
+    }
+    await page
+      .getByRole('button', { name: 'Discard proposal', exact: true })
+      .click();
+    await expect(region('Roadmap proposal')).toHaveCount(0);
+    checked(
+      'Browser: an evidence change after rendering causes a real acceptance conflict, refreshes state and keeps the active plan',
     );
 
     provider.fail = true;
@@ -377,6 +562,7 @@ export async function checkLearningAdvisorUi({
       'Browser: provider failure shows rule-based course suggestions and keeps the accepted roadmap',
     );
 
+    const goalBeforeClear = (await state()).goal;
     await page
       .getByRole('button', { name: 'Delete chat', exact: true })
       .click();
@@ -407,11 +593,22 @@ export async function checkLearningAdvisorUi({
         }),
     ).toHaveCount(0);
     assert.equal((await state()).active.id, accepted.active.id);
-    assert.equal((await state()).goal, accepted.goal);
+    assert.equal((await state()).goal, goalBeforeClear);
     checked(
       'Browser: chat deletion confirms, returns keyboard focus, clears history and preserves the goal/roadmap',
     );
 
+    const resetHold = provider.holdNext();
+    uiHold = resetHold;
+    const resetReply = page.waitForResponse(
+      (item) =>
+        item.url() === base + '/me/learning-roadmap/proposals' &&
+        item.request().method() === 'POST',
+    );
+    await page
+      .getByRole('button', { name: 'Request roadmap update', exact: true })
+      .click();
+    await resetHold.entered.promise;
     await page
       .getByRole('link', {
         name: "Open Roadmap demo student's profile",
@@ -429,6 +626,8 @@ export async function checkLearningAdvisorUi({
       .getByRole('button', { name: 'Confirm', exact: true })
       .click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    resetHold.release.resolve();
+    assert.equal((await resetReply).status(), 409);
     await page.getByRole('link', { name: 'My learning', exact: true }).click();
     await page
       .getByRole('link', { name: 'Learning advisor', exact: true })
@@ -438,13 +637,17 @@ export async function checkLearningAdvisorUi({
     assert.equal(cleared.active, null);
     assert.equal(cleared.goal, null);
     assert.equal(
+      await models.LearningMessage.countDocuments({ userId: learner._id }),
+      0,
+    );
+    assert.equal(
       cleared.learnerContext.courses.find(
         (c) => c.courseId === String(freeCourse._id),
       ).status,
       'COMPLETED',
     );
     checked(
-      'Browser: Profile reset clears roadmap/chat caches while preserving course progress and enrolments',
+      'Browser: Profile reset during generation clears caches, blocks a late reply and preserves course progress and enrolments',
     );
 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();

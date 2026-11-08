@@ -34,6 +34,13 @@ const chatSchema = z.object({
   remote_model: z.string().optional(),
   remote_host: z.string().optional(),
 });
+const showSchema = z.object({
+  thinking: z
+    .object({ values: z.array(z.union([z.boolean(), z.string()])).optional() })
+    .nullish(),
+  remote_model: z.string().optional(),
+  remote_host: z.string().optional(),
+});
 
 @Injectable()
 export class OllamaProvider extends RagProvider {
@@ -64,7 +71,8 @@ export class OllamaProvider extends RagProvider {
           this.config.get<string>('RAG_EMBEDDING_MODEL') ||
           'qwen3-embedding:0.6b',
         generation:
-          this.config.get<string>('RAG_GENERATION_MODEL') || 'qwen3:4b',
+          this.config.get<string>('RAG_GENERATION_MODEL') ||
+          'qwen3:4b-instruct-2507-q4_K_M',
       };
     } catch {
       throw new RagProviderError('UNAVAILABLE');
@@ -121,11 +129,21 @@ export class OllamaProvider extends RagProvider {
     return model;
   }
 
-  private async run<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  private async run<T>(
+    work: (signal: AbortSignal) => Promise<T>,
+    externalSignal?: AbortSignal,
+  ): Promise<T> {
     if (this.busy) throw new RagProviderError('BUSY');
     this.busy = true;
     try {
-      return await work(AbortSignal.timeout(90_000));
+      const deadline = AbortSignal.timeout(90_000);
+      const signal = externalSignal
+        ? AbortSignal.any([deadline, externalSignal])
+        : deadline;
+      signal.throwIfAborted();
+      const result = await work(signal);
+      signal.throwIfAborted();
+      return result;
     } catch (error) {
       if (error instanceof RagProviderError) throw error;
       throw new RagProviderError(
@@ -184,7 +202,11 @@ export class OllamaProvider extends RagProvider {
     });
   }
 
-  generate(messages: RagMessage[], schema: object) {
+  generate(
+    messages: RagMessage[],
+    schema: object,
+    externalSignal?: AbortSignal,
+  ) {
     return this.run(async (signal) => {
       if (
         !messages.length ||
@@ -199,6 +221,16 @@ export class OllamaProvider extends RagProvider {
         throw new RagProviderError('INVALID_RESPONSE');
       const name = this.settings().generation;
       await this.localModel(name, signal);
+      const details = showSchema.parse(
+        await this.request('/api/show', signal, { model: name }),
+      );
+      // A model that cannot disable thinking cannot honor this bounded JSON-only request.
+      if (
+        details.remote_model ||
+        details.remote_host ||
+        (details.thinking?.values && !details.thinking.values.includes(false))
+      )
+        throw new RagProviderError('UNAVAILABLE');
       const response = chatSchema.parse(
         await this.request('/api/chat', signal, {
           model: name,
@@ -215,6 +247,6 @@ export class OllamaProvider extends RagProvider {
       if (response.remote_model || response.remote_host)
         throw new RagProviderError('INVALID_RESPONSE');
       return JSON.parse(response.message.content) as unknown;
-    });
+    }, externalSignal);
   }
 }

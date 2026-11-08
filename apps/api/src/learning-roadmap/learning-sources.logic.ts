@@ -107,6 +107,7 @@ export function rankSources(
           courseId: metadata.courseId,
           title: metadata.title,
           summary: metadata.summary,
+          description: metadata.description,
           difficulty: metadata.difficulty,
           tags: metadata.tags,
           url: `/courses/${metadata.courseId}`,

@@ -85,9 +85,9 @@ class FixtureProvider extends RagProvider {
     this.hold = hold;
     return hold;
   }
-  async generate(messages, schema) {
+  async generate(messages, schema, signal) {
     this.prompts.push(messages);
-    if (this.live) return this.local.generate(messages, schema);
+    if (this.live) return this.local.generate(messages, schema, signal);
     if (this.fail) throw new RagProviderError('UNAVAILABLE');
     const content = messages[messages.length - 1].content;
     if (schema.properties.intent) {
@@ -109,16 +109,21 @@ class FixtureProvider extends RagProvider {
     }
     const ids = schema.properties.courses.items.properties.courseId.enum || [];
     const refs = schema.properties.courses.items.properties.sourceId.enum || [];
-    const result = {
-      answer:
-        'This advice uses reviewed public course metadata only. Full coverage and prerequisite relationships are not verified.',
-      courses: ids.slice(0, 2).map((courseId, i) => ({
-        courseId,
-        sourceId: refs[i],
-        reason:
-          'The published metadata describes skills relevant to the confirmed goal.',
-      })),
-    };
+    const courses = ids.slice(0, 2).map((courseId, i) => ({
+      courseId,
+      sourceId: refs[i],
+    }));
+    const result = schema.properties.answer
+      ? {
+          answer:
+            'This advice uses reviewed public course metadata only. Full coverage and prerequisite relationships are not verified.',
+          courses: courses.map((course) => ({
+            ...course,
+            reason:
+              'The published metadata describes skills relevant to the confirmed goal.',
+          })),
+        }
+      : { courses };
     if (this.invalid && result.courses.length)
       result.courses[0].courseId = 'f'.repeat(24);
     if (this.hold) {
@@ -142,6 +147,7 @@ const report = {
   liveRequested: process.argv.includes('--live'),
 };
 const uiRequested = process.argv.includes('--ui');
+const phase5Requested = process.argv.includes('--phase5');
 let app;
 const checked = (name) => {
   checks.push(name);
@@ -725,6 +731,18 @@ async function main() {
         live: report.liveRequested,
       });
     }
+    if (phase5Requested) {
+      const { checkPhase5Lifecycle } =
+        await import('./check-rag-phase5-lifecycle.mjs');
+      report.phase5 = await checkPhase5Lifecycle({
+        api,
+        app,
+        models,
+        request,
+        chat,
+        checked,
+      });
+    }
     report.status = 'PASS';
   } catch (error) {
     report.failure = {
@@ -750,9 +768,11 @@ async function main() {
       process.exitCode = 1;
     }
     await client.close();
-    const reportDirectory = uiRequested
-      ? 'test-results/rag-phase4'
-      : 'test-results/rag-phase3';
+    const reportDirectory = phase5Requested
+      ? 'test-results/rag-phase5/integration'
+      : uiRequested
+        ? 'test-results/rag-phase4'
+        : 'test-results/rag-phase3';
     await mkdir(reportDirectory, { recursive: true });
     await writeFile(
       `${reportDirectory}/latest.json`,

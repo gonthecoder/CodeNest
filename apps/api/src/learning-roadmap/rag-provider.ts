@@ -16,5 +16,9 @@ export class RagProviderError extends Error {
 export abstract class RagProvider {
   abstract describe(): Promise<EmbeddingSpace>;
   abstract embed(texts: string[]): Promise<Embeddings>;
-  abstract generate(messages: RagMessage[], schema: object): Promise<unknown>;
+  abstract generate(
+    messages: RagMessage[],
+    schema: object,
+    signal?: AbortSignal,
+  ): Promise<unknown>;
 }

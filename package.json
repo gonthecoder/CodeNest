@@ -20,6 +20,9 @@
     "rag:phase2": "node --env-file=.env scripts/check-rag-phase2.mjs",
     "rag:phase3": "node --env-file=.env scripts/check-rag-phase3.mjs",
     "rag:phase4": "node --env-file=.env scripts/check-rag-phase3.mjs --ui",
+    "rag:phase5": "node --env-file=.env scripts/check-rag-phase5.mjs",
+    "rag:phase5:test": "node --test scripts/rag-phase5-cases.test.mjs",
+    "rag:phase5:integration": "node --env-file=.env scripts/check-rag-phase3.mjs --ui --phase5",
     "migrate": "pnpm --filter @codenest/api migrate",
     "seed": "pnpm --filter @codenest/api seed"
   },

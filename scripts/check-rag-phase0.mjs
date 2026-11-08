@@ -85,7 +85,8 @@ async function main() {
       base.protocol === 'http:',
     'Phase 0 requires local HTTP Ollama',
   );
-  const generationModel = process.env.RAG_GENERATION_MODEL || 'qwen3:4b';
+  const generationModel =
+    process.env.RAG_GENERATION_MODEL || 'qwen3:4b-instruct-2507-q4_K_M';
   const embeddingModel =
     process.env.RAG_EMBEDDING_MODEL || 'qwen3-embedding:0.6b';
   const report = {
