@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
+
 @Schema({ timestamps: true })
 export class Payment {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
@@ -13,9 +14,15 @@ export class Payment {
   @Prop({ min: 5, max: 10 }) platformFeePercent?: number;
   @Prop({ min: 0 }) platformFeeVnd?: number;
   @Prop({ min: 0 }) tutorRevenueVnd?: number;
-  @Prop({ enum: ['pending', 'paid', 'failed'], default: 'pending' })
+  @Prop({
+    enum: ['pending', 'paid', 'failed', 'cancelled'],
+    default: 'pending',
+  })
   status!: string;
   @Prop({ unique: true, sparse: true }) eventId?: string;
+  @Prop({ unique: true, sparse: true }) checkoutKey?: string;
+  @Prop() checkoutUrl?: string;
+  @Prop() checkoutInitUntil?: Date;
 }
 
 export const PaymentSchema = SchemaFactory.createForClass(Payment);

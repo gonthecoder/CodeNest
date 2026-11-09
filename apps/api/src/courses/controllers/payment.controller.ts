@@ -24,6 +24,13 @@ export class PaymentController {
   status(@Param('sessionId') sessionId: string, @CurrentUser() user: AuthUser) {
     return this.payments.paymentStatus(sessionId, user);
   }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('checkout/:sessionId/cancel')
+  @HttpCode(200)
+  cancel(@Param('sessionId') sessionId: string, @CurrentUser() user: AuthUser) {
+    return this.payments.cancelCheckout(sessionId, user);
+  }
   @Post('sepay/ipn')
   @HttpCode(200)
   ipn(

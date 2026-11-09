@@ -71,11 +71,24 @@ describe('SePay Sandbox course payments', () => {
     const query = (value: unknown) =>
       Object.assign(Promise.resolve(value), {
         session: jest.fn().mockResolvedValue(value),
+        orFail: jest.fn().mockResolvedValue(value),
       });
+    let inserted = payment;
     const payments = {
       findOne: jest.fn().mockImplementation(() => query(payment)),
+      findOneAndUpdate: jest.fn(
+        (
+          _filter: unknown,
+          update: {
+            $setOnInsert?: typeof payment;
+            $set?: { checkoutUrl: string };
+          },
+        ) => {
+          if (update.$setOnInsert) inserted = update.$setOnInsert;
+          return query({ ...inserted, ...update.$set });
+        },
+      ),
       updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
-      create: jest.fn().mockResolvedValue(undefined),
     };
     const enrolments = {
       exists: jest.fn().mockResolvedValue(false),
@@ -130,22 +143,47 @@ describe('SePay Sandbox course payments', () => {
     };
   }
 
+  function sePayRedirect() {
+    return jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (_url, options) => {
+        const invoice = (options?.body as URLSearchParams).get(
+          'order_invoice_number',
+        );
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: `https://pay-sandbox.sepay.vn/v1/checkout?order_invoice_number=${invoice}`,
+          },
+        });
+      });
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
   it.each([
     [undefined, 100000, 10, 10000, 90000],
     [5, 100019, 5, 5000, 95019],
   ])(
-    'signs checkout and snapshots the configured split before redirect (%s)',
+    'signs and initializes checkout on the backend using the saved split (%s)',
     async (percent, amount, appliedPercent, platformFee, tutorRevenue) => {
       const f = fixture();
       f.course.priceVnd = amount;
       f.course.platformFeePercent = percent;
+      const init = sePayRedirect();
 
       const result = await f.service.checkout(String(courseId), user);
-      expect(result.checkoutUrl).toBe(
+      const invoice = result.sessionId;
+      expect(result).toEqual({
+        sessionId: invoice,
+        checkoutUrl: `https://pay-sandbox.sepay.vn/v1/checkout?order_invoice_number=${invoice}`,
+        resumed: false,
+      });
+      expect(init).toHaveBeenCalledWith(
         'https://pay-sandbox.sepay.vn/v1/checkout/init',
+        expect.objectContaining({ method: 'POST', redirect: 'manual' }),
       );
-      const fields = result.fields!;
-      const invoice = fields.order_invoice_number;
+      const fields = init.mock.calls[0]?.[1]?.body as URLSearchParams;
       const callback = `https://callback.example.test/payments/sepay/return?session_id=${invoice}&outcome=`;
       const signed = [
         `order_amount=${amount}`,
@@ -161,30 +199,62 @@ describe('SePay Sandbox course payments', () => {
       ];
       expect(invoice).toMatch(/^CN-[a-f0-9]{24}$/);
       expect(
-        Object.entries(fields)
-          .slice(0, -1)
-          .map(([key, value]) => `${key}=${value}`),
+        [...fields].slice(0, -1).map(([key, value]) => `${key}=${value}`),
       ).toEqual(signed);
-      expect(fields.signature).toBe(
+      expect(fields.get('signature')).toBe(
         createHmac('sha256', merchantKey)
           .update(signed.join(','))
           .digest('base64'),
       );
-      expect(f.payments.create).toHaveBeenCalledWith({
-        _id: new Types.ObjectId(invoice.slice(3)),
-        sessionId: invoice,
-        expectedAmount: amount,
-        currency: 'VND',
-        userId,
-        courseId,
-        tutorId,
-        platformFeePercent: appliedPercent,
-        platformFeeVnd: platformFee,
-        tutorRevenueVnd: tutorRevenue,
-        status: 'pending',
-      });
+      expect(f.payments.findOneAndUpdate).toHaveBeenNthCalledWith(
+        1,
+        { checkoutKey: `${userId}:${courseId}` },
+        {
+          $setOnInsert: expect.objectContaining({
+            sessionId: invoice,
+            expectedAmount: amount,
+            currency: 'VND',
+            userId,
+            courseId,
+            tutorId,
+            platformFeePercent: appliedPercent,
+            platformFeeVnd: platformFee,
+            tutorRevenueVnd: tutorRevenue,
+            status: 'pending',
+          }),
+        },
+        { upsert: true, new: true, timestamps: false },
+      );
     },
   );
+
+  it('reopens the saved checkout without calling SePay again', async () => {
+    const f = fixture();
+    const init = sePayRedirect();
+    const checkoutUrl = `https://pay-sandbox.sepay.vn/v1/checkout?order_invoice_number=${sessionId}`;
+    f.payments.findOneAndUpdate.mockReturnValueOnce(
+      f.query({ ...f.payment, checkoutUrl }),
+    );
+    f.course.priceVnd = 200000;
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl,
+      resumed: true,
+    });
+    expect(init).not.toHaveBeenCalled();
+  });
+
+  it('returns the existing invoice for a checkout with an unconfirmed provider response', async () => {
+    const f = fixture();
+    f.payments.findOneAndUpdate.mockReturnValueOnce(f.query(f.payment));
+    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Connection lost'));
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl: undefined,
+      resumed: true,
+    });
+    expect(f.payments.findOneAndUpdate).toHaveBeenCalledTimes(1);
+  });
 
   it.each([
     'missing',
@@ -212,7 +282,7 @@ describe('SePay Sandbox course payments', () => {
         message: 'You are already enrolled.',
       });
     else await expect(checkout).rejects.toThrow();
-    expect(f.payments.create).not.toHaveBeenCalled();
+    expect(f.payments.findOneAndUpdate).not.toHaveBeenCalled();
     expect(f.courses.findOne).toHaveBeenCalledWith({
       _id: String(courseId),
       status: 'published',
@@ -330,18 +400,22 @@ describe('SePay Sandbox course payments', () => {
     expect(f.enrolments.updateOne).not.toHaveBeenCalled();
   });
 
-  it.each(['lost write', 'different transaction'])(
-    'does not notify after %s',
-    async (state) => {
-      const f = fixture();
-      if (state === 'lost write')
-        f.payments.updateOne.mockResolvedValue({ modifiedCount: 0 });
-      else f.payment.status = 'paid';
-      await expect(f.fulfil()).resolves.toEqual({ received: true });
-      expect(f.enrolments.updateOne).not.toHaveBeenCalled();
-      expect(f.notifications.createNotification).not.toHaveBeenCalled();
-    },
-  );
+  it('does not notify after losing a write', async () => {
+    const f = fixture();
+    f.payments.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    await expect(f.fulfil()).resolves.toEqual({ received: true });
+    expect(f.enrolments.updateOne).not.toHaveBeenCalled();
+    expect(f.notifications.createNotification).not.toHaveBeenCalled();
+  });
+
+  it('reports a different transaction on a paid invoice as a conflict', async () => {
+    const f = fixture();
+    f.payment.status = 'paid';
+    f.payment.eventId = 'sepay:previous-transfer';
+    await expect(f.fulfil()).rejects.toMatchObject({ status: 409 });
+    expect(f.enrolments.updateOne).not.toHaveBeenCalled();
+    expect(f.notifications.createNotification).not.toHaveBeenCalled();
+  });
 
   it('propagates enrolment failure without committing or notifying', async () => {
     const f = fixture();
@@ -374,4 +448,37 @@ describe('SePay Sandbox course payments', () => {
       code: 'PAYMENT_NOT_FOUND',
     });
   });
+
+  it.each(['CANCELLED', 'CAPTURED', '404', 'timeout'])(
+    'releases the checkout key only after a verified cancellation (%s)',
+    async (orderStatus) => {
+      const f = fixture();
+      const fetch = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(new Response(null, { status: 409 }));
+      if (orderStatus === 'timeout')
+        fetch.mockRejectedValueOnce(new Error('timeout'));
+      else if (orderStatus === '404')
+        fetch.mockResolvedValueOnce(new Response(null, { status: 404 }));
+      else
+        fetch.mockResolvedValueOnce(
+          Response.json({
+            data: {
+              order_invoice_number: sessionId,
+              order_status: orderStatus,
+            },
+          }),
+        );
+      await f.service.cancelCheckout(sessionId, user);
+      if (orderStatus === 'CANCELLED') {
+        expect(f.payments.updateOne).toHaveBeenCalledWith(
+          { _id: id, status: 'pending' },
+          {
+            $set: { status: 'cancelled' },
+            $unset: { checkoutKey: 1, checkoutUrl: 1, checkoutInitUntil: 1 },
+          },
+        );
+      } else expect(f.payments.updateOne).not.toHaveBeenCalled();
+    },
+  );
 });

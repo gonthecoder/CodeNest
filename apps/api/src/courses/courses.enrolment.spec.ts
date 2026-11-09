@@ -16,7 +16,7 @@ describe('LearningService free enrolment notifications', () => {
     updateOne: jest.fn(),
     exists: jest.fn(),
   };
-  const payments = { create: jest.fn() };
+  const payments = { findOneAndUpdate: jest.fn(), updateOne: jest.fn() };
   const progress = { find: jest.fn() };
   const notifications = {
     createNotification: jest.fn(),
@@ -59,7 +59,12 @@ describe('LearningService free enrolment notifications', () => {
     });
     enrolments.updateOne.mockResolvedValue({ upsertedCount: 1 });
     enrolments.exists.mockResolvedValue(false);
-    payments.create.mockResolvedValue(undefined);
+    payments.findOneAndUpdate.mockImplementation(
+      (_filter: unknown, update: { $setOnInsert: unknown }) => ({
+        orFail: () => Promise.resolve(update.$setOnInsert),
+      }),
+    );
+    payments.updateOne.mockResolvedValue({ modifiedCount: 0 });
     progress.find.mockResolvedValue([]);
     notifications.createNotification.mockResolvedValue(undefined);
   });
@@ -176,14 +181,18 @@ describe('LearningService free enrolment notifications', () => {
       await expect(
         paymentService.checkout(courseId.toString(), { ...student, role }),
       ).resolves.toMatchObject({
-        checkoutUrl: 'https://pay-sandbox.sepay.vn/v1/checkout/init',
+        sessionId: expect.stringMatching(/^CN-[a-f0-9]{24}$/),
       });
-      expect(payments.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: studentId,
-          courseId,
-          status: 'pending',
-        }),
+      expect(payments.findOneAndUpdate).toHaveBeenCalledWith(
+        { checkoutKey: `${studentId}:${courseId}` },
+        {
+          $setOnInsert: expect.objectContaining({
+            userId: studentId,
+            courseId,
+            status: 'pending',
+          }),
+        },
+        expect.objectContaining({ upsert: true }),
       );
     },
   );

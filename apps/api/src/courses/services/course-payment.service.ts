@@ -1,7 +1,12 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, Types } from 'mongoose';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { Connection, Model, Types, mongo } from 'mongoose';
+import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { AuthUser } from '../../common';
 import {
@@ -19,11 +24,19 @@ import { NotificationType } from '../../notifications/types/notification.types';
 import { Course } from '../schemas/course.schema';
 import { Enrolment } from '../schemas/enrolment.schema';
 import { Payment } from '../schemas/payment.schema';
+import {
+  cancelSePayCheckout,
+  courseCheckoutKey,
+  initSePayCheckout,
+  sepayInvoicePattern,
+} from '../utils/sepay-checkout';
 import { EnrolmentService } from './enrolment.service';
 
-const sandboxCheckoutUrl = 'https://pay-sandbox.sepay.vn/v1/checkout/init';
-const invoicePattern = /^CN-[a-f0-9]{24}$/;
 const checkoutOutcome = z.enum(['success', 'cancel', 'error']);
+const isDuplicateIndex = (error: unknown, field: 'checkoutKey' | 'eventId') =>
+  error instanceof mongo.MongoServerError &&
+  error.code === 11000 &&
+  error.keyPattern?.[field] === 1;
 const vndAmount = z.union([
   z.number().int().positive().safe(),
   z
@@ -99,49 +112,88 @@ export class CoursePaymentService {
       throw new SePayUnavailableException();
 
     const id = new Types.ObjectId();
-    const sessionId = `CN-${id}`;
+    const userId = new Types.ObjectId(user.id);
+    const selector = { checkoutKey: courseCheckoutKey(userId, course._id) };
+    const now = new Date();
     const platformFeeVnd = Number(
       (BigInt(expectedAmount) * BigInt(platformFeePercent)) / 100n,
     );
-    const returnUrl = (outcome: z.infer<typeof checkoutOutcome>) =>
-      `${callbackOrigin}/payments/sepay/return?${new URLSearchParams({ session_id: sessionId, outcome })}`;
-    // SePay verifies the HMAC using this exact field order.
-    const signedFields = {
-      order_amount: String(expectedAmount),
-      merchant,
-      currency: 'VND',
-      operation: 'PURCHASE',
-      order_description: `CodeNest ${sessionId}`,
-      order_invoice_number: sessionId,
-      payment_method: 'BANK_TRANSFER',
-      success_url: returnUrl('success'),
-      error_url: returnUrl('error'),
-      cancel_url: returnUrl('cancel'),
-    };
-    const signature = createHmac('sha256', secret)
-      .update(
-        Object.entries(signedFields)
-          .map(([key, value]) => `${key}=${value}`)
-          .join(','),
+    let payment = await this.payments
+      .findOneAndUpdate(
+        selector,
+        {
+          $setOnInsert: {
+            _id: id,
+            sessionId: `CN-${id}`,
+            userId,
+            courseId: course._id,
+            tutorId: course.tutorId,
+            currency: 'VND',
+            expectedAmount,
+            platformFeePercent,
+            platformFeeVnd,
+            tutorRevenueVnd: expectedAmount - platformFeeVnd,
+            status: 'pending',
+            createdAt: now,
+            updatedAt: now,
+          },
+        },
+        { upsert: true, new: true, timestamps: false },
       )
-      .digest('base64');
+      .orFail()
+      .catch((error: unknown) => {
+        if (!isDuplicateIndex(error, 'checkoutKey')) throw error;
+        return this.payments
+          .findOne(selector)
+          .orFail(new ConflictException('The checkout changed. Try again.'));
+      });
 
-    await this.payments.create({
-      _id: id,
-      sessionId,
-      userId: new Types.ObjectId(user.id),
-      courseId: course._id,
-      tutorId: course.tutorId,
-      currency: 'VND',
-      expectedAmount,
-      platformFeePercent,
-      platformFeeVnd,
-      tutorRevenueVnd: expectedAmount - platformFeeVnd,
-      status: 'pending',
-    });
+    const resumed = !payment._id.equals(id);
+    if (payment.status === 'pending' && !payment.checkoutUrl) {
+      const claimTime = new Date();
+      // The claim outlives the HTTP timeout and lets another request recover after a crash.
+      const initUntil = new Date(claimTime.getTime() + 15_000);
+      const pending = { _id: payment._id, status: 'pending' };
+      const claim = await this.payments.updateOne(
+        {
+          ...pending,
+          checkoutUrl: { $exists: false },
+          $or: [
+            { checkoutInitUntil: { $exists: false } },
+            { checkoutInitUntil: { $lte: claimTime } },
+          ],
+        },
+        { $set: { checkoutInitUntil: initUntil } },
+      );
+      if (claim.modifiedCount === 1) {
+        const checkoutUrl = await initSePayCheckout(
+          payment,
+          merchant,
+          secret,
+          callbackOrigin,
+        );
+        if (checkoutUrl) {
+          payment =
+            (await this.payments.findOneAndUpdate(
+              { ...pending, checkoutInitUntil: initUntil },
+              {
+                $set: { checkoutUrl },
+                $unset: { checkoutInitUntil: 1 },
+              },
+              { new: true },
+            )) ?? (await this.payments.findById(payment._id).orFail());
+        } else {
+          this.logger.warn(
+            `payment.sepay.init_unconfirmed sessionId=${payment.sessionId}`,
+          );
+        }
+      }
+    }
     return {
-      checkoutUrl: sandboxCheckoutUrl,
-      fields: { ...signedFields, signature },
+      sessionId: payment.sessionId,
+      checkoutUrl:
+        payment.status === 'pending' ? payment.checkoutUrl : undefined,
+      resumed,
     };
   }
 
@@ -149,7 +201,7 @@ export class CoursePaymentService {
     const parsedOutcome = checkoutOutcome.safeParse(outcome);
     if (
       typeof sessionId !== 'string' ||
-      !invoicePattern.test(sessionId) ||
+      !sepayInvoicePattern.test(sessionId) ||
       !parsedOutcome.success
     )
       throw new BadRequestException('Invalid SePay return parameters.');
@@ -177,7 +229,39 @@ export class CoursePaymentService {
       status: payment.status,
       enrolled,
       courseId: payment.courseId.toString(),
+      checkoutUrl:
+        payment.status === 'pending' ? payment.checkoutUrl : undefined,
     };
+  }
+
+  async cancelCheckout(sessionId: string, user: AuthUser) {
+    const payment = await this.payments.findOne({
+      sessionId,
+      userId: user.id,
+      currency: 'VND',
+    });
+    if (!payment || !sepayInvoicePattern.test(sessionId))
+      throw new PaymentNotFoundException(sessionId);
+    if (payment.status === 'pending') {
+      const merchant = process.env.SEPAY_MERCHANT_ID?.trim();
+      const secret = process.env.SEPAY_SECRET_KEY?.trim();
+      if (!merchant || !secret || !sepayConfigured())
+        throw new SePayUnavailableException();
+      if (await cancelSePayCheckout(sessionId, merchant, secret)) {
+        await this.payments.updateOne(
+          { _id: payment._id, status: 'pending' },
+          {
+            $set: { status: 'cancelled' },
+            $unset: { checkoutKey: 1, checkoutUrl: 1, checkoutInitUntil: 1 },
+          },
+        );
+      } else {
+        this.logger.warn(
+          `payment.sepay.cancel_unconfirmed sessionId=${sessionId}`,
+        );
+      }
+    }
+    return this.paymentStatus(sessionId, user);
   }
 
   async fulfilSePayIpn(body: unknown, secretHeader: string | undefined) {
@@ -200,7 +284,7 @@ export class CoursePaymentService {
     if (!invoice.success)
       throw new BadRequestException('Invalid SePay invoice.');
     const sessionId = invoice.data.order.order_invoice_number;
-    if (!invoicePattern.test(sessionId)) return { received: true };
+    if (!sepayInvoicePattern.test(sessionId)) return { received: true };
     const paid = paidIpn.safeParse(body);
     if (!paid.success)
       throw new BadRequestException('Invalid SePay payment details.');
@@ -213,7 +297,7 @@ export class CoursePaymentService {
       throw new PaymentNotCompletedException();
     const eventId = `sepay:${transaction.transaction_id}`;
 
-    const fulfilled = await this.connection.transaction(async (session) => {
+    const fulfil = this.connection.transaction(async (session) => {
       const payment = await this.payments
         .findOne({ sessionId, currency: 'VND' })
         .session(session);
@@ -234,11 +318,14 @@ export class CoursePaymentService {
             payment.expectedAmount,
             amount,
           );
-      if (payment.status === 'paid')
-        return payment.eventId === eventId
-          ? { payment, tutorId, duplicate: true }
-          : null;
-      if (payment.status !== 'pending') return null;
+      if (payment.status === 'paid' && payment.eventId === eventId)
+        return { payment, tutorId, duplicate: true };
+      if (payment.status !== 'pending') {
+        const assigned = await this.payments
+          .findOne({ eventId })
+          .session(session);
+        throw this.paymentConflict(sessionId, assigned?.sessionId);
+      }
 
       const updated = await this.payments.updateOne(
         { _id: payment._id, status: 'pending' },
@@ -258,6 +345,12 @@ export class CoursePaymentService {
         { upsert: true, session },
       );
       return { payment, tutorId, duplicate: false };
+    });
+    const fulfilled = await fulfil.catch(async (error: unknown) => {
+      if (!isDuplicateIndex(error, 'eventId')) throw error;
+      const assigned = await this.payments.findOne({ eventId });
+      if (!assigned || assigned.sessionId === sessionId) throw error;
+      throw this.paymentConflict(sessionId, assigned.sessionId);
     });
     if (!fulfilled) return { received: true };
 
@@ -284,5 +377,14 @@ export class CoursePaymentService {
       ),
     ]);
     return duplicate ? { received: true, duplicate: true } : { received: true };
+  }
+
+  private paymentConflict(sessionId: string, assignedSessionId?: string) {
+    this.logger.warn(
+      `payment.sepay.conflict sessionId=${sessionId} assignedSessionId=${assignedSessionId ?? 'none'}`,
+    );
+    return new ConflictException(
+      'The SePay transaction conflicts with this invoice.',
+    );
   }
 }

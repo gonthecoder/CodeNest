@@ -19,6 +19,7 @@ import { tutorAnalyticsIndexesMigration } from './migrations/014-tutor-analytics
 import { courseKnowledgeMigration } from './migrations/015-course-knowledge';
 import { learningAssistantMigration } from './migrations/016-learning-assistant';
 import { coursePriceVndMigration } from './migrations/017-course-price-vnd';
+import { courseCheckoutKeyMigration } from './migrations/018-course-checkout-key';
 
 const migrations = [
   baselineMigration,
@@ -38,6 +39,7 @@ const migrations = [
   courseKnowledgeMigration,
   learningAssistantMigration,
   coursePriceVndMigration,
+  courseCheckoutKeyMigration,
 ];
 
 async function migrate() {

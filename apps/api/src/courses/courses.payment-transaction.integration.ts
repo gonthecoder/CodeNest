@@ -10,6 +10,8 @@ import { Course } from './schemas/course.schema';
 import { Enrolment } from './schemas/enrolment.schema';
 import { Payment } from './schemas/payment.schema';
 import { CoursePaymentService } from './services/course-payment.service';
+import { confirmedSandboxPayment } from './utils/sandbox-payment-revenue';
+import { courseCheckoutKey } from './utils/sepay-checkout';
 
 // Standalone integration check: requires an explicitly selected disposable replica set.
 // It is outside Jest's unit-test naming pattern and never silently skips.
@@ -35,6 +37,7 @@ async function main() {
     autoCreate: false,
     serverSelectionTimeoutMS: 10000,
   }).asPromise();
+  const originalFetch = globalThis.fetch;
   let app: TestingModule | undefined;
   try {
     assert(connection.db);
@@ -86,25 +89,58 @@ async function main() {
       tagIds: [],
       difficulty: 'beginner',
       priceVnd: 100000,
-      status: 'published',
-    });
-    const id = new Types.ObjectId();
-    const payment = await payments.create({
-      _id: id,
-      userId,
-      courseId: course._id,
-      tutorId: course.tutorId,
-      sessionId: `CN-${id}`,
-      expectedAmount: 100000,
       currency: 'VND',
-      platformFeePercent: 10,
-      platformFeeVnd: 10000,
-      tutorRevenueVnd: 90000,
-      status: 'pending',
+      status: 'published',
     });
     const service = app.get(CoursePaymentService);
     const ipnSecret = 'sepay-fixture-ipn-secret';
-    process.env.SEPAY_IPN_SECRET_KEY = ipnSecret;
+    Object.assign(process.env, {
+      SEPAY_MERCHANT_ID: 'sandbox-fixture-merchant',
+      SEPAY_SECRET_KEY: 'spsk_test_checkout_fixture',
+      SEPAY_IPN_SECRET_KEY: ipnSecret,
+      SEPAY_CALLBACK_ORIGIN: 'https://callback.example.test',
+    });
+    let initCount = 0;
+    let failInit = false;
+    let confirmedCancel = false;
+    globalThis.fetch = async (input, options) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/checkout/init')) {
+        initCount++;
+        if (failInit) throw new Error('Deliberate init timeout');
+        const form = options?.body as URLSearchParams;
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: `https://pay-sandbox.sepay.vn/v1/checkout?order_invoice_number=${form.get('order_invoice_number')}`,
+          },
+        });
+      }
+      if (url.pathname.endsWith('/cancel') && confirmedCancel)
+        return new Response(null, { status: 200 });
+      throw new Error('Deliberate cancellation timeout');
+    };
+    const learner = {
+      id: String(userId),
+      role: 'student' as const,
+      email: 'learner@example.test',
+    };
+    const checkout = (buyer = learner) =>
+      service.checkout(String(course._id), buyer);
+    const [first, second] = await Promise.all([checkout(), checkout()]);
+    assert(first.sessionId);
+    assert.equal(first.sessionId, second.sessionId);
+    assert.equal(initCount, 1);
+    assert.equal(await payments.countDocuments(), 1);
+    const payment = await payments
+      .findOne({ sessionId: first.sessionId })
+      .orFail();
+    assert(payment.checkoutUrl);
+    assert.equal((await checkout()).checkoutUrl, payment.checkoutUrl);
+    console.log(
+      'PASS: concurrent checkouts share one invoice and one SePay init.',
+    );
+
     const payload = {
       notification_type: 'ORDER_PAID',
       order: {
@@ -144,12 +180,20 @@ async function main() {
       collMod: enrolments.collection.name,
       validator: {},
     });
-    assert.deepEqual(await fulfil(), { received: true });
+    const deliveriesByRequest = await Promise.all([fulfil(), fulfil()]);
+    assert.equal(
+      deliveriesByRequest.filter((result) => result.duplicate).length,
+      1,
+    );
     const paid = await payments.findById(payment._id).lean();
     assert.equal(paid?.status, 'paid');
     assert.equal(paid?.eventId, 'sepay:transfer-fixture');
     assert.equal(paid?.platformFeeVnd, 10000);
     assert.equal(paid?.tutorRevenueVnd, 90000);
+    assert.equal(paid?.checkoutKey, courseCheckoutKey(userId, course._id));
+    assert.deepEqual(await checkout(), {
+      message: 'You are already enrolled.',
+    });
     assert.equal(
       await enrolments.countDocuments({
         userId,
@@ -182,9 +226,74 @@ async function main() {
     assert.equal(await notices.countDocuments(), 2);
     assert.equal(deliveries, 2);
     console.log(
-      'PASS: replay preserves one enrolment and one persisted notification per recipient.',
+      'PASS: simultaneous and sequential replay preserve one enrolment and one notification per recipient.',
+    );
+
+    const other = { ...learner, id: String(new Types.ObjectId()) };
+    const cancel = await checkout(other);
+    assert(cancel.sessionId);
+    assert.equal(
+      (await service.cancelCheckout(cancel.sessionId, other)).status,
+      'pending',
+    );
+    assert.equal((await checkout(other)).sessionId, cancel.sessionId);
+    confirmedCancel = true;
+    assert.equal(
+      (await service.cancelCheckout(cancel.sessionId, other)).status,
+      'cancelled',
+    );
+    assert.equal(
+      (await service.cancelCheckout(cancel.sessionId, other)).status,
+      'cancelled',
+    );
+    failInit = true;
+    const timedOut = await checkout(other);
+    assert(timedOut.sessionId);
+    assert.notEqual(timedOut.sessionId, cancel.sessionId);
+    assert.equal(timedOut.checkoutUrl, undefined);
+    await payments.updateOne(
+      { sessionId: timedOut.sessionId },
+      { $set: { checkoutInitUntil: new Date(0) } },
+    );
+    failInit = false;
+    const recovered = await checkout(other);
+    assert.equal(recovered.sessionId, timedOut.sessionId);
+    assert(recovered.checkoutUrl);
+    console.log(
+      'PASS: cancellation releases only a confirmed order and a timeout recovers the same new invoice.',
+    );
+
+    await assert.rejects(
+      service.fulfilSePayIpn(
+        {
+          ...payload,
+          order: {
+            ...payload.order,
+            order_invoice_number: recovered.sessionId,
+          },
+        },
+        ipnSecret,
+      ),
+      (error: unknown) =>
+        Boolean(
+          error &&
+          typeof error === 'object' &&
+          'status' in error &&
+          error.status === 409,
+        ),
+    );
+    assert.equal(
+      (await payments.findOne({ sessionId: recovered.sessionId }))?.status,
+      'pending',
+    );
+    assert.equal(await payments.countDocuments(confirmedSandboxPayment), 1);
+    assert.equal(await enrolments.countDocuments(), 1);
+    assert.equal(await notices.countDocuments(), 2);
+    console.log(
+      'PASS: a reused transaction on another invoice is reported as a conflict without adding revenue.',
     );
   } finally {
+    globalThis.fetch = originalFetch;
     if (
       connection.db &&
       connection.db.databaseName === databaseName &&

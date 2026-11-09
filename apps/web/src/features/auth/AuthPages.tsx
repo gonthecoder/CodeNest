@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   CheckCircle2,
@@ -673,17 +673,35 @@ export function googleErrorMessage(code: string) {
   return messages[code] || messages.invalid_google_response;
 }
 
+type CheckoutStatus = {
+  status: 'pending' | 'paid' | 'failed' | 'cancelled';
+  enrolled: boolean;
+  courseId: string;
+  checkoutUrl?: string;
+};
+
 export function CheckoutSuccessPage() {
   const { token, user } = useAuth();
   const [params] = useSearchParams();
+  const queryClient = useQueryClient();
   const sessionId = params.get('session_id');
   const outcome = params.get('outcome');
   const [endedSessionId, setEndedSessionId] = useState<string | null>(null);
-  const cancelled = outcome === 'cancel';
-  const failed = outcome === 'error';
   const keepChecking = Boolean(
-    token && sessionId && !cancelled && !failed && endedSessionId !== sessionId,
+    token && sessionId && endedSessionId !== sessionId,
   );
+  const checkoutPath = `/payments/checkout/${encodeURIComponent(sessionId || '')}`;
+  const queryKey = ['payment-status', user?.id, sessionId];
+  const cancellation = useMutation({
+    mutationFn: () =>
+      request<CheckoutStatus>(`${checkoutPath}/cancel`, token, {
+        method: 'POST',
+      }),
+    onSuccess: async (updated) => {
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, updated);
+    },
+  });
   useEffect(() => {
     if (!keepChecking) return;
     const timeout = window.setTimeout(
@@ -698,52 +716,80 @@ export function CheckoutSuccessPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['payment-status', user?.id, sessionId],
-    queryFn: () =>
-      request<{ status: string; enrolled: boolean; courseId: string }>(
-        `/payments/checkout/${encodeURIComponent(sessionId || '')}/status`,
-        token,
-      ),
+    queryKey,
+    queryFn: () => request<CheckoutStatus>(`${checkoutPath}/status`, token),
     enabled: Boolean(token && sessionId),
     retry: false,
     refetchInterval: (query) =>
-      keepChecking && !query.state.error && query.state.data?.status !== 'paid'
+      keepChecking &&
+      !cancellation.isPending &&
+      !query.state.error &&
+      query.state.data?.status === 'pending'
         ? 3000
         : false,
   });
   const paid = status?.status === 'paid' && status.enrolled;
+  const pending = status?.status === 'pending';
+  const cancelled = status?.status === 'cancelled';
+  const cancelUnconfirmed = pending && cancellation.data?.status === 'pending';
+  const checkoutUrl =
+    pending &&
+    !cancellation.isPending &&
+    !cancelUnconfirmed &&
+    outcome !== 'success'
+      ? status.checkoutUrl
+      : undefined;
   const title = paid
     ? 'Payment confirmed'
     : cancelled
-      ? 'Checkout cancelled'
-      : failed
-        ? 'Checkout could not finish'
-        : 'Waiting for payment confirmation';
+      ? 'Order cancelled'
+      : checkoutUrl
+        ? 'Continue your payment'
+        : 'Verifying payment';
+  let message = 'CodeNest will open the course once SePay confirms payment.';
+  if (!sessionId) message = 'The checkout reference is missing.';
+  else if (paid) message = 'Your course is ready.';
+  else if (cancelled)
+    message =
+      'SePay confirmed cancellation. You can start a new order from the course.';
+  else if (cancellation.isPending)
+    message = 'Waiting for SePay to confirm cancellation…';
+  else if (cancelUnconfirmed)
+    message =
+      'SePay is still verifying this order. Check again before trying to cancel it.';
+  else if (isFetching && !status) message = 'Checking this payment…';
+  else if (checkoutUrl)
+    message =
+      'Continue with this order, or cancel it before starting a new one.';
+  else if (pending && outcome !== 'success')
+    message =
+      'Check again for the checkout link, or return to the course to retry this order.';
+
   return (
     <Page>
       <div className="empty-state">
         {paid && <CheckCircle2 size={40} aria-hidden="true" />}
         <h1>{title}</h1>
         <p>SePay Sandbox · Simulated payment</p>
-        {error && <Alert>{errorText(error)}</Alert>}
-        <p role="status">
-          {isFetching
-            ? 'Checking this payment…'
-            : paid
-              ? 'Your course is ready.'
-              : !sessionId
-                ? 'The checkout reference is missing.'
-                : cancelled || failed
-                  ? 'You can return to the course and try again.'
-                  : 'CodeNest will open the course once SePay confirms payment.'}
-        </p>
+        {(error || cancellation.error) && (
+          <Alert>{errorText(error || cancellation.error)}</Alert>
+        )}
+        <p role="status">{message}</p>
         <div className="action-row">
+          {checkoutUrl && (
+            <a className="button" href={checkoutUrl}>
+              Continue to SePay
+            </a>
+          )}
           {paid ? (
             <Link className="button" to={`/courses/${status.courseId}/learn`}>
               Start course
             </Link>
           ) : status?.courseId ? (
-            <Link className="button" to={`/courses/${status.courseId}`}>
+            <Link
+              className={checkoutUrl ? 'button secondary' : 'button'}
+              to={`/courses/${status.courseId}`}
+            >
               Back to course
             </Link>
           ) : (
@@ -751,14 +797,28 @@ export function CheckoutSuccessPage() {
               Open my learning
             </Link>
           )}
-          <button
-            className="button secondary"
-            type="button"
-            disabled={!token || !sessionId || isFetching}
-            onClick={() => refetch()}
-          >
-            Check again
-          </button>
+          {!paid && !cancelled && (
+            <button
+              className="button secondary"
+              type="button"
+              disabled={
+                !token || !sessionId || isFetching || cancellation.isPending
+              }
+              onClick={() => refetch()}
+            >
+              Check again
+            </button>
+          )}
+          {pending && (
+            <button
+              className="button secondary"
+              type="button"
+              disabled={cancellation.isPending}
+              onClick={() => cancellation.mutate()}
+            >
+              Cancel order
+            </button>
+          )}
         </div>
       </div>
     </Page>

@@ -212,28 +212,18 @@ export function CourseDetailPage() {
         setFeedback({ message: result.message, tone: 'success' });
       } else {
         const result = await request<{
+          sessionId?: string;
           checkoutUrl?: string;
-          fields?: Record<string, string>;
+          resumed?: boolean;
           message?: string;
         }>(`/courses/${id}/checkout`, token, { method: 'POST' });
-        if (result.checkoutUrl && result.fields) {
-          const form = document.createElement('form');
-          form.method = 'POST';
-          form.action = result.checkoutUrl;
-          form.hidden = true;
-          for (const [name, value] of Object.entries(result.fields)) {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = name;
-            input.value = value;
-            form.append(input);
-          }
-          document.body.append(form);
-          try {
-            form.submit();
-          } finally {
-            form.remove();
-          }
+        if (result.sessionId) {
+          if (result.checkoutUrl && !result.resumed)
+            window.location.assign(result.checkoutUrl);
+          else
+            navigate(
+              `/checkout/success?${new URLSearchParams({ session_id: result.sessionId })}`,
+            );
         } else if (result.message) {
           setFeedback({
             message: result.message,

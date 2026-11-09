@@ -88,22 +88,46 @@ describe('authentication pages', () => {
     ).toHaveAttribute('href', '/courses/course-1/learn');
   });
 
-  it('returns the learner to the course after cancelling', async () => {
-    mocks.request.mockResolvedValueOnce({
-      status: 'pending',
+  it('resumes the same URL and confirms cancellation through the backend', async () => {
+    const checkoutUrl = 'https://pay-sandbox.sepay.vn/v1/checkout';
+    const pending = {
       enrolled: false,
       courseId: 'course-1',
-    });
+      checkoutUrl,
+      status: 'pending',
+    };
+    mocks.request
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValueOnce({
+        status: 'cancelled',
+        enrolled: false,
+        courseId: 'course-1',
+      });
     renderPage(
       <CheckoutSuccessPage />,
       '/checkout/success?session_id=CN-order&outcome=cancel',
     );
     expect(
-      screen.getByRole('heading', { name: 'Checkout cancelled' }),
+      await screen.findByRole('link', { name: 'Continue to SePay' }),
+    ).toHaveAttribute('href', checkoutUrl);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
+    expect(await screen.findByText(/SePay is still verifying/)).toBeVisible();
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/payments/checkout/CN-order/cancel',
+      'access-token',
+      { method: 'POST' },
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Order cancelled' }),
     ).toBeVisible();
     expect(
-      await screen.findByRole('link', { name: 'Back to course' }),
+      screen.getByRole('link', { name: 'Back to course' }),
     ).toHaveAttribute('href', '/courses/course-1');
+    expect(
+      screen.queryByRole('link', { name: 'Continue to SePay' }),
+    ).toBeNull();
     expect(screen.queryByRole('link', { name: 'Start course' })).toBeNull();
   });
 

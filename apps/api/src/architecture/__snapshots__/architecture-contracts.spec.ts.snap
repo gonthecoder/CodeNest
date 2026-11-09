@@ -2869,6 +2869,37 @@ exports[`Architecture contracts captured before file movement preserves [Functio
     },
     {
       "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+        ],
+        "__httpCode__": 200,
+        "method": 1,
+        "path": "checkout/:sessionId/cancel",
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "cancel",
+      "parameters": {
+        "__routeArguments__": {
+          "5:0": {
+            "data": "sessionId",
+            "index": 0,
+            "pipes": [],
+          },
+          "[custom-param]__customRouteArgs__:1": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 1,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
         "__httpCode__": 200,
         "method": 1,
         "path": "sepay/ipn",
@@ -6576,6 +6607,16 @@ exports[`Architecture contracts captured before file movement preserves all sche
           "unique": true,
         },
       ],
+      [
+        {
+          "checkoutKey": 1,
+        },
+        {
+          "background": true,
+          "sparse": true,
+          "unique": true,
+        },
+      ],
     ],
     "options": {
       "_id": true,
@@ -6603,6 +6644,32 @@ exports[`Architecture contracts captured before file movement preserves all sche
         "options": {
           "auto": true,
           "type": "ObjectId",
+        },
+        "validators": [],
+      },
+      "checkoutInitUntil": {
+        "instance": "Date",
+        "nested": undefined,
+        "options": {
+          "type": "[Function Date]",
+        },
+        "validators": [],
+      },
+      "checkoutKey": {
+        "instance": "String",
+        "nested": undefined,
+        "options": {
+          "sparse": true,
+          "type": "[Function String]",
+          "unique": true,
+        },
+        "validators": [],
+      },
+      "checkoutUrl": {
+        "instance": "String",
+        "nested": undefined,
+        "options": {
+          "type": "[Function String]",
         },
         "validators": [],
       },
@@ -6732,6 +6799,7 @@ exports[`Architecture contracts captured before file movement preserves all sche
             "pending",
             "paid",
             "failed",
+            "cancelled",
           ],
           "type": "[Function String]",
         },
@@ -6743,6 +6811,7 @@ exports[`Architecture contracts captured before file movement preserves all sche
               "pending",
               "paid",
               "failed",
+              "cancelled",
             ],
           },
         ],

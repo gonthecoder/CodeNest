@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseDetailPage, CoursesPage } from './CoursePages';
 
@@ -40,6 +40,10 @@ const course = {
   modules: [],
 };
 
+function CheckoutRoute() {
+  return <p>{new URLSearchParams(useLocation().search).get('session_id')}</p>;
+}
+
 function renderCourse() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -49,6 +53,7 @@ function renderCourse() {
       <MemoryRouter initialEntries={['/courses/course-1']}>
         <Routes>
           <Route path="/courses/:id" element={<CourseDetailPage />} />
+          <Route path="/checkout/success" element={<CheckoutRoute />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -105,37 +110,26 @@ describe('CourseDetailPage feedback', () => {
     expect(toast).toHaveTextContent('You are enrolled in this free course.');
   });
 
-  it('posts the signed checkout fields to SePay without sending a price to CodeNest', async () => {
-    const checkoutUrl = 'https://pay-sandbox.sepay.vn/v1/checkout/init';
-    const fields = { order_amount: '100000', signature: 'sandbox-signature' };
+  it('opens the existing checkout by invoice without sending a price to CodeNest', async () => {
+    const sessionId = 'CN-existing-invoice';
     const fallback = mocks.request.getMockImplementation();
     mocks.request.mockImplementation((path: string) => {
       if (path === '/courses/course-1')
         return Promise.resolve({ ...course, priceVnd: 100000 });
       if (path === '/courses/course-1/checkout')
-        return Promise.resolve({ checkoutUrl, fields });
+        return Promise.resolve({ sessionId, resumed: true });
       return fallback?.(path);
     });
-    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit');
-    submit.mockImplementation(function (this: HTMLFormElement) {
-      expect(this.action).toBe(checkoutUrl);
-      expect(this.method).toBe('post');
-      expect(Object.fromEntries(new FormData(this))).toEqual(fields);
-    });
-    try {
-      renderCourse();
-      await userEvent.click(
-        await screen.findByRole('button', { name: /checkout/i }),
-      );
-      expect(submit).toHaveBeenCalledOnce();
-      expect(mocks.request).toHaveBeenCalledWith(
-        '/courses/course-1/checkout',
-        'access-token',
-        { method: 'POST' },
-      );
-    } finally {
-      submit.mockRestore();
-    }
+    renderCourse();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /checkout/i }),
+    );
+    expect(await screen.findByText(sessionId)).toBeVisible();
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/courses/course-1/checkout',
+      'access-token',
+      { method: 'POST' },
+    );
   });
 
   it('retries a failed catalogue without claiming no matching courses', async () => {

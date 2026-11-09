@@ -77,5 +77,12 @@ describe('SePay checkout HTTP boundary', () => {
     expect(
       (await fetch(`${base}/payments/checkout/CN-test/status`)).status,
     ).toBe(403);
+    expect(
+      (
+        await fetch(`${base}/payments/checkout/CN-test/cancel`, {
+          method: 'POST',
+        })
+      ).status,
+    ).toBe(403);
   });
 });
