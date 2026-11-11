@@ -2,9 +2,9 @@
 
 ## 1. Accounts and secrets
 
-Create MongoDB Atlas, Vercel, Render, Cloudflare R2, Google OAuth, Resend and Gemini projects. Copy `.env.example` names into provider secret stores and keep their values private. Use different 32+ character values for `JWT_ACCESS_SECRET` and `EMAIL_VERIFICATION_SECRET`.
+Create MongoDB Atlas, Vercel, Render, Cloudflare R2, Google OAuth and Resend projects. Copy `.env.example` names into provider secret stores and keep their values private. Use different 32+ character values for `JWT_ACCESS_SECRET` and `EMAIL_VERIFICATION_SECRET`.
 
-SePay fulfilment uses MongoDB transactions. Atlas provides this support. Allow Render's network access and create a staging-only database user.
+Quiz publication and SePay fulfilment use MongoDB transactions. Atlas provides this support. Allow Render's network access and create a staging-only database user.
 
 ## 2. Cloudflare R2
 
@@ -22,10 +22,13 @@ Create the Render service from `render.yaml`, fill every `sync: false` value, th
 
 ```powershell
 pnpm migrate
-pnpm seed
 ```
 
+Use `pnpm seed` only for a disposable demo database. Existing quizzes, including archived ones, and their attempts should remain in place when releasing this change.
+
 Production startup rejects missing/placeholder core secrets. Confirm `/health` returns liveness and `/ready` reports Mongo plus integration configuration without revealing values.
+
+Ollama is optional for deployment and must be on the API host to provide Qwen. Running Ollama on a development laptop does not enable a hosted Render API to reach it. Without Ollama, quizzes and rule-based suggestions remain available. Use the local API and Ollama together for an AI demo.
 
 ## 4. Resend SMTP
 

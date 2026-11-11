@@ -31,7 +31,6 @@ process.env.MONGODB_URI = testUri.toString();
 process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET = 'phase3-disposable-fixture-jwt-secret';
 for (const key of [
-  'GEMINI_API_KEY',
   'SEPAY_MERCHANT_ID',
   'SEPAY_SECRET_KEY',
   'SEPAY_IPN_SECRET_KEY',

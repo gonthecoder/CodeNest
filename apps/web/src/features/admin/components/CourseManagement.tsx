@@ -3,6 +3,7 @@ import {
   BookOpenCheck,
   CheckCircle2,
   EyeOff,
+  ReceiptText,
   Search,
   XCircle,
 } from 'lucide-react';
@@ -186,10 +187,17 @@ export function CourseManagement({ token }: { token: string | null }) {
       </div>
 
       {data && (
-        <p className="assessment-note">
-          Sandbox platform fees across all courses{' '}
+        <section
+          className="revenue-summary"
+          aria-labelledby="admin-platform-fees-title"
+        >
+          <ReceiptText aria-hidden="true" />
+          <div>
+            <h3 id="admin-platform-fees-title">Total platform fees</h3>
+            <p>Fees from confirmed sales across all courses.</p>
+          </div>
           <strong>{formatVnd(data.totalPlatformFeeVnd)}</strong>
-        </p>
+        </section>
       )}
 
       <div className="admin-course-filters">
@@ -286,11 +294,6 @@ export function CourseManagement({ token }: { token: string | null }) {
                       <span>
                         {lessons} {lessons === 1 ? 'lesson' : 'lessons'}
                       </span>
-                      <span>{formatPrice(course.priceVnd)}</span>
-                      <span>{course.platformFeePercent}% platform fee</span>
-                      <span>
-                        Sandbox fees {formatVnd(course.platformFeeVnd)}
-                      </span>
                       <span>
                         {course.submittedAt
                           ? `Submitted ${reviewDate.format(new Date(course.submittedAt))}`
@@ -298,6 +301,24 @@ export function CourseManagement({ token }: { token: string | null }) {
                       </span>
                     </div>
                   </div>
+
+                  <dl
+                    className="admin-course-financials"
+                    aria-label="Course finances"
+                  >
+                    <div>
+                      <dt>Course price</dt>
+                      <dd>{formatPrice(course.priceVnd)}</dd>
+                    </div>
+                    <div>
+                      <dt>Platform fee rate</dt>
+                      <dd>{course.platformFeePercent}%</dd>
+                    </div>
+                    <div>
+                      <dt>Fees collected</dt>
+                      <dd>{formatVnd(course.platformFeeVnd)}</dd>
+                    </div>
+                  </dl>
 
                   <p className="admin-course-summary">{course.summary}</p>
                   <div className="admin-course-tags">

@@ -95,7 +95,7 @@ A real partial PATCH /admin/tags/:id omitting slug/description still returns HTT
 - SMTP/Resend domain SPF/DKIM, verification/password-reset delivery and completion at real mailbox providers.
 - SePay Sandbox checkout, callback outcomes and IPN delivery from SePay.
 - R2 multipart/CORS/ETag/HEAD/replacement and enrolled playback.
-- Gemini valid/malformed/outage checks and tutor evaluation.
+- Local Ollama and Qwen live evaluation for Learning Advisor and accepted-roadmap suggestions, plus the rule-based fallback check.
 - Manual UI smoke, staging acceptance, eight-participant UAT, SUS/task completion and recommendation relevance.
 
 Google, SMTP, Stripe, R2 and Gemini credentials were disabled in the isolated refactor environment. Mock/offline tests, unavailable responses and development verification links are not live provider passes. Record later live results in docs/TRACEABILITY.md. See [baseline](REFACTOR-BASELINE.md), [test discovery](REFACTOR-TEST-DISCOVERY.md) and [checkpoint history](REFACTOR-CHECKPOINTS.md) for reproducible evidence and limitations.

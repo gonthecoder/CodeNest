@@ -1,12 +1,12 @@
-import { BadRequestException } from '@nestjs/common';
-import { Types } from 'mongoose';
 import {
-  CourseNotFoundException,
-  GeminiInvalidResponseException,
-  GeminiUnavailableException,
-} from '../common/exceptions';
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ValidationPipe,
+} from '@nestjs/common';
+import { Types } from 'mongoose';
+import { QuestionCreateDto } from './dto/assessment.dto';
 import { AssessmentService } from './services/assessment.service';
-import { QuestionGenerationService } from './services/question-generation.service';
 
 const id = (value: number) =>
   new Types.ObjectId(value.toString(16).padStart(24, '0'));
@@ -15,9 +15,12 @@ const query = <T>(value: T) => {
   return {
     then: promise.then.bind(promise),
     populate: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    session: jest.fn().mockReturnThis(),
+    sort: jest.fn().mockReturnThis(),
   };
 };
-const generatedItem = {
+const questionContent = {
   stem: 'Which value is returned?',
   options: ['One', 'Two', 'Three', 'Four'],
   answerIndex: 0,
@@ -33,7 +36,7 @@ function fixture() {
     tagId: id(20).toString(),
     learningOutcome: 'Understand return values',
     difficulty: 'beginner' as const,
-    count: 1,
+    ...questionContent,
   };
   const items = [0, 1, 2].map((index) => ({
     _id: id(30 + index),
@@ -57,19 +60,29 @@ function fixture() {
     questionIds: items,
   };
   const quizQuery = query(quiz);
+  const session = { id: 'assessment-transaction' };
+  const question = { ...items[0], save: jest.fn().mockResolvedValue('saved') };
+  const editableQuestion = query(question);
   const dependencies = {
     questions: {
-      insertMany: jest.fn().mockResolvedValue(['stored']),
-      find: jest.fn().mockResolvedValue(items),
+      create: jest.fn().mockResolvedValue('stored'),
+      find: jest.fn().mockReturnValue(query(items)),
+      findOne: jest.fn().mockReturnValue(editableQuestion),
+      updateMany: jest.fn().mockResolvedValue({ modifiedCount: items.length }),
     },
     quizzes: {
+      find: jest.fn().mockReturnValue(query([quiz])),
       findOne: jest.fn().mockReturnValue(quizQuery),
-      create: jest.fn().mockResolvedValue(quiz),
+      findOneAndUpdate: jest
+        .fn()
+        .mockResolvedValue({ ...quiz, published: false }),
+      exists: jest.fn().mockReturnValue(query(null)),
+      create: jest.fn().mockResolvedValue([quiz]),
     },
     attempts: { create: jest.fn().mockResolvedValue({ _id: id(50) }) },
     tags: {
       exists: jest.fn().mockResolvedValue(true),
-      countDocuments: jest.fn().mockResolvedValue(2),
+      countDocuments: jest.fn().mockReturnValue(query(2)),
     },
     courses: { findById: jest.fn().mockResolvedValue({ tutorId: id(1) }) },
     recommendations: {
@@ -81,6 +94,11 @@ function fixture() {
       createManyNotifications: jest.fn().mockResolvedValue([]),
       createNotification: jest.fn().mockResolvedValue({}),
     },
+    connection: {
+      transaction: jest.fn(
+        (work: (session: { id: string }) => Promise<unknown>) => work(session),
+      ),
+    },
   };
   const service = new AssessmentService(
     dependencies.questions as never,
@@ -90,7 +108,7 @@ function fixture() {
     dependencies.courses as never,
     dependencies.recommendations as never,
     dependencies.notifications as never,
-    new QuestionGenerationService(),
+    dependencies.connection as never,
   );
   const quizDto = {
     title: 'Quiz fixture',
@@ -110,217 +128,168 @@ function fixture() {
     items,
     quiz,
     quizQuery,
+    editableQuestion,
+    question,
+    session,
     quizDto,
     answers,
   };
 }
-function geminiText(text: string) {
-  return {
-    ok: true,
-    json: jest
-      .fn()
-      .mockResolvedValue({
-        candidates: [
-          {
-            content: {
-              parts: [{ text: text.slice(0, 15) }, { text: text.slice(15) }],
-            },
-          },
-        ],
-      }),
-  };
-}
-
-describe('Assessment contracts before generation extraction', () => {
-  const originalFetch = global.fetch;
-  const originalEnvironment = process.env;
-  beforeEach(() => {
-    process.env = { ...originalEnvironment, GEMINI_API_KEY: 'test key/%' };
-    delete process.env.GEMINI_MODEL;
-  });
-  afterEach(() => {
-    global.fetch = originalFetch;
-    process.env = originalEnvironment;
-    jest.restoreAllMocks();
-  });
-
-  it('preserves the Gemini endpoint, prompt, structured response contract, timeout and inserted ownership fields', async () => {
+describe('Assessment contracts', () => {
+  it('stores a manual draft for the authenticated tutor and an active topic', async () => {
     const f = fixture();
-    global.fetch = jest
-      .fn()
-      .mockResolvedValue(geminiText(JSON.stringify([generatedItem]))) as never;
-    const signal = new AbortController().signal;
-    const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(signal);
-    await expect(
-      f.service.generate(f.user, { ...f.dto, courseId: id(10).toString() }),
-    ).resolves.toEqual(['stored']);
-    expect(global.fetch).toHaveBeenCalledWith(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=test%20key%2F%25',
-      expect.objectContaining({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal,
-      }),
+    await expect(f.service.createQuestion(f.user, f.dto)).resolves.toBe(
+      'stored',
     );
-    const init = (global.fetch as jest.Mock).mock.calls[0][1] as RequestInit;
-    const body = JSON.parse(init.body as string);
-    expect(body.contents).toEqual([
-      {
-        parts: [
-          {
-            text: `Create exactly 1 formative programming multiple-choice questions. Topic tag: ${f.dto.tagId}. Learning outcome: Understand return values. Difficulty: beginner. Each item must have one unambiguous correct answer, four distinct plausible options, and a concise explanation. Return only JSON matching the provided schema. Do not include personal data.`,
-          },
-        ],
-      },
-    ]);
-    expect(body.generationConfig).toMatchObject({
-      responseMimeType: 'application/json',
-      responseJsonSchema: {
-        type: 'array',
-        minItems: 1,
-        maxItems: 1,
-        items: {
-          required: ['stem', 'options', 'answerIndex', 'explanation'],
-          properties: {
-            options: { minItems: 4, maxItems: 4 },
-            answerIndex: { minimum: 0, maximum: 3 },
-          },
-        },
-      },
-    });
-    expect(timeout).toHaveBeenCalledWith(15_000);
-    expect(f.dependencies.questions.insertMany).toHaveBeenCalledWith([
-      {
-        ...generatedItem,
-        tutorId: f.user.id,
-        tagId: f.dto.tagId,
-        courseId: id(10).toString(),
-        learningOutcome: f.dto.learningOutcome,
-        difficulty: f.dto.difficulty,
-        status: 'draft',
-        source: 'gemini',
-      },
-    ]);
     expect(f.dependencies.tags.exists).toHaveBeenCalledWith({
       _id: f.dto.tagId,
       active: true,
     });
-    expect(f.dependencies.courses.findById).toHaveBeenCalledWith(
-      id(10).toString(),
+    expect(f.dependencies.questions.create).toHaveBeenCalledWith({
+      ...f.dto,
+      tutorId: f.user.id,
+      source: 'manual',
+      status: 'draft',
+    });
+  });
+
+  it('rejects an inactive topic before saving a manual question', async () => {
+    const f = fixture();
+    f.dependencies.tags.exists.mockResolvedValue(false);
+    await expect(f.service.createQuestion(f.user, f.dto)).rejects.toThrow(
+      'Select an active tag.',
     );
+    expect(f.dependencies.questions.create).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['invalid JSON', 'not json'],
-    ['object', '{}'],
-    ['null', 'null'],
-    ['wrong count', '[]'],
-    [
-      'empty option',
-      JSON.stringify([
-        { ...generatedItem, options: ['', 'Two', 'Three', 'Four'] },
-      ]),
-    ],
-    [
-      'whitespace option',
-      JSON.stringify([
-        { ...generatedItem, options: [' ', 'Two', 'Three', 'Four'] },
-      ]),
-    ],
-    [
-      'duplicate normalized option',
-      JSON.stringify([
-        { ...generatedItem, options: ['One', ' one ', 'Three', 'Four'] },
-      ]),
-    ],
-    ['invalid answer', JSON.stringify([{ ...generatedItem, answerIndex: 4 }])],
-    [
-      'wrong option count',
-      JSON.stringify([{ ...generatedItem, options: ['One', 'Two', 'Three'] }]),
-    ],
-    [
-      'short explanation',
-      JSON.stringify([{ ...generatedItem, explanation: 'x' }]),
-    ],
-  ])('stores nothing for a %s response', async (_name, text) => {
-    const f = fixture();
-    global.fetch = jest.fn().mockResolvedValue(geminiText(text)) as never;
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBeInstanceOf(
-      GeminiInvalidResponseException,
-    );
-    expect(f.dependencies.questions.insertMany).not.toHaveBeenCalled();
-  });
-
-  it.each(['inactive tag', 'missing course', 'other tutor course'])(
-    'rejects %s before requesting Gemini',
-    async (condition) => {
+    ['One', ' one ', 'Three', 'Four'],
+    [' ', 'Two', 'Three', 'Four'],
+  ])(
+    'rejects blank or duplicate choices in both create and edit',
+    async (...options) => {
       const f = fixture();
-      global.fetch = jest.fn() as never;
-      if (condition === 'inactive tag')
-        f.dependencies.tags.exists.mockResolvedValue(false);
-      else
-        f.dependencies.courses.findById.mockResolvedValue(
-          condition === 'missing course' ? null : { tutorId: id(2) },
-        );
       await expect(
-        f.service.generate(f.user, { ...f.dto, courseId: id(10).toString() }),
-      ).rejects.toBeInstanceOf(
-        condition === 'inactive tag'
-          ? BadRequestException
-          : CourseNotFoundException,
-      );
-      expect(global.fetch).not.toHaveBeenCalled();
-      expect(f.dependencies.questions.insertMany).not.toHaveBeenCalled();
+        f.service.createQuestion(f.user, { ...f.dto, options }),
+      ).rejects.toThrow('Provide four distinct options.');
+      await expect(
+        f.service.edit(id(30).toString(), f.user, { ...f.dto, options }),
+      ).rejects.toThrow('Provide four distinct options.');
+      expect(f.dependencies.questions.create).not.toHaveBeenCalled();
+      expect(f.dependencies.connection.transaction).not.toHaveBeenCalled();
     },
   );
 
-  it('checks ownership before reporting missing configuration', async () => {
-    const f = fixture();
-    delete process.env.GEMINI_API_KEY;
-    global.fetch = jest.fn() as never;
+  it('validates manual question fields at the HTTP boundary', async () => {
+    const { dto } = fixture();
+    const pipe = new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    const metadata = { type: 'body' as const, metatype: QuestionCreateDto };
     await expect(
-      f.service.generate(f.user, { ...f.dto, courseId: id(10).toString() }),
-    ).rejects.toBeInstanceOf(GeminiUnavailableException);
-    expect(f.dependencies.courses.findById).toHaveBeenCalled();
-    expect(global.fetch).not.toHaveBeenCalled();
+      pipe.transform({ ...dto, stem: '  ' + dto.stem + '  ' }, metadata),
+    ).resolves.toMatchObject(dto);
+    for (const invalid of [
+      { answerIndex: 4 },
+      { answerIndex: '0' },
+      { stem: '        ' },
+      { options: ['Only one'] },
+      { tagId: 'not-a-mongo-id' },
+      { tutorId: id(2).toString() },
+      { status: 'approved' },
+      { source: 'seed' },
+    ]) {
+      await expect(
+        pipe.transform({ ...dto, ...invalid }, metadata),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
   });
 
-  it('preserves network/status error mapping without reading an unsuccessful response', async () => {
+  it('checks ownership and all quiz references before writing changes within the transaction', async () => {
     const f = fixture();
-    global.fetch = jest.fn().mockRejectedValue(new Error('timeout')) as never;
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBeInstanceOf(
-      GeminiUnavailableException,
+    const questionId = f.question._id.toString();
+    await expect(f.service.edit(questionId, f.user, f.dto)).resolves.toBe(
+      'saved',
     );
-    const response = { ok: false, status: 429, json: jest.fn() };
-    global.fetch = jest.fn().mockResolvedValue(response) as never;
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBeInstanceOf(
-      GeminiUnavailableException,
-    );
-    expect(response.json).not.toHaveBeenCalled();
-    expect(f.dependencies.questions.insertMany).not.toHaveBeenCalled();
+    expect(f.dependencies.questions.findOne).toHaveBeenCalledWith({
+      _id: questionId,
+      tutorId: f.user.id,
+    });
+    expect(f.editableQuestion.session).toHaveBeenCalledWith(f.session);
+    expect(f.dependencies.quizzes.exists).toHaveBeenCalledWith({
+      questionIds: questionId,
+    });
+    expect(f.question.save).toHaveBeenCalledWith({ session: f.session });
+    expect(f.question.status).toBe('draft');
+    await expect(
+      f.service.setStatus(questionId, f.user, 'approved'),
+    ).resolves.toBe('saved');
+    expect(f.question.status).toBe('approved');
   });
 
-  it('propagates a response body read failure with its existing semantics', async () => {
-    const f = fixture(),
-      failure = new Error('response read failed');
-    global.fetch = jest
-      .fn()
-      .mockResolvedValue({
-        ok: true,
-        json: jest.fn().mockRejectedValue(failure),
-      }) as never;
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBe(failure);
-    expect(f.dependencies.questions.insertMany).not.toHaveBeenCalled();
+  it('rejects edits and status changes to a question used by an archived quiz', async () => {
+    const f = fixture();
+    const questionId = f.question._id.toString();
+    const archived = query({ _id: f.quiz._id, published: false });
+    f.dependencies.quizzes.exists.mockReturnValue(archived);
+    await expect(
+      f.service.edit(questionId, f.user, f.dto),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      f.service.setStatus(questionId, f.user, 'rejected'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(archived.session).toHaveBeenCalledWith(f.session);
+    expect(f.question.save).not.toHaveBeenCalled();
   });
 
-  it('propagates insertion failure after generated-item validation', async () => {
-    const f = fixture(),
-      failure = new Error('insert failed');
-    global.fetch = jest
-      .fn()
-      .mockResolvedValue(geminiText(JSON.stringify([generatedItem]))) as never;
-    f.dependencies.questions.insertMany.mockRejectedValue(failure);
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBe(failure);
+  it('lists both tutor quiz states and archives only a quiz owned by the tutor', async () => {
+    const f = fixture();
+    const quizId = f.quiz._id.toString();
+    const bothStates = [f.quiz, { ...f.quiz, _id: id(41), published: false }];
+    f.dependencies.quizzes.find.mockReturnValue(query(bothStates));
+    await expect(f.service.listTutorQuizzes(f.user)).resolves.toEqual(
+      bothStates,
+    );
+    expect(f.dependencies.quizzes.find).toHaveBeenCalledWith({
+      tutorId: f.user.id,
+    });
+    await expect(f.service.archiveQuiz(quizId, f.user)).resolves.toEqual({
+      _id: f.quiz._id,
+      published: false,
+    });
+    expect(f.dependencies.quizzes.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: quizId, tutorId: f.user.id },
+      { $set: { published: false } },
+      { new: true },
+    );
+    f.dependencies.quizzes.findOneAndUpdate.mockResolvedValue(null);
+    await expect(
+      f.service.archiveQuiz(quizId, { ...f.user, id: id(2).toString() }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(f.dependencies.attempts.create).not.toHaveBeenCalled();
+  });
+
+  it('returns unavailable when a student opens or submits an archived quiz', async () => {
+    const f = fixture();
+    f.dependencies.quizzes.findOne.mockReturnValue(query(null));
+    const quizId = f.quiz._id.toString();
+    await expect(f.service.takeQuiz(quizId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(
+      f.service.submit(
+        quizId,
+        { ...f.user, role: 'student' },
+        { answers: f.answers },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(f.dependencies.quizzes.findOne.mock.calls).toEqual([
+      [{ _id: quizId, published: true }],
+      [{ _id: quizId, published: true }],
+    ]);
+    expect(f.dependencies.attempts.create).not.toHaveBeenCalled();
   });
 
   it('returns only approved questions and never exposes answers, explanations or author fields while loading a quiz', async () => {
@@ -331,14 +300,12 @@ describe('Assessment contracts before generation extraction', () => {
       id: id(40).toString(),
       title: 'Quiz fixture',
       tags: f.quiz.tagIds,
-      questions: f.items
-        .slice(0, 3)
-        .map((item) => ({
-          id: item._id.toString(),
-          stem: item.stem,
-          options: item.options,
-          difficulty: item.difficulty,
-        })),
+      questions: f.items.slice(0, 3).map((item) => ({
+        id: item._id.toString(),
+        stem: item.stem,
+        options: item.options,
+        difficulty: item.difficulty,
+      })),
     });
     expect(f.dependencies.quizzes.findOne).toHaveBeenCalledWith({
       _id: id(40).toString(),
@@ -363,13 +330,22 @@ describe('Assessment contracts before generation extraction', () => {
   });
 
   it.each([false, true])(
-    'saves a quiz before selecting recipients and notifying (course=%s)',
+    'commits the quiz and question fence before notifying (course=%s)',
     async (courseSpecific) => {
       const f = fixture(),
         order: string[] = [];
+      f.dependencies.connection.transaction.mockImplementation(async (work) => {
+        const created = await work(f.session);
+        order.push('commit');
+        return created;
+      });
+      f.dependencies.questions.updateMany.mockImplementation(async () => {
+        order.push('fence');
+        return { modifiedCount: f.items.length };
+      });
       f.dependencies.quizzes.create.mockImplementation(async () => {
         order.push('save');
-        return f.quiz;
+        return [f.quiz];
       });
       f.dependencies.notifications.courseEnrolleeIds.mockImplementation(
         async () => {
@@ -395,15 +371,21 @@ describe('Assessment contracts before generation extraction', () => {
       };
       await expect(f.service.createQuiz(f.user, dto)).resolves.toBe(f.quiz);
       expect(order).toEqual([
+        'fence',
         'save',
+        'commit',
         courseSpecific ? 'course recipients' : 'tag recipients',
         'notify',
       ]);
-      expect(f.dependencies.quizzes.create).toHaveBeenCalledWith({
-        ...dto,
-        tutorId: f.user.id,
-        published: true,
-      });
+      expect(f.dependencies.questions.updateMany).toHaveBeenCalledWith(
+        { _id: { $in: dto.questionIds }, status: 'approved' },
+        { $inc: { __v: 1 } },
+        { session: f.session },
+      );
+      expect(f.dependencies.quizzes.create).toHaveBeenCalledWith(
+        [{ ...dto, tutorId: f.user.id, published: true }],
+        { session: f.session },
+      );
       expect(
         f.dependencies.notifications.createManyNotifications,
       ).toHaveBeenCalledWith([
@@ -427,9 +409,9 @@ describe('Assessment contracts before generation extraction', () => {
   ])('does not publish a quiz with %s', async (condition) => {
     const f = fixture();
     if (condition === 'missing tags')
-      f.dependencies.tags.countDocuments.mockResolvedValue(1);
+      f.dependencies.tags.countDocuments.mockReturnValue(query(1));
     if (condition === 'missing questions')
-      f.dependencies.questions.find.mockResolvedValue([]);
+      f.dependencies.questions.find.mockReturnValue(query([]));
     if (condition === 'other tutor') f.items[0].tutorId = id(2);
     if (condition === 'unselected topic') f.items[0].tagId = id(99);
     await expect(

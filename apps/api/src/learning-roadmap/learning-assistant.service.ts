@@ -232,6 +232,89 @@ export class LearningAssistantService {
     return this.present(state, resources);
   }
 
+  private recommendationCandidates(plan: StoredRoadmap, resources: Resources) {
+    return plan.stages.flatMap((stage) => {
+      const source = resources.catalog.find(
+        (item) =>
+          item.metadata.courseId === stage.courseId &&
+          item.metadataHash === stage.metadataHash,
+      );
+      const card = this.card(stage, resources);
+      if (!source || !card.available || card.progress?.status === 'COMPLETED')
+        return [];
+      const { title, description, summary, tags } = source.metadata;
+      return [
+        {
+          card: {
+            ...card,
+            reason:
+              description.length <= 220 ? description : summary.slice(0, 220),
+          },
+          source: {
+            courseId: stage.courseId,
+            sourceId: stage.sourceId,
+            title,
+            description,
+            tagIds: tags.map((tag) => tag.id),
+          },
+        },
+      ];
+    });
+  }
+
+  async recommend(user: AuthUser) {
+    const fallback = (reason: string) => ({
+      mode: 'RULE_BASED' as const,
+      reason,
+      courses: [],
+    });
+    const active = (await this.store.read(user.id))?.active;
+    if (!active) return fallback('NO_ACTIVE_ROADMAP');
+    const resources = await this.resources(user);
+    const candidates = this.recommendationCandidates(active, resources);
+    if (!candidates.length) return fallback('NO_ELIGIBLE_COURSES');
+    let selected: Awaited<
+      ReturnType<LearningAssistantAi['selectRecommendations']>
+    >;
+    try {
+      selected = await this.ai.selectRecommendations(
+        active.goal,
+        resources.context,
+        candidates.map((candidate) => candidate.source),
+      );
+    } catch (error) {
+      if (error instanceof RagProviderError)
+        return fallback(`PROVIDER_${error.code}`);
+      if (
+        error instanceof z.ZodError ||
+        (error instanceof Error &&
+          ['INVALID_AI_RESPONSE', 'CONTEXT_TOO_LARGE'].includes(error.message))
+      )
+        return fallback('INVALID_AI_RESPONSE');
+      throw error;
+    }
+    const currentResources = await this.resources(user);
+    const current = (await this.store.read(user.id))?.active;
+    if (current?.id !== active.id || current.version !== active.version)
+      return fallback('ROADMAP_CHANGED');
+    const eligible = this.recommendationCandidates(current, currentResources);
+    const courses = selected.flatMap((choice) => {
+      const candidate = eligible.find(
+        ({ source }) =>
+          source.courseId === choice.courseId &&
+          source.sourceId === choice.sourceId,
+      );
+      return candidate ? [candidate.card] : [];
+    });
+    if (courses.length !== selected.length) return fallback('COURSE_CHANGED');
+    return {
+      mode: 'AI' as const,
+      roadmapId: active.id,
+      roadmapVersion: active.version,
+      courses,
+    };
+  }
+
   async history(user: AuthUser, query: LearningMessagesQueryDto) {
     const [page, resources] = await Promise.all([
       this.store.history(user.id, query),

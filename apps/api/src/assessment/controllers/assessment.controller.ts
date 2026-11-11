@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -21,7 +22,7 @@ import {
 } from '../../common';
 import {
   AttemptDto,
-  GenerateDto,
+  QuestionCreateDto,
   QuestionEditDto,
   QuizDto,
 } from '../dto/assessment.dto';
@@ -80,9 +81,12 @@ export class AssessmentController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('tutor')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @Post('question-bank/generate')
-  generate(@CurrentUser() user: AuthUser, @Body() dto: GenerateDto) {
-    return this.assessment.generate(user, dto);
+  @Post('question-bank')
+  createQuestion(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: QuestionCreateDto,
+  ) {
+    return this.assessment.createQuestion(user, dto);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -116,5 +120,23 @@ export class AssessmentController {
   @Post('quizzes')
   create(@CurrentUser() user: AuthUser, @Body() dto: QuizDto) {
     return this.assessment.createQuiz(user, dto);
+  }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('tutor')
+  @Get('me/tutor-quizzes')
+  tutorQuizzes(@CurrentUser() user: AuthUser) {
+    return this.assessment.listTutorQuizzes(user);
+  }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('tutor')
+  @Post('quizzes/:id/archive')
+  @HttpCode(200)
+  archiveQuiz(
+    @Param('id', ParseMongoIdPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.assessment.archiveQuiz(id, user);
   }
 }

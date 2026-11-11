@@ -102,13 +102,22 @@ describe('CourseManagement', () => {
 
   afterEach(cleanup);
 
-  it('shows Sandbox fees and sends an explicit per-course rate update', async () => {
+  it('shows total and per-course fees and sends an explicit rate update', async () => {
     renderManagement();
     const user = userEvent.setup();
     expect(
-      await screen.findByText(/Sandbox platform fees across all courses/),
+      await screen.findByRole('region', { name: 'Total platform fees' }),
     ).toHaveTextContent(/25\.000\s₫/);
-    expect(screen.getByText(/Sandbox fees 10\.000/)).toBeInTheDocument();
+    const course = within(screen.getByRole('article'));
+    expect(course.getByText('Course price').parentElement).toHaveTextContent(
+      /100\.000\s₫/,
+    );
+    expect(
+      course.getByText('Platform fee rate').parentElement,
+    ).toHaveTextContent('10%');
+    expect(course.getByText('Fees collected').parentElement).toHaveTextContent(
+      /10\.000\s₫/,
+    );
     await user.click(screen.getByRole('button', { name: 'Edit platform fee' }));
     const dialog = within(screen.getByRole('dialog'));
     const fee = dialog.getByRole('combobox', { name: 'Platform fee' });

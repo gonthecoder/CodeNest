@@ -50,7 +50,7 @@ export class RecommendationService {
     return String(value);
   }
 
-  private fallbackExplanation(
+  private explanation(
     course: Course,
     breakdown: ScoreBreakdown,
     evidence: string[],
@@ -61,40 +61,7 @@ export class RecommendationService {
     return `${course.title} is recommended with a suitability score of ${breakdown.total}/100. ${reason}`;
   }
 
-  private async explanation(
-    course: Course,
-    breakdown: ScoreBreakdown,
-    evidence: string[],
-  ) {
-    if (!process.env.GEMINI_API_KEY)
-      return this.fallbackExplanation(course, breakdown, evidence);
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(process.env.GEMINI_MODEL || 'gemini-2.0-flash')}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
-      const prompt = `Write one concise, plain-English recommendation sentence. Do not add facts and do not use personal identifiers. Course: ${course.title}. Deterministic score: ${breakdown.total}/100. Evidence: ${evidence.join(' ')}.`;
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!response.ok)
-        return this.fallbackExplanation(course, breakdown, evidence);
-      const data = (await response.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-      };
-      const text = data.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text || '')
-        .join('')
-        .trim();
-      return text && text.length <= 360
-        ? text
-        : this.fallbackExplanation(course, breakdown, evidence);
-    } catch {
-      return this.fallbackExplanation(course, breakdown, evidence);
-    }
-  }
-
-  async forUser(authUser: AuthUser, explainWithAi = true) {
+  async forUser(authUser: AuthUser) {
     const user = await this.users.findById(authUser.id);
     if (!user) return [];
     const [enrolments, attempts, progress] = await Promise.all([
@@ -203,29 +170,21 @@ export class RecommendationService {
           a.course._id.toString().localeCompare(b.course._id.toString()),
       )
       .slice(0, 3);
-    return Promise.all(
-      scored.map(async (item) => ({
-        course: {
-          id: item.course._id.toString(),
-          title: item.course.title,
-          summary: item.course.summary,
-          priceVnd: item.course.priceVnd,
-          currency: item.course.currency,
-          difficulty: item.course.difficulty,
-          tags: item.course.tagIds,
-        },
-        breakdown: item.breakdown,
-        evidence: item.evidence,
-        explanation: explainWithAi
-          ? await this.explanation(item.course, item.breakdown, item.evidence)
-          : this.fallbackExplanation(
-              item.course,
-              item.breakdown,
-              item.evidence,
-            ),
-        disclaimer:
-          'This is a transparent study suggestion, not a grade or an access decision.',
-      })),
-    );
+    return scored.map((item) => ({
+      course: {
+        id: item.course._id.toString(),
+        title: item.course.title,
+        summary: item.course.summary,
+        priceVnd: item.course.priceVnd,
+        currency: item.course.currency,
+        difficulty: item.course.difficulty,
+        tags: item.course.tagIds,
+      },
+      breakdown: item.breakdown,
+      evidence: item.evidence,
+      explanation: this.explanation(item.course, item.breakdown, item.evidence),
+      disclaimer:
+        'This is a transparent study suggestion, not a grade or an access decision.',
+    }));
   }
 }

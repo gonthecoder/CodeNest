@@ -9,7 +9,7 @@ import { Page } from '../../components/layout/AppShell';
 import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
 import type { Quiz, Recommendation, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
-import { RecommendationList } from './RecommendationList';
+import { QuizRecommendations } from './QuizRecommendations';
 
 export function QuizzesPage() {
   const {
@@ -210,7 +210,7 @@ export function QuizAttemptPage() {
             </article>
           ))}
         </div>
-        <RecommendationList items={result.recommendations} />
+        <QuizRecommendations items={result.recommendations} />
       </Page>
     );
   return (

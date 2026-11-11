@@ -163,7 +163,7 @@ function baseline(context, testCase, sources, prices) {
     },
     { find: async () => [] },
   );
-  return service.forUser({ id: '0'.repeat(24), role: 'student' }, false);
+  return service.forUser({ id: '0'.repeat(24), role: 'student' });
 }
 
 async function main() {

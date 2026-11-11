@@ -32,7 +32,6 @@ export class HealthController {
         google: googleAuthConfigured(),
         sepay: sepayConfigured(),
         r2: this.storage.configured,
-        gemini: Boolean(process.env.GEMINI_API_KEY),
       },
     };
   }

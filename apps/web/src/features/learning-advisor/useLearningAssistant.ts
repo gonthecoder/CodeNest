@@ -7,7 +7,11 @@ import {
 } from '@tanstack/react-query';
 import { request, type ApiError, type RequestOptions } from '../../api';
 import { useAuth } from '../../auth';
-import type { AssistantState, MessagePage } from './types';
+import type {
+  AssistantState,
+  MessagePage,
+  RoadmapRecommendations,
+} from './types';
 
 function useAdvisorRequest() {
   const { user, token, refresh } = useAuth();
@@ -63,6 +67,18 @@ export function useLearningRoadmap(polling = false) {
     retry: false,
     refetchInterval: (query) =>
       polling || query.state.data?.processing ? 2000 : false,
+  });
+}
+
+export function useRoadmapRecommendations() {
+  const fetch = useAdvisorRequest();
+  return useMutation({
+    retry: false,
+    mutationFn: () =>
+      fetch<RoadmapRecommendations>('/me/learning-roadmap/recommendations', {
+        method: 'POST',
+        timeoutMs: 20_000,
+      }),
   });
 }
 

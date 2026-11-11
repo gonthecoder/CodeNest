@@ -151,15 +151,20 @@ describe('Tutor analytics', () => {
     focusManager.setFocused(undefined);
   });
 
-  it('shows the tutor share of confirmed Sandbox payments overall and per course', async () => {
+  it('shows net revenue overall and per course', async () => {
     mount();
     const course = await screen.findByRole('row', {
       name: /JavaScript foundations/,
     });
-    expect(metric('Sandbox revenue').getByRole('definition')).toHaveTextContent(
-      /90\.000\s₫/,
-    );
-    expect(course).toHaveTextContent(/90\.000\s₫/);
+    expect(
+      screen.getByRole('region', { name: 'Net revenue' }),
+    ).toHaveTextContent(/90\.000\s₫/);
+    expect(
+      screen.getByRole('columnheader', { name: 'Net revenue' }),
+    ).toBeInTheDocument();
+    expect(
+      within(course).getByRole('cell', { name: /90\.000\s₫/ }),
+    ).toBeVisible();
     expect(
       screen.getByRole('row', { name: /Database practice/ }),
     ).toHaveTextContent(/0\s₫/);

@@ -1,10 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { AuthUser } from '../../common';
 import { CourseNotFoundException } from '../../common/exceptions';
 import { Course } from '../../courses/schemas/course.schema';
@@ -14,16 +15,13 @@ import { NotificationType } from '../../notifications/types/notification.types';
 import { RecommendationService } from '../../recommendations/recommendation.service';
 import {
   AttemptDto,
-  GenerateDto,
+  QuestionCreateDto,
   QuestionEditDto,
   QuizDto,
 } from '../dto/assessment.dto';
 import { QuestionBankItem } from '../schemas/question-bank-item.schema';
 import { QuizAttempt } from '../schemas/quiz-attempt.schema';
 import { Quiz } from '../schemas/quiz.schema';
-import { QuestionGenerationService } from './question-generation.service';
-
-
 
 @Injectable()
 export class AssessmentService {
@@ -37,38 +35,45 @@ export class AssessmentService {
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     private readonly recommendations: RecommendationService,
     private readonly notifications: NotificationsService,
-    private readonly questionGeneration: QuestionGenerationService,
+    @InjectConnection() private readonly connection: Connection,
   ) {}
 
-  private async requireTutorQuestion(id: string, user: AuthUser) {
-    const item = await this.questions.findById(id);
+  private async requireEditableQuestion(
+    id: string,
+    user: AuthUser,
+    session: ClientSession,
+  ) {
+    const item = await this.questions
+      .findOne({ _id: id, tutorId: user.id })
+      .session(session);
     if (!item) throw new NotFoundException('Question bank item not found.');
-    if (item.tutorId.toString() !== user.id)
-      throw new NotFoundException('Question bank item not found.');
+    if (await this.quizzes.exists({ questionIds: id }).session(session))
+      throw new ConflictException(
+        'This question is used in a quiz. Create a new question to make changes.',
+      );
     return item;
   }
 
-  async generate(user: AuthUser, dto: GenerateDto) {
+  private validateOptions(options: string[]) {
+    const normalised = options.map((value) => value.trim().toLowerCase());
+    if (
+      normalised.length !== 4 ||
+      normalised.includes('') ||
+      new Set(normalised).size !== 4
+    )
+      throw new BadRequestException('Provide four distinct options.');
+  }
+
+  async createQuestion(user: AuthUser, dto: QuestionCreateDto) {
+    this.validateOptions(dto.options);
     if (!(await this.tags.exists({ _id: dto.tagId, active: true })))
       throw new BadRequestException('Select an active tag.');
-    if (dto.courseId) {
-      const course = await this.courses.findById(dto.courseId);
-      if (!course || course.tutorId.toString() !== user.id)
-        throw new CourseNotFoundException(dto.courseId);
-    }
-    const generated = await this.questionGeneration.generate(dto);
-    return this.questions.insertMany(
-      generated.map((item) => ({
-        ...item,
-        tutorId: user.id,
-        tagId: dto.tagId,
-        courseId: dto.courseId,
-        learningOutcome: dto.learningOutcome,
-        difficulty: dto.difficulty,
-        status: 'draft',
-        source: 'gemini',
-      })),
-    );
+    return this.questions.create({
+      ...dto,
+      tutorId: user.id,
+      status: 'draft',
+      source: 'manual',
+    });
   }
 
   async listBank(user: AuthUser) {
@@ -78,20 +83,19 @@ export class AssessmentService {
       .sort({ updatedAt: -1 });
   }
   async edit(id: string, user: AuthUser, dto: QuestionEditDto) {
-    if (
-      dto.options.length !== 4 ||
-      dto.options.some((value) => !value.trim()) ||
-      new Set(dto.options.map((value) => value.trim().toLowerCase())).size !== 4
-    )
-      throw new BadRequestException('Provide four distinct options.');
-    const item = await this.requireTutorQuestion(id, user);
-    Object.assign(item, dto, { status: 'draft' });
-    return item.save();
+    this.validateOptions(dto.options);
+    return this.connection.transaction(async (session) => {
+      const item = await this.requireEditableQuestion(id, user, session);
+      Object.assign(item, dto, { status: 'draft' });
+      return item.save({ session });
+    });
   }
   async setStatus(id: string, user: AuthUser, status: 'approved' | 'rejected') {
-    const item = await this.requireTutorQuestion(id, user);
-    item.status = status;
-    return item.save();
+    return this.connection.transaction(async (session) => {
+      const item = await this.requireEditableQuestion(id, user, session);
+      item.status = status;
+      return item.save({ session });
+    });
   }
 
   async createQuiz(user: AuthUser, dto: QuizDto) {
@@ -104,33 +108,41 @@ export class AssessmentService {
       if (!course || course.tutorId.toString() !== user.id)
         throw new CourseNotFoundException(dto.courseId);
     }
-    const [tagCount, questions] = await Promise.all([
-      this.tags.countDocuments({ _id: { $in: dto.tagIds }, active: true }),
-      this.questions.find({
-        _id: { $in: dto.questionIds },
-        status: 'approved',
-      }),
-    ]);
-    if (
-      tagCount !== dto.tagIds.length ||
-      questions.length !== dto.questionIds.length
-    )
-      throw new BadRequestException('Quiz tags or questions are invalid.');
-    if (questions.some((question) => question.tutorId.toString() !== user.id))
-      throw new BadRequestException(
-        'You may only publish your own approved questions.',
+    const quiz = await this.connection.transaction(async (session) => {
+      const tagCount = await this.tags
+        .countDocuments({ _id: { $in: dto.tagIds }, active: true })
+        .session(session);
+      const filter = { _id: { $in: dto.questionIds }, status: 'approved' };
+      const questions = await this.questions.find(filter).session(session);
+      if (
+        tagCount !== dto.tagIds.length ||
+        questions.length !== dto.questionIds.length
+      )
+        throw new BadRequestException('Quiz tags or questions are invalid.');
+      if (questions.some((question) => question.tutorId.toString() !== user.id))
+        throw new BadRequestException(
+          'You may only publish your own approved questions.',
+        );
+      const selectedTags = new Set(dto.tagIds);
+      if (
+        questions.some(
+          (question) => !selectedTags.has(question.tagId.toString()),
+        )
+      )
+        throw new BadRequestException(
+          "Quiz topics must include every selected question's topic.",
+        );
+      // Writing these documents makes concurrent edits retry against the new quiz.
+      await this.questions.updateMany(
+        filter,
+        { $inc: { __v: 1 } },
+        { session },
       );
-    const selectedTags = new Set(dto.tagIds);
-    if (
-      questions.some((question) => !selectedTags.has(question.tagId.toString()))
-    )
-      throw new BadRequestException(
-        "Quiz topics must include every selected question's topic.",
+      const [created] = await this.quizzes.create(
+        [{ ...dto, tutorId: user.id, published: true }],
+        { session },
       );
-    const quiz = await this.quizzes.create({
-      ...dto,
-      tutorId: user.id,
-      published: true,
+      return created;
     });
     const recipients = dto.courseId
       ? await this.notifications.courseEnrolleeIds(dto.courseId, user.id)
@@ -154,6 +166,22 @@ export class AssessmentService {
       .find({ published: true })
       .populate('tagIds', 'name slug')
       .sort({ createdAt: -1 });
+  }
+  async listTutorQuizzes(user: AuthUser) {
+    return this.quizzes
+      .find({ tutorId: user.id })
+      .select('_id title tagIds courseId questionIds published')
+      .populate('tagIds', 'name slug')
+      .sort({ createdAt: -1 });
+  }
+  async archiveQuiz(id: string, user: AuthUser) {
+    const quiz = await this.quizzes.findOneAndUpdate(
+      { _id: id, tutorId: user.id },
+      { $set: { published: false } },
+      { new: true },
+    );
+    if (!quiz) throw new NotFoundException('Quiz not found.');
+    return { _id: quiz._id, published: quiz.published };
   }
   async takeQuiz(id: string) {
     const quiz = await this.quizzes

@@ -46,6 +46,15 @@ export type AdvisorCourse = {
   } | null;
 };
 
+export type RoadmapRecommendations =
+  | {
+      mode: 'AI';
+      roadmapId: string;
+      roadmapVersion: number;
+      courses: AdvisorCourse[];
+    }
+  | { mode: 'RULE_BASED'; reason: string; courses: [] };
+
 export type RoadmapStage = {
   id: string;
   courseId: string;

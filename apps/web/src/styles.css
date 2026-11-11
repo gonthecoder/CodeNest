@@ -4997,6 +4997,43 @@ h4 {
 .analytics-heading button {
   flex-shrink: 0;
 }
+.revenue-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-border);
+  border-inline-start: 3px solid var(--color-primary);
+  border-radius: var(--radius-md);
+}
+.revenue-summary > svg {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.65rem;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+}
+.revenue-summary h3 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.revenue-summary p {
+  margin: 0.25rem 0 0;
+  color: var(--color-body);
+}
+.revenue-summary > strong {
+  color: var(--color-primary);
+  font-size: clamp(1.75rem, 3vw, 2.375rem);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .analytics-metrics {
   margin: 0;
   display: grid;
@@ -5008,9 +5045,6 @@ h4 {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-}
-.analytics-metric-wide {
-  grid-column: 1 / -1;
 }
 .analytics-metric dt {
   color: var(--color-body);
@@ -5071,6 +5105,13 @@ h4 {
 .analytics-table td {
   white-space: nowrap;
 }
+.analytics-table .analytics-revenue {
+  text-align: end;
+}
+.analytics-table td.analytics-revenue {
+  color: var(--color-primary);
+  font-weight: 700;
+}
 .analytics-table a {
   color: var(--color-primary);
   text-decoration: underline;
@@ -5122,6 +5163,13 @@ h4 {
 @media (max-width: 540px) {
   .analytics-heading {
     flex-direction: column;
+  }
+  .revenue-summary {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .revenue-summary > strong {
+    grid-column: 2;
   }
   .analytics-metrics {
     grid-template-columns: minmax(0, 1fr);
@@ -6116,6 +6164,10 @@ h4 {
   }
 }
 
+.course-management > .revenue-summary {
+  margin-bottom: 1rem;
+}
+
 .admin-course-filters {
   margin-bottom: 1rem;
   padding: 0.9rem;
@@ -6202,6 +6254,31 @@ h4 {
   font-size: 0.74rem;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.admin-course-financials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem 1rem;
+  margin: 0.85rem 0 0;
+  padding: 0.75rem 0.85rem;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.admin-course-financials dt {
+  color: var(--color-body);
+  font-size: 0.85rem;
+}
+.admin-course-financials dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.admin-course-financials > div:last-child dd {
+  color: var(--color-primary);
 }
 
 .admin-course-summary {
@@ -6306,6 +6383,17 @@ h4 {
   .admin-course-filters,
   .admin-course-filters .user-search-form {
     grid-template-columns: 1fr;
+  }
+
+  .admin-course-financials {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-course-financials > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
   }
 
   .admin-course-card > .user-management-actions {

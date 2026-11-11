@@ -562,6 +562,92 @@ export async function checkLearningAdvisorUi({
       'Browser: provider failure shows rule-based course suggestions and keeps the accepted roadmap',
     );
 
+    const restTag = await models.Tag.findOne({ slug: 'rest-api' }).lean();
+    assert(restTag);
+    const question = await models.QuestionBankItem.create({
+      tutorId: other._id,
+      tagId: restTag._id,
+      learningOutcome:
+        'Identify an HTTP status for successful resource creation',
+      difficulty: 'beginner',
+      stem: 'Which status means a resource was created?',
+      options: [
+        '201 Created',
+        '404 Not Found',
+        '409 Conflict',
+        '500 Server Error',
+      ],
+      answerIndex: 0,
+      explanation: '201 Created confirms a new resource was created.',
+      status: 'approved',
+      source: 'seed',
+    });
+    const quiz = await models.Quiz.create({
+      tutorId: other._id,
+      title: 'REST API status check',
+      tagIds: [restTag._id],
+      questionIds: [question._id],
+      published: true,
+    });
+    await page.goto(origin + `/quizzes/${quiz._id}`);
+    await page.getByRole('radio', { name: '201 Created' }).check();
+    const promptsBeforeQuiz = provider.prompts.length;
+    await page.getByRole('button', { name: 'Submit assessment' }).click();
+    await expect(page.getByText('Assessment complete')).toBeVisible();
+    await expect(
+      region('Recommended courses').getByText('/100 suitability').first(),
+    ).toBeVisible();
+    assert.equal(provider.prompts.length, promptsBeforeQuiz);
+    const beforeSelection = await state();
+    assert.equal(beforeSelection.learnerContext.assessment.averageScore, 100);
+    const suggestionResponse = page.waitForResponse(
+      (item) =>
+        item.url() === base + '/me/learning-roadmap/recommendations' &&
+        item.request().method() === 'POST',
+    );
+    provider.live = live;
+    await page.getByRole('button', { name: 'Get roadmap suggestions' }).click();
+    const suggestions = await (await suggestionResponse).json();
+    provider.live = false;
+    assert.equal(suggestions.mode, 'AI');
+    assert(suggestions.courses.length && suggestions.courses.length <= 3);
+    assert(
+      suggestions.courses.every((course) =>
+        beforeSelection.active.stages.some(
+          (stage) =>
+            stage.courseId === course.courseId && stage.status !== 'COMPLETED',
+        ),
+      ),
+    );
+    await expect(
+      region('Recommended courses').getByText('From your accepted roadmap'),
+    ).toBeVisible();
+    await expect(
+      region('Recommended courses').getByText('/100 suitability'),
+    ).toHaveCount(0);
+    await region('Recommended courses').screenshot({
+      path: directory + '/quiz-roadmap-recommendations.png',
+    });
+    result.screenshots.push('quiz-roadmap-recommendations.png');
+    provider.fail = true;
+    await page.getByRole('button', { name: 'Get roadmap suggestions' }).click();
+    await expect(
+      region('Recommended courses').getByText(
+        'Roadmap suggestions are unavailable. Showing standard suggestions.',
+      ),
+    ).toBeVisible();
+    await expect(
+      region('Recommended courses').getByText('/100 suitability').first(),
+    ).toBeVisible();
+    provider.fail = false;
+    const afterSelection = await state();
+    assert.equal(afterSelection.revision, beforeSelection.revision);
+    assert.deepEqual(afterSelection.active, beforeSelection.active);
+    checked(
+      'Browser: quiz score appears before Qwen; explicit accepted-roadmap recommendations and fallback keep the active plan',
+    );
+    await page.goto(origin + '/learning/advisor');
+
     const goalBeforeClear = (await state()).goal;
     await page
       .getByRole('button', { name: 'Delete chat', exact: true })

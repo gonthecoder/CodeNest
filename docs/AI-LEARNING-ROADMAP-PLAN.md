@@ -2,6 +2,8 @@
 
 Ngày thiết kế: 31/10/2026 (Asia/Saigon). Mục tiêu: feature complete ngày 24/11/2026; dành 25–30/11 cho review, sửa lỗi và diễn tập demo. Đây là kế hoạch triển khai, chưa phải feature đã được xây dựng.
 
+Đây là kế hoạch gốc. Luồng hiện hành dùng câu hỏi do tutor tự soạn và Qwen qua Ollama cho Learning Advisor. Xem [quy trình kiểm thử hiện hành](AI-EVALUATION.md).
+
 ## 1. Phạm vi đã chốt
 
 - Cá nhân hóa theo mục tiêu học cụ thể, followed tags, quiz performance và tiến độ học hiện có.

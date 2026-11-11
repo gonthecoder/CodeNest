@@ -98,7 +98,12 @@ async function mockStudio(page: Page) {
   await page.route('**/notifications/unread-count', (route) =>
     route.fulfill({ json: { count: 0 } }),
   );
-  for (const path of ['/tags', '/courses/mine', '/question-bank', '/quizzes'])
+  for (const path of [
+    '/tags',
+    '/courses/mine',
+    '/question-bank',
+    '/me/tutor-quizzes',
+  ])
     await page.route(`**${path}`, (route) => route.fulfill({ json: [] }));
 }
 
@@ -116,7 +121,13 @@ test('analytics overview, keyboard navigation and responsive accessibility', asy
   await expect(
     page.getByRole('heading', { name: 'Tutor analytics', exact: true }),
   ).toBeVisible();
-  const metrics = page.getByRole('definition', { name: '' });
+  const metrics = page.locator('.analytics-metrics').getByRole('definition');
+  await expect(page.getByRole('region', { name: 'Net revenue' })).toContainText(
+    /90\.000\s₫/,
+  );
+  await expect(
+    page.getByRole('columnheader', { name: 'Net revenue' }),
+  ).toBeAttached();
   await expect(
     page.locator('.analytics-metric').filter({ hasText: 'Unique students' }),
   ).toContainText('4');
@@ -252,9 +263,12 @@ test('loading and failed analytics can recover without loading other Studio data
   const otherRequests: string[] = [];
   page.on('request', (request) => {
     if (
-      ['/tags', '/courses/mine', '/question-bank', '/quizzes'].includes(
-        new URL(request.url()).pathname,
-      )
+      [
+        '/tags',
+        '/courses/mine',
+        '/question-bank',
+        '/me/tutor-quizzes',
+      ].includes(new URL(request.url()).pathname)
     )
       otherRequests.push(request.url());
   });

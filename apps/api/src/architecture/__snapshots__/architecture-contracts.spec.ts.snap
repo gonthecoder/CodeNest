@@ -426,7 +426,7 @@ exports[`Architecture contracts captured before file movement preserves [Functio
           "[Function RolesGuard]",
         ],
         "method": 1,
-        "path": "question-bank/generate",
+        "path": "question-bank",
         "roles": [
           "tutor",
         ],
@@ -436,7 +436,7 @@ exports[`Architecture contracts captured before file movement preserves [Functio
           },
         ],
       },
-      "name": "generate",
+      "name": "createQuestion",
       "parameters": {
         "__routeArguments__": {
           "3:1": {
@@ -564,6 +564,72 @@ exports[`Architecture contracts captured before file movement preserves [Functio
             "data": undefined,
             "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
             "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+          "[Function RolesGuard]",
+        ],
+        "method": 0,
+        "path": "me/tutor-quizzes",
+        "roles": [
+          "tutor",
+        ],
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "tutorQuizzes",
+      "parameters": {
+        "__routeArguments__": {
+          "[custom-param]__customRouteArgs__:0": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+          "[Function RolesGuard]",
+        ],
+        "__httpCode__": 200,
+        "method": 1,
+        "path": "quizzes/:id/archive",
+        "roles": [
+          "tutor",
+        ],
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "archiveQuiz",
+      "parameters": {
+        "__routeArguments__": {
+          "5:0": {
+            "data": "id",
+            "index": 0,
+            "pipes": [
+              "[Function ParseMongoIdPipe]",
+            ],
+          },
+          "[custom-param]__customRouteArgs__:1": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 1,
             "pipes": [],
           },
         },
@@ -2517,6 +2583,29 @@ exports[`Architecture contracts captured before file movement preserves [Functio
         "path": "/",
       },
       "name": "get",
+      "parameters": {
+        "__routeArguments__": {
+          "[custom-param]__customRouteArgs__:0": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "THROTTLER:BLOCK_DURATIONdefault": undefined,
+        "THROTTLER:KEY_GENERATORdefault": undefined,
+        "THROTTLER:LIMITdefault": 5,
+        "THROTTLER:TRACKERdefault": undefined,
+        "THROTTLER:TTLdefault": 60000,
+        "__httpCode__": 200,
+        "method": 1,
+        "path": "recommendations",
+      },
+      "name": "recommend",
       "parameters": {
         "__routeArguments__": {
           "[custom-param]__customRouteArgs__:0": {
@@ -7040,8 +7129,9 @@ exports[`Architecture contracts captured before file movement preserves all sche
         "instance": "String",
         "nested": undefined,
         "options": {
-          "default": "gemini",
+          "default": "manual",
           "enum": [
+            "manual",
             "gemini",
             "seed",
           ],
@@ -7052,6 +7142,7 @@ exports[`Architecture contracts captured before file movement preserves all sche
             "message": "\`{VALUE}\` is not a valid enum value for path \`{PATH}\`.",
             "type": "enum",
             "value": [
+              "manual",
               "gemini",
               "seed",
             ],
@@ -9343,96 +9434,6 @@ exports[`Architecture contracts captured before file movement preserves every DT
   },
   {
     "defaults": {
-      "count": undefined,
-      "courseId": undefined,
-      "difficulty": undefined,
-      "learningOutcome": undefined,
-      "tagId": undefined,
-    },
-    "name": "GenerateDto",
-    "validations": [
-      {
-        "constraints": undefined,
-        "each": false,
-        "name": "isMongoId",
-        "property": "tagId",
-        "type": "customValidation",
-      },
-      {
-        "constraints": undefined,
-        "each": false,
-        "name": "isMongoId",
-        "property": "courseId",
-        "type": "customValidation",
-      },
-      {
-        "constraints": [
-          "[Function (object, value) => { return object[propertyName] !== null && object[propertyName] !== undefined; }]",
-        ],
-        "each": false,
-        "name": "isOptional",
-        "property": "courseId",
-        "type": "conditionalValidation",
-      },
-      {
-        "constraints": [
-          4,
-          300,
-        ],
-        "each": false,
-        "name": "isLength",
-        "property": "learningOutcome",
-        "type": "customValidation",
-      },
-      {
-        "constraints": undefined,
-        "each": false,
-        "name": "isString",
-        "property": "learningOutcome",
-        "type": "customValidation",
-      },
-      {
-        "constraints": [
-          [
-            "beginner",
-            "intermediate",
-            "advanced",
-          ],
-        ],
-        "each": false,
-        "name": "isIn",
-        "property": "difficulty",
-        "type": "customValidation",
-      },
-      {
-        "constraints": [
-          10,
-        ],
-        "each": false,
-        "name": "max",
-        "property": "count",
-        "type": "customValidation",
-      },
-      {
-        "constraints": [
-          1,
-        ],
-        "each": false,
-        "name": "min",
-        "property": "count",
-        "type": "customValidation",
-      },
-      {
-        "constraints": undefined,
-        "each": false,
-        "name": "isInt",
-        "property": "count",
-        "type": "customValidation",
-      },
-    ],
-  },
-  {
-    "defaults": {
       "requestedRole": undefined,
     },
     "name": "GoogleStartDto",
@@ -10688,6 +10689,173 @@ exports[`Architecture contracts captured before file movement preserves every DT
         "each": false,
         "name": "isInt",
         "property": "watchedSeconds",
+        "type": "customValidation",
+      },
+    ],
+  },
+  {
+    "defaults": {
+      "answerIndex": undefined,
+      "difficulty": undefined,
+      "explanation": undefined,
+      "learningOutcome": undefined,
+      "options": undefined,
+      "stem": undefined,
+      "tagId": undefined,
+    },
+    "name": "QuestionCreateDto",
+    "validations": [
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isMongoId",
+        "property": "tagId",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          4,
+          300,
+        ],
+        "each": false,
+        "name": "isLength",
+        "property": "learningOutcome",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isString",
+        "property": "learningOutcome",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          [
+            "beginner",
+            "intermediate",
+            "advanced",
+          ],
+        ],
+        "each": false,
+        "name": "isIn",
+        "property": "difficulty",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          8,
+          1200,
+        ],
+        "each": false,
+        "name": "isLength",
+        "property": "stem",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isString",
+        "property": "stem",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          300,
+        ],
+        "each": true,
+        "name": "maxLength",
+        "property": "options",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          1,
+        ],
+        "each": true,
+        "name": "minLength",
+        "property": "options",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": true,
+        "name": "isString",
+        "property": "options",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "arrayUnique",
+        "property": "options",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          4,
+        ],
+        "each": false,
+        "name": "arrayMaxSize",
+        "property": "options",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          4,
+        ],
+        "each": false,
+        "name": "arrayMinSize",
+        "property": "options",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isArray",
+        "property": "options",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          3,
+        ],
+        "each": false,
+        "name": "max",
+        "property": "answerIndex",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          0,
+        ],
+        "each": false,
+        "name": "min",
+        "property": "answerIndex",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isInt",
+        "property": "answerIndex",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          4,
+          1600,
+        ],
+        "each": false,
+        "name": "isLength",
+        "property": "explanation",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isString",
+        "property": "explanation",
         "type": "customValidation",
       },
     ],

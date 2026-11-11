@@ -78,9 +78,10 @@ Folders exist only where a real responsibility needs them. Existing small contro
 | Auth | Database, Storage, Email, Notifications | Accounts, sessions, profile and avatars |
 | Courses | Database, Storage, Notifications | Courses, authoring/review orchestration, learning and enrolment/payment/media |
 | Community | Database, Notifications | Q&A, comments, votes and reports |
-| Assessment | Database, Recommendations, Notifications | Question bank, quiz publication and deterministic scoring |
+| Assessment | Database, Recommendations, Notifications | Tutor-authored questions, quiz publication and archive, and deterministic scoring |
 | Notifications | Database, Storage | Persistence, recipients, presentation and realtime delivery |
-| Recommendations | Database | Existing course ranking and optional Gemini explanation |
+| Recommendations | Database | Rule-based course ranking and evidence explanations |
+| Learning Advisor | Database, Courses, Assessment | Roadmap proposals and on-demand course selection with local Qwen via Ollama |
 | Admin | Database, Notifications | User/tutor decisions, taxonomy and content/course moderation |
 | Storage | Database | Existing object-storage and upload lifecycle |
 
@@ -120,7 +121,9 @@ CourseUploadService retains await/catch ordering, ownership checks, conditional 
 
 AuthService retains authentication, Google OAuth, cookie/session, email verification, password-reset and existing profile behavior. ProfileOverviewService only extracts overview/contribution aggregation; AuthService keeps its overview facade. AvatarService still depends on AuthService, with no reverse dependency.
 
-QuestionGenerationService contains only the existing Gemini request, parsing and generated-item validation. AssessmentService retains ownership/tag checks, insertion, quiz publication and scoring, including attempt persistence → notification → recommendation ordering. Recommendation ranking and its separate explanation fallback remain unchanged.
+AssessmentService owns tutor-authored drafts, approval, publication, archival and scoring. Published quizzes retain their question references and prior attempts. A question referenced by any quiz cannot be edited or change status. Quiz submission persists the attempt, then sends the result notification and returns rule-based recommendations using the existing ranking formula.
+
+Learning Advisor uses the shared Ollama provider for roadmap proposals and optional post-quiz course selection. The latter is a separate read-only request, limited to unfinished and available courses in the accepted roadmap. The quiz result is already available by the time the learner requests it. If Qwen is unavailable or returns invalid references, the original rule-based suggestions remain available.
 
 NotificationPresenterService owns response presentation and entity availability. NotificationsService retains persistence, dedupe, recipients, read state and gateway emission. The gateway retains JWT authentication, private room naming and notification:new. AdminController uses AdminUsersService, AdminTagsService, AdminModerationService and the existing AdminCoursesService directly; related moderation writes remain together. CommunityService retains vote/counter/accepted-answer/report operations together.
 

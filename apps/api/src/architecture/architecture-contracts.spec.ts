@@ -18,7 +18,7 @@ import { AssessmentController } from '../assessment/controllers/assessment.contr
 import {
   AttemptAnswerDto,
   AttemptDto,
-  GenerateDto,
+  QuestionCreateDto,
   QuestionEditDto,
   QuizDto,
 } from '../assessment/dto/assessment.dto';
@@ -301,7 +301,7 @@ describe('Architecture contracts captured before file movement', () => {
       VoteDto,
       ReportDto,
       ListQuery,
-      GenerateDto,
+      QuestionCreateDto,
       QuestionEditDto,
       QuizDto,
       AttemptAnswerDto,

@@ -189,6 +189,14 @@ export type MyLearningProgress = CourseProgress & {
 export type Quiz = { _id: string; title: string; tagIds: Tag[] };
 
 export type AssessmentTag = Pick<Tag, '_id' | 'name' | 'slug'>;
+export type TutorQuiz = {
+  _id: string;
+  title: string;
+  tagIds: AssessmentTag[];
+  courseId?: string;
+  questionIds: string[];
+  published: boolean;
+};
 export type QuizHistoryAttempt = {
   id: string;
   quiz: { id: string | null; title: string };
@@ -232,7 +240,7 @@ export type BankItem = {
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   tagId: Tag;
   courseId?: string;
-  source: 'gemini' | 'seed';
+  source: 'manual' | 'gemini' | 'seed';
 };
 
 export type Recommendation = {

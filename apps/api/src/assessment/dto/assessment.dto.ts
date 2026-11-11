@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, TransformFnParams, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -19,20 +19,13 @@ import {
 } from 'class-validator';
 import { DIFFICULTIES, Level } from '../../common/types/domain.types';
 
-
-
-export class GenerateDto {
-  @IsMongoId() tagId!: string;
-  @IsOptional() @IsMongoId() courseId?: string;
-  @IsString() @Length(4, 300) learningOutcome!: string;
-  @IsIn(DIFFICULTIES) difficulty!: Level;
-  @IsInt() @Min(1) @Max(10) count!: number;
-}
+const trimText = ({ value }: TransformFnParams): unknown =>
+  typeof value === 'string' ? value.trim() : value;
 
 export class QuestionEditDto {
-  @IsString() @Length(4, 300) learningOutcome!: string;
+  @Transform(trimText) @IsString() @Length(4, 300) learningOutcome!: string;
   @IsIn(DIFFICULTIES) difficulty!: Level;
-  @IsString() @Length(8, 1200) stem!: string;
+  @Transform(trimText) @IsString() @Length(8, 1200) stem!: string;
   @IsArray()
   @ArrayMinSize(4)
   @ArrayMaxSize(4)
@@ -42,7 +35,11 @@ export class QuestionEditDto {
   @MaxLength(300, { each: true })
   options!: string[];
   @IsInt() @Min(0) @Max(3) answerIndex!: number;
-  @IsString() @Length(4, 1600) explanation!: string;
+  @Transform(trimText) @IsString() @Length(4, 1600) explanation!: string;
+}
+
+export class QuestionCreateDto extends QuestionEditDto {
+  @IsMongoId() tagId!: string;
 }
 
 export class QuizDto {

@@ -10,7 +10,6 @@ import { AdminUsersService } from '../admin/services/admin-users.service';
 import { AppModule } from '../app.module';
 import { AssessmentService } from '../assessment/services/assessment.service';
 import { AssessmentAnalyticsService } from '../assessment/services/assessment-analytics.service';
-import { QuestionGenerationService } from '../assessment/services/question-generation.service';
 import { AuthService } from '../auth/auth.service';
 import { ProfileOverviewService } from '../auth/services/profile-overview.service';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
@@ -139,7 +138,6 @@ describe('Nest feature/provider wiring', () => {
         ProfileOverviewService,
         AssessmentService,
         AssessmentAnalyticsService,
-        QuestionGenerationService,
         RecommendationService,
         LearningContextService,
         CourseCatalogService,

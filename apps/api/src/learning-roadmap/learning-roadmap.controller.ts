@@ -28,6 +28,12 @@ export class LearningRoadmapController {
   @Get() get(@CurrentUser() user: AuthUser) {
     return this.assistant.get(user);
   }
+  @Post('recommendations')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  recommend(@CurrentUser() user: AuthUser) {
+    return this.assistant.recommend(user);
+  }
   @Post('proposals')
   @HttpCode(200)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

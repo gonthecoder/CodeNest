@@ -181,7 +181,6 @@ export class AuthService {
       smtp: this.email.configured,
       sepay: sepayConfigured(),
       r2: this.storage.configured,
-      gemini: Boolean(process.env.GEMINI_API_KEY),
     };
   }
 
