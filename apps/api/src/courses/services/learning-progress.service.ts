@@ -241,14 +241,16 @@ export class LearningProgressService {
     lessonId: string,
     user: AuthUser,
     watchedSecondsInput: number,
+    videoDurationSeconds?: number,
   ) {
     const course = await this.accessibleCourse(courseId, user);
     const lesson = this.requireLesson(course, lessonId);
+    const durationSeconds = videoDurationSeconds ?? lesson.durationSeconds;
     const watchedSeconds = Math.max(
       0,
       Math.min(
         Math.floor(watchedSecondsInput),
-        lesson.durationSeconds || Math.floor(watchedSecondsInput),
+        durationSeconds || Math.floor(watchedSecondsInput),
       ),
     );
     const filter = {
@@ -257,8 +259,7 @@ export class LearningProgressService {
       lessonId: new Types.ObjectId(lessonId),
     };
     const autoComplete =
-      lesson.durationSeconds > 0 &&
-      watchedSeconds / lesson.durationSeconds >= 0.8;
+      durationSeconds > 0 && watchedSeconds / durationSeconds >= 0.8;
     const update = {
       $max: { watchedSeconds },
       $set: { ...filter, ...(autoComplete ? { completed: true } : {}) },

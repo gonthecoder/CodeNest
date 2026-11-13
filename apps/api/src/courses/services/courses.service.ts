@@ -12,9 +12,9 @@ import { NotificationType } from '../../notifications/types/notification.types';
 import { ObjectStorageService } from '../../storage/object-storage.service';
 import { CourseDto } from '../dto/course.dto';
 import { Course } from '../schemas/course.schema';
+import { CourseStudentReviewsService } from './course-student-reviews.service';
 import { EnrolmentService } from './enrolment.service';
 import { LearningProgressService } from './learning-progress.service';
-import { CourseStudentReviewsService } from './course-student-reviews.service';
 
 @Injectable()
 export class LearningService {

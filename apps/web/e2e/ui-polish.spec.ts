@@ -207,6 +207,27 @@ test('long learning content fits all target widths and mobile lesson choices ret
     `${api}/courses/polish-course/progress/current-lesson`,
     (route) => route.fulfill({ json: progress }),
   );
+  await page.route(
+    `${api}/courses/polish-course/lessons/*/progress`,
+    (route) => {
+      const { completed } = route.request().postDataJSON();
+      return route.fulfill({
+        json: {
+          ...progress,
+          progressPercentage: completed ? Math.round(100 / lessons.length) : 0,
+          completedLessonsCount: completed ? 1 : 0,
+          completedLessons: completed
+            ? [
+                {
+                  lessonId: lessons[0]._id,
+                  completedAt: new Date().toISOString(),
+                },
+              ]
+            : [],
+        },
+      });
+    },
+  );
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
     await page.goto('/courses/polish-course/learn');
@@ -227,6 +248,32 @@ test('long learning content fits all target widths and mobile lesson choices ret
     } else {
       await expect(toggle).toBeHidden();
       await expect(page.locator('.lesson-nav-list')).toBeVisible();
+    }
+    if (viewport.width === 1440) {
+      const completion = page.getByRole('checkbox', {
+        name: 'Lesson completed',
+      });
+      await completion.click();
+      const first = page.getByText('Lesson marked as completed.', {
+        exact: true,
+      });
+      await expect(first).toBeVisible();
+      await expect(completion).toBeChecked();
+      await completion.click();
+      const second = page.getByText('Lesson marked as incompleted.', {
+        exact: true,
+      });
+      await expect(second).toBeVisible();
+      await expect(completion).not.toBeChecked();
+      const firstBox = await first.boundingBox();
+      const secondBox = await second.boundingBox();
+      expect(firstBox).not.toBeNull();
+      expect(secondBox!.y).toBeGreaterThan(firstBox!.y + firstBox!.height);
+      const dismiss = page.getByRole('button', {
+        name: 'Dismiss success message',
+      });
+      await dismiss.first().click();
+      await dismiss.click();
     }
     const clipped = await page
       .locator('.lesson-layout, .lesson-nav, .lesson-content, .transcript-card')

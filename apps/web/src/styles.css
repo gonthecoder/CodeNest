@@ -977,6 +977,8 @@ svg {
 }
 .toast-region {
   position: fixed;
+  display: grid;
+  gap: 0.5rem;
   z-index: var(--z-toast);
   top: 1rem;
   right: 1rem;
@@ -1411,10 +1413,20 @@ svg {
   color: var(--color-primary);
   background: var(--color-primary-soft);
 }
-.lesson-completion-button {
-  width: fit-content;
+.lesson-completion-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   min-height: 44px;
   margin: 0.35rem 0 1rem;
+  cursor: pointer;
+}
+.lesson-completion-control input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: inherit;
 }
 .video-placeholder {
   min-height: 330px;

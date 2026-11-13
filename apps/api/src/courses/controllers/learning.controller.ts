@@ -109,6 +109,7 @@ export class LearningController {
       lessonId,
       user,
       dto.watchedSeconds,
+      dto.videoDurationSeconds,
     );
   }
   @ApiBearerAuth()

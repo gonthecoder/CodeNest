@@ -72,7 +72,7 @@ test.describe('student ratings and reviews', () => {
       await signIn(page, account);
       await page.goto(`/courses/${courseId}/learn`);
       await expect(
-        page.getByRole('button', { name: 'Mark as completed' }),
+        page.getByRole('checkbox', { name: 'Lesson completed' }),
       ).toBeVisible();
       await page.goto(`/courses/${courseId}`);
       const section = page.getByRole('region', {
@@ -135,7 +135,7 @@ test.describe('student ratings and reviews', () => {
 
       await page.goto(`/courses/${courseId}/learn`);
       await expect(
-        page.getByRole('button', { name: 'Mark as completed' }),
+        page.getByRole('checkbox', { name: 'Lesson completed' }),
       ).toBeVisible();
       await page.goto(`/courses/${courseId}`);
       await own.locator('.student-rating-input label').nth(3).click();

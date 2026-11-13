@@ -65,25 +65,21 @@ test.describe('role navigation', () => {
         .getByRole('heading', { name: 'Learning space' })
         .or(page.locator('.page-heading').getByText('Learning space')),
     ).toBeVisible();
-    const markComplete = page.getByRole('button', {
-      name: 'Mark as completed',
+    const completion = page.getByRole('checkbox', {
+      name: 'Lesson completed',
     });
-    const markIncomplete = page.getByRole('button', {
-      name: 'Mark as incomplete',
-    });
-    await expect(markComplete.or(markIncomplete)).toBeVisible();
-    if (await markComplete.isVisible()) {
+    await expect(completion).toBeVisible();
+    if (!(await completion.isChecked())) {
       const progressResponse = page.waitForResponse(
         (response) =>
           response.url().includes('/progress') &&
           response.request().method() === 'PATCH',
       );
-      await markComplete.click();
+      await completion.click();
       expect((await progressResponse).ok()).toBe(true);
-      await expect(markIncomplete).toBeVisible();
     }
     await page.reload();
-    await expect(markIncomplete).toBeVisible();
+    await expect(completion).toBeChecked();
   });
 
   test('tutor can open Studio but not Admin', async ({ page }) => {

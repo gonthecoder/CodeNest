@@ -6,12 +6,17 @@ import {
   Circle,
   PlayCircle,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
-import { Alert, Loading, Toast } from '../../components/ui/Feedback';
+import {
+  Alert,
+  Loading,
+  ToastMessage,
+  ToastRegion,
+} from '../../components/ui/Feedback';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { Course, CourseProgress } from '../../types/models';
 import { errorText } from '../../utils/format';
@@ -29,10 +34,14 @@ export function LearnCoursePage() {
   const [selectedLessonId, setSelectedLessonId] = useState('');
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const lessonToggle = useRef<HTMLButtonElement>(null);
-  const [message, setMessage] = useState<{
-    text: string;
-    tone: 'success' | 'error';
-  } | null>(null);
+  const [messages, setMessages] = useState<
+    { id: number; text: string; tone: 'success' | 'error' }[]
+  >([]);
+  const nextMessageId = useRef(0);
+  const showMessage = useCallback((text: string, tone: 'success' | 'error') => {
+    const message = { id: nextMessageId.current++, text, tone };
+    setMessages((pending) => [...pending, message]);
+  }, []);
   const lastSent = useRef<Record<string, number>>({});
   const lastCurrentSent = useRef('');
   const { data, isLoading, error, refetch, isFetching } = useQuery({
@@ -120,9 +129,9 @@ export function LearnCoursePage() {
       })
       .catch((caught) => {
         lastCurrentSent.current = '';
-        setMessage({ text: errorText(caught), tone: 'error' });
+        showMessage(errorText(caught), 'error');
       });
-  }, [id, queryClient, selected?._id, token, tracksProgress]);
+  }, [id, queryClient, selected?._id, showMessage, token, tracksProgress]);
 
   const {
     data: video,
@@ -204,16 +213,16 @@ export function LearnCoursePage() {
     onError: (caught, _variables, context) => {
       if (context?.previous)
         queryClient.setQueryData(['course-progress', id], context.previous);
-      setMessage({ text: errorText(caught), tone: 'error' });
+      showMessage(errorText(caught), 'error');
     },
     onSuccess: (progress, variables) => {
       queryClient.setQueryData(['course-progress', id], progress);
-      setMessage({
-        text: variables.value
+      showMessage(
+        variables.value
           ? 'Lesson marked as completed.'
-          : 'Lesson marked as incomplete.',
-        tone: 'success',
-      });
+          : 'Lesson marked as incompleted.',
+        'success',
+      );
     },
     onSettled: async () => {
       await Promise.all([
@@ -229,12 +238,25 @@ export function LearnCoursePage() {
 
   const saveProgress = async (
     lessonId: string,
-    seconds: number,
+    video: HTMLVideoElement,
     force = false,
   ) => {
     if (!tracksProgress) return;
-    const watchedSeconds = Math.max(0, Math.floor(seconds));
-    if (!force && watchedSeconds - (lastSent.current[lessonId] || 0) < 10)
+    const videoDurationSeconds =
+      Number.isFinite(video.duration) && video.duration > 0
+        ? Math.ceil(video.duration)
+        : undefined;
+    const watchedSeconds = Math.max(
+      0,
+      video.ended && videoDurationSeconds
+        ? videoDurationSeconds
+        : Math.floor(video.currentTime),
+    );
+    const lastWatched = lastSent.current[lessonId] || 0;
+    const threshold = videoDurationSeconds && videoDurationSeconds * 0.8;
+    const reachedThreshold =
+      threshold && lastWatched < threshold && watchedSeconds >= threshold;
+    if (!force && !reachedThreshold && watchedSeconds - lastWatched < 10)
       return;
     lastSent.current[lessonId] = watchedSeconds;
     try {
@@ -243,7 +265,7 @@ export function LearnCoursePage() {
         token,
         {
           method: 'POST',
-          body: JSON.stringify({ watchedSeconds }),
+          body: JSON.stringify({ watchedSeconds, videoDurationSeconds }),
         },
       );
       const previous = queryClient.getQueryData<CourseProgress>([
@@ -251,6 +273,15 @@ export function LearnCoursePage() {
         id,
       ]);
       queryClient.setQueryData(['course-progress', id], progress);
+      if (
+        previous &&
+        !previous.completedLessons.some(
+          (lesson) => lesson.lessonId === lessonId,
+        ) &&
+        progress.completedLessons.some((lesson) => lesson.lessonId === lessonId)
+      ) {
+        showMessage('Lesson marked as completed.', 'success');
+      }
       if (
         previous?.status !== progress.status ||
         previous?.completedLessonsCount !== progress.completedLessonsCount
@@ -268,14 +299,14 @@ export function LearnCoursePage() {
         queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
       ]);
     } catch (caught) {
-      setMessage({ text: errorText(caught), tone: 'error' });
+      showMessage(errorText(caught), 'error');
     }
   };
 
   const chooseLesson = (lessonId: string) => {
     setSelectedLessonId(lessonId);
     setSearchParams({ lesson: lessonId });
-    setMessage(null);
+    setMessages([]);
     setLessonsOpen(false);
     lessonToggle.current?.focus();
   };
@@ -323,11 +354,22 @@ export function LearnCoursePage() {
           </div>
         )}
       </div>
-      <Toast
-        message={message?.text || ''}
-        tone={message?.tone || 'success'}
-        onDismiss={() => setMessage(null)}
-      />
+      {messages.length > 0 && (
+        <ToastRegion>
+          {messages.map((message) => (
+            <ToastMessage
+              key={message.id}
+              message={message.text}
+              tone={message.tone}
+              onDismiss={() =>
+                setMessages((visible) =>
+                  visible.filter((item) => item.id !== message.id),
+                )
+              }
+            />
+          ))}
+        </ToastRegion>
+      )}
       <div className="lesson-layout">
         <aside
           className={lessonsOpen ? 'lesson-nav is-expanded' : 'lesson-nav'}
@@ -402,21 +444,18 @@ export function LearnCoursePage() {
                   controls
                   preload="metadata"
                   onTimeUpdate={(event) =>
-                    saveProgress(selected._id, event.currentTarget.currentTime)
+                    saveProgress(selected._id, event.currentTarget)
                   }
-                  onPause={(event) =>
-                    saveProgress(
-                      selected._id,
-                      event.currentTarget.currentTime,
-                      true,
-                    )
-                  }
+                  onPause={(event) => {
+                    if (!event.currentTarget.ended)
+                      void saveProgress(
+                        selected._id,
+                        event.currentTarget,
+                        true,
+                      );
+                  }}
                   onEnded={(event) =>
-                    saveProgress(
-                      selected._id,
-                      event.currentTarget.duration || selected.durationSeconds,
-                      true,
-                    )
+                    saveProgress(selected._id, event.currentTarget, true)
                   }
                 >
                   <source src={video.videoUrl} />
@@ -450,28 +489,20 @@ export function LearnCoursePage() {
                 <h2>{selected.title}</h2>
                 <p>{selected.description}</p>
                 {tracksProgress && (
-                  <button
-                    className="button secondary lesson-completion-button"
-                    type="button"
-                    disabled={completionMutation.isPending}
-                    onClick={() =>
-                      completionMutation.mutate({
-                        lessonId: selected._id,
-                        value: !completedLessonIds.has(selected._id),
-                      })
-                    }
-                  >
-                    {completedLessonIds.has(selected._id) ? (
-                      <Circle size={18} aria-hidden="true" />
-                    ) : (
-                      <CheckCircle2 size={18} aria-hidden="true" />
-                    )}
-                    {completionMutation.isPending
-                      ? 'Updating…'
-                      : completedLessonIds.has(selected._id)
-                        ? 'Mark as incomplete'
-                        : 'Mark as completed'}
-                  </button>
+                  <label className="lesson-completion-control">
+                    <input
+                      type="checkbox"
+                      checked={completedLessonIds.has(selected._id)}
+                      disabled={completionMutation.isPending}
+                      onChange={(event) =>
+                        completionMutation.mutate({
+                          lessonId: selected._id,
+                          value: event.currentTarget.checked,
+                        })
+                      }
+                    />
+                    <span>Lesson completed</span>
+                  </label>
                 )}
                 <details open>
                   <summary>Lesson transcript</summary>

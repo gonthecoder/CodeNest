@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -128,23 +129,26 @@ describe('LearnCoursePage progress controls', () => {
         if (
           path === '/courses/course-1/lessons/lesson-2/progress' &&
           init?.method === 'PATCH'
-        )
-          return mocks.completionFails
-            ? Promise.reject(new Error('Progress update failed.'))
-            : Promise.resolve({
-                ...initialProgress,
-                status: 'COMPLETED',
-                progressPercentage: 100,
-                completedLessonsCount: 2,
-                completedLessons: [
-                  ...initialProgress.completedLessons,
-                  {
-                    lessonId: 'lesson-2',
-                    completedAt: '2026-09-19T00:01:00.000Z',
-                  },
-                ],
+        ) {
+          if (mocks.completionFails)
+            return Promise.reject(new Error('Progress update failed.'));
+          if (init.body === JSON.stringify({ completed: false }))
+            return Promise.resolve(initialProgress);
+          return Promise.resolve({
+            ...initialProgress,
+            status: 'COMPLETED',
+            progressPercentage: 100,
+            completedLessonsCount: 2,
+            completedLessons: [
+              ...initialProgress.completedLessons,
+              {
+                lessonId: 'lesson-2',
                 completedAt: '2026-09-19T00:01:00.000Z',
-              });
+              },
+            ],
+            completedAt: '2026-09-19T00:01:00.000Z',
+          });
+        }
         return Promise.resolve(initialProgress);
       },
     );
@@ -188,15 +192,15 @@ describe('LearnCoursePage progress controls', () => {
       'Course progress unavailable.',
     );
     expect(
-      screen.queryByRole('button', { name: 'Mark as completed' }),
+      screen.queryByRole('checkbox', { name: 'Lesson completed' }),
     ).not.toBeInTheDocument();
     mocks.progressFails = false;
     await userEvent.click(
       screen.getByRole('button', { name: 'Retry learning space' }),
     );
     expect(
-      await screen.findByRole('button', {
-        name: /Mark as (completed|incomplete)/,
+      await screen.findByRole('checkbox', {
+        name: 'Lesson completed',
       }),
     ).toBeEnabled();
   });
@@ -207,7 +211,7 @@ describe('LearnCoursePage progress controls', () => {
     });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     renderPage(client);
-    await screen.findByRole('button', { name: 'Mark as completed' });
+    await screen.findByRole('checkbox', { name: 'Lesson completed' });
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({
         queryKey: ['learning-progress'],
@@ -217,7 +221,7 @@ describe('LearnCoursePage progress controls', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['tutor-analytics'] });
   });
 
-  it('marks a lesson completed and updates the course progress without reload', async () => {
+  it('checks and unchecks lesson completion without reloading', async () => {
     const user = userEvent.setup();
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -229,26 +233,53 @@ describe('LearnCoursePage progress controls', () => {
     client.setQueryData(historyKey, { pages: [] });
     renderPage(client);
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Mark as completed' }),
-    );
+    const completion = await screen.findByRole('checkbox', {
+      name: 'Lesson completed',
+    });
+    expect(completion).not.toBeChecked();
+    await user.click(completion);
 
-    expect(
-      await screen.findByRole('button', { name: 'Mark as incomplete' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Lesson marked as completed.',
-    );
+    const completedToast = await screen.findByRole('status');
+    expect(completedToast).toHaveTextContent('Lesson marked as completed.');
+    expect(completion).toBeChecked();
     expect(mocks.request).toHaveBeenCalledWith(
       '/courses/course-1/lessons/lesson-2/progress',
       'access-token',
-      expect.objectContaining({ method: 'PATCH' }),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ completed: true }),
+      }),
     );
     await waitFor(() =>
       expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
     );
     expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
     expect(client.getQueryData(roadmapKey)).toEqual(active);
+    await waitFor(() => expect(completion).toBeEnabled());
+    await user.click(completion);
+    await waitFor(() => expect(completion).toBeEnabled());
+    expect(completion).not.toBeChecked();
+    expect(completedToast).toBeVisible();
+    const toasts = await screen.findAllByRole('status');
+    expect(toasts).toHaveLength(2);
+    expect(toasts[0]).toBe(completedToast);
+    expect(toasts[1]).toHaveTextContent('Lesson marked as incompleted.');
+    expect(toasts[1]).toBeVisible();
+    await user.click(
+      within(toasts[1]).getByRole('button', {
+        name: 'Dismiss success message',
+      }),
+    );
+    expect(toasts[1]).not.toBeInTheDocument();
+    expect(completedToast).toBeVisible();
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/courses/course-1/lessons/lesson-2/progress',
+      'access-token',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ completed: false }),
+      }),
+    );
     expect(
       mocks.request.mock.calls.some(
         ([path]) =>
@@ -300,13 +331,20 @@ describe('LearnCoursePage progress controls', () => {
     renderPage(client);
     await waitFor(() => expect(document.querySelector('video')).not.toBeNull());
     const video = document.querySelector('video')!;
-    video.currentTime = 10;
+    Object.defineProperty(video, 'duration', { value: 40 });
+    video.currentTime = 30;
     fireEvent.timeUpdate(video);
     await waitFor(() =>
       expect(mocks.request).toHaveBeenCalledWith(
         '/courses/course-1/lessons/lesson-2/progress',
         'access-token',
-        { method: 'POST', body: JSON.stringify({ watchedSeconds: 10 }) },
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            watchedSeconds: 30,
+            videoDurationSeconds: 40,
+          }),
+        },
       ),
     );
     await waitFor(() =>
@@ -326,8 +364,22 @@ describe('LearnCoursePage progress controls', () => {
         { lessonId: 'lesson-2', completedAt: '2026-09-19T00:01:00.000Z' },
       ],
     };
-    video.currentTime = 80;
+    video.currentTime = 32;
     fireEvent.timeUpdate(video);
+    expect(
+      await screen.findByText('Lesson marked as completed.'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('checkbox', { name: 'Lesson completed' }),
+    ).toBeChecked();
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/courses/course-1/lessons/lesson-2/progress',
+      'access-token',
+      {
+        method: 'POST',
+        body: JSON.stringify({ watchedSeconds: 32, videoDurationSeconds: 40 }),
+      },
+    );
     await waitFor(() =>
       expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
     );
@@ -348,7 +400,7 @@ describe('LearnCoursePage progress controls', () => {
     renderPage();
 
     await user.click(
-      await screen.findByRole('button', { name: 'Mark as completed' }),
+      await screen.findByRole('checkbox', { name: 'Lesson completed' }),
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -356,8 +408,8 @@ describe('LearnCoursePage progress controls', () => {
     );
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Mark as completed' }),
-      ).toBeInTheDocument(),
+        screen.getByRole('checkbox', { name: 'Lesson completed' }),
+      ).not.toBeChecked(),
     );
   });
 
@@ -373,7 +425,7 @@ describe('LearnCoursePage progress controls', () => {
       renderPage();
 
       await user.click(
-        await screen.findByRole('button', { name: 'Mark as completed' }),
+        await screen.findByRole('checkbox', { name: 'Lesson completed' }),
       );
 
       expect(mocks.request).toHaveBeenCalledWith(
@@ -398,7 +450,7 @@ describe('LearnCoursePage progress controls', () => {
     await user.click(screen.getByRole('button', { name: /Functions/ }));
 
     expect(
-      screen.queryByRole('button', { name: 'Mark as completed' }),
+      screen.queryByRole('checkbox', { name: 'Lesson completed' }),
     ).not.toBeInTheDocument();
     expect(
       mocks.request.mock.calls.some(([path]) => path.includes('/progress')),

@@ -293,15 +293,10 @@ export async function checkLearningAdvisorUi({
     );
     await apiRequest(`/courses/${freeCourse._id}/enrol`, 'POST');
     await page.goto(origin + `/courses/${freeCourse._id}/learn`);
-    await expect(
-      page.getByRole('button', { name: 'Mark as completed', exact: true }),
-    ).toBeVisible();
-    await page
-      .getByRole('button', { name: 'Mark as completed', exact: true })
-      .click();
-    await expect(
-      page.getByRole('button', { name: 'Mark as incomplete', exact: true }),
-    ).toBeVisible();
+    const completion = page.getByRole('checkbox', { name: 'Lesson completed' });
+    await expect(completion).not.toBeChecked();
+    await completion.click();
+    await expect(completion).toBeChecked();
     await page.goto(origin + '/learning/advisor');
     await expect(
       page.getByText(

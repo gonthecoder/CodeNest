@@ -274,6 +274,24 @@ describe('LearningProgressService', () => {
     expect(upsert.$setOnInsert).toBeUndefined();
   });
 
+  it('uses the reported video duration when it differs from the lesson duration', async () => {
+    const recordWatchTime = (seconds: number) =>
+      service.updateWatchTime(
+        courseId.toString(),
+        lessonIds[0].toString(),
+        student,
+        seconds,
+        50,
+      );
+
+    expect(await recordWatchTime(39)).toMatchObject({
+      completedLessonsCount: 0,
+    });
+    expect(await recordWatchTime(40)).toMatchObject({
+      completedLessonsCount: 1,
+    });
+  });
+
   it('retries a concurrent first progress write after a duplicate-key race', async () => {
     lessonProgress.updateOne.mockImplementationOnce(async () => {
       const now = new Date();
