@@ -1,16 +1,19 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { FilterQuery, Model } from 'mongoose';
+import { User } from '../../auth/schemas/user.schema';
 import { AuthUser, assertOwner } from '../../common';
 import {
   CourseAccessDeniedException,
   CourseNotFoundException,
 } from '../../common/exceptions';
+import { escapeRegex } from '../../common/utils/escape-regex';
 import { Tag } from '../../database/schemas/tag.schema';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/types/notification.types';
 import { ObjectStorageService } from '../../storage/object-storage.service';
 import { CourseDto } from '../dto/course.dto';
+import { ListCoursesQueryDto } from '../dto/course-query.dto';
 import { Course } from '../schemas/course.schema';
 import { CourseStudentReviewsService } from './course-student-reviews.service';
 import { EnrolmentService } from './enrolment.service';
@@ -27,6 +30,7 @@ export class LearningService {
     private readonly progressTracking: LearningProgressService,
     private readonly courseEnrolments: EnrolmentService,
     private readonly studentReviews: CourseStudentReviewsService,
+    @InjectModel(User.name) private readonly users: Model<User>,
   ) {}
 
   private async validTags(tagIds: string[]) {
@@ -38,16 +42,68 @@ export class LearningService {
       throw new BadRequestException('Choose one or more active tags.');
   }
 
-  async list(query: { tag?: string; q?: string }) {
-    const filter: Record<string, unknown> = { status: 'published' };
+  async list(query: ListCoursesQueryDto) {
+    let filter: FilterQuery<Course> = { status: 'published' };
     if (query.tag) filter.tagIds = query.tag;
-    if (query.q) filter.$text = { $search: query.q };
+    if (query.price) filter.priceVnd = query.price === 'free' ? 0 : { $gt: 0 };
+    if (query.difficulty) filter.difficulty = query.difficulty;
+    const keyword = query.q?.trim();
+    const search = keyword ? new RegExp(escapeRegex(keyword), 'i') : undefined;
+    const [languageIds, matchingTagIds, matchingTutorIds] = await Promise.all([
+      query.language
+        ? this.tags.distinct('_id', { slug: query.language, active: true })
+        : [],
+      search
+        ? this.tags.distinct('_id', {
+            $or: [{ name: search }, { slug: search }],
+          })
+        : [],
+      search
+        ? this.users.distinct('_id', { role: 'tutor', displayName: search })
+        : [],
+    ]);
+    if (query.language) {
+      if (!languageIds.length) return [];
+      filter.tagIds = {
+        $all: [...languageIds, ...(query.tag ? [query.tag] : [])],
+      };
+    }
+    if (search) {
+      // shortcut: substring scans the catalogue, use a substring index if search slows down.
+      filter.$or = [
+        { title: search },
+        { tagIds: { $in: matchingTagIds } },
+        { tutorId: { $in: matchingTutorIds } },
+      ];
+    }
+    const { minRating } = query;
+    let summaries:
+      Awaited<ReturnType<CourseStudentReviewsService['summaries']>> | undefined;
+    if (minRating !== undefined) {
+      const candidateIds = await this.courses.distinct('_id', filter);
+      const candidateSummaries = await this.studentReviews.summaries(
+        candidateIds.map(String),
+      );
+      const ratedIds = candidateIds.filter((id) => {
+        const rating = candidateSummaries.get(String(id))?.averageRating;
+        return rating != null && rating >= minRating;
+      });
+      if (!ratedIds.length) return [];
+      filter = { ...filter, _id: { $in: ratedIds } };
+      summaries = candidateSummaries;
+    }
     const courses = await this.courses
       .find(filter)
       .populate('tutorId', 'displayName')
       .populate('tagIds', 'name slug')
       .sort({ createdAt: -1 });
-    const summaries = await this.studentReviews.summaries(
+    if (search) {
+      const startsWith = new RegExp(`^${search.source}`, 'i');
+      const rank = (title: string) =>
+        startsWith.test(title) ? 0 : search.test(title) ? 1 : 2;
+      courses.sort((a, b) => rank(a.title) - rank(b.title));
+    }
+    summaries ??= await this.studentReviews.summaries(
       courses.map((course) => course._id.toString()),
     );
     return courses.map((course) => ({

@@ -6,6 +6,8 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
 import { AuthUser, assertOwner, assertOwnerOrAdmin } from '../../common';
+import { escapeRegex } from '../../common/utils/escape-regex';
+import { PROGRAMMING_LANGUAGE_SLUGS } from '../../database/programming-languages';
 import { Tag } from '../../database/schemas/tag.schema';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/types/notification.types';
@@ -22,8 +24,6 @@ import { Question } from '../schemas/question.schema';
 import { Report } from '../schemas/report.schema';
 import { Vote } from '../schemas/vote.schema';
 
-
-
 @Injectable()
 export class CommunityService {
   constructor(
@@ -37,19 +37,32 @@ export class CommunityService {
   ) {}
 
   async listTags() {
-    return this.tags.find({ active: true }).sort({ name: 1 });
+    const tags = await this.tags
+      .find({ active: true })
+      .sort({ name: 1 })
+      .lean();
+    return tags.map((tag) => ({
+      ...tag,
+      isProgrammingLanguage: PROGRAMMING_LANGUAGE_SLUGS.includes(tag.slug),
+    }));
   }
 
   async list(query: ListQuery) {
     const page = Math.max(1, Number(query.page || 1));
     const filter: FilterQuery<Question> = { status: 'visible' };
     if (query.tag) filter.tagIds = new Types.ObjectId(query.tag);
-    if (query.q) filter.$text = { $search: query.q };
+    const keyword = query.q?.trim();
+    if (keyword) {
+      // shortcut: substring search scans visible questions, use a substring index if search slows down.
+      const search = new RegExp(escapeRegex(keyword), 'i');
+      const matchingTagIds = await this.tags.distinct('_id', { name: search });
+      filter.$or = [{ title: search }, { tagIds: { $in: matchingTagIds } }];
+    }
     if (query.sort === 'unanswered') filter.answerCount = 0;
     const sort: Record<string, 1 | -1> =
       query.sort === 'votes'
-        ? { voteScore: -1, createdAt: -1 }
-        : { createdAt: -1 };
+        ? { voteScore: -1, createdAt: -1, _id: -1 }
+        : { createdAt: -1, _id: -1 };
     const [items, total] = await Promise.all([
       this.questions
         .find(filter)

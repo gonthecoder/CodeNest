@@ -42,6 +42,7 @@ describe('LearningService course media cleanup', () => {
     progressTracking as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   const dto = {
     title: 'Secure course',

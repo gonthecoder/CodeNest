@@ -1,7 +1,13 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CourseDetailPage, CoursesPage } from './CoursePages';
 
@@ -60,7 +66,34 @@ function renderCourse() {
   );
 }
 
-describe('CourseDetailPage feedback', () => {
+function CatalogueHistory() {
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  return (
+    <>
+      <output aria-label="Current URL filters">{search}</output>
+      <button onClick={() => navigate(-1)}>Back</button>
+      <button onClick={() => navigate(1)}>Forward</button>
+    </>
+  );
+}
+
+function renderCatalogue(path = '/courses') {
+  return render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <MemoryRouter initialEntries={[path]}>
+        <CoursesPage />
+        <CatalogueHistory />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('Course pages', () => {
   afterEach(cleanup);
   beforeEach(() => {
     mocks.enrolmentError = false;
@@ -141,26 +174,115 @@ describe('CourseDetailPage feedback', () => {
           ? Promise.reject(new Error('Catalogue unavailable.'))
           : Promise.resolve([]),
     );
-    render(
-      <QueryClientProvider
-        client={
-          new QueryClient({ defaultOptions: { queries: { retry: false } } })
-        }
-      >
-        <MemoryRouter>
-          <CoursesPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    renderCatalogue();
+    expect(screen.getByText('Gathering your learning space')).toBeVisible();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Catalogue unavailable.',
     );
-    expect(screen.queryByText('No matching courses')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('No courses are available yet'),
+    ).not.toBeInTheDocument();
     failed = false;
     await userEvent.click(
       screen.getByRole('button', { name: 'Retry courses' }),
     );
-    expect(await screen.findByText('No matching courses')).toBeInTheDocument();
+    expect(
+      await screen.findByText('No courses are available yet'),
+    ).toBeInTheDocument();
+  });
+
+  it('waits for typing to settle and searches a single character with the selected topic', async () => {
+    const topic = { _id: 'topic-1', name: 'Programming' };
+    mocks.request.mockImplementation((path: string) => {
+      if (path === '/tags') return Promise.resolve([topic]);
+      if (path === '/courses?q=L&tag=topic-1') return Promise.resolve([course]);
+      return Promise.resolve([]);
+    });
+    renderCatalogue();
+    await screen.findByRole('option', { name: 'Programming' });
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Filter courses by topic' }),
+      topic._id,
+    );
+    const search = screen.getByRole('searchbox', { name: 'Search courses' });
+    fireEvent.change(search, { target: { value: 'C++' } });
+    fireEvent.change(search, { target: { value: ' L ' } });
+    expect(mocks.request.mock.calls.some(([path]) => path.includes('q='))).toBe(
+      false,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: course.title }),
+    ).toBeVisible();
+    expect(
+      mocks.request.mock.calls
+        .map(([path]) => path)
+        .filter((path) => path.includes('q=')),
+    ).toEqual(['/courses?q=L&tag=topic-1']);
+  });
+
+  it('restores linked filters, combines select changes immediately and clears all filters', async () => {
+    const user = userEvent.setup();
+    const initial =
+      'q=React&tag=react&language=javascript&price=free&difficulty=beginner&minRating=4';
+    const paid = initial.replace('price=free', 'price=paid');
+    mocks.request.mockImplementation((path: string) => {
+      if (path === '/tags')
+        return Promise.resolve([
+          { _id: 'react', name: 'React', slug: 'react' },
+          {
+            _id: 'javascript',
+            name: 'JavaScript',
+            slug: 'javascript',
+            isProgrammingLanguage: true,
+          },
+        ]);
+      return Promise.resolve(path === '/courses?' + paid ? [] : [course]);
+    });
+    renderCatalogue('/courses?' + initial);
+    const price = screen.getByRole('combobox', {
+      name: 'Filter courses by price',
+    });
+    const language = screen.getByRole('combobox', {
+      name: 'Filter courses by programming language',
+    });
+    const search = screen.getByRole('searchbox', { name: 'Search courses' });
+    expect(
+      await screen.findByRole('heading', { name: course.title }),
+    ).toBeVisible();
+    expect(search).toHaveValue('React');
+    expect(price).toHaveValue('free');
+    expect(language).toHaveValue('javascript');
+    expect(
+      screen.getByRole('combobox', { name: 'Filter courses by difficulty' }),
+    ).toHaveValue('beginner');
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Filter courses by minimum rating',
+      }),
+    ).toHaveValue('4');
+    await user.selectOptions(price, 'paid');
+    expect(
+      await screen.findByText('No courses match these filters'),
+    ).toBeVisible();
+    expect(mocks.request).toHaveBeenCalledWith('/courses?' + paid, undefined, {
+      signal: expect.any(AbortSignal),
+    });
+
+    fireEvent.change(search, { target: { value: 'Pending keyword' } });
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(price).toHaveValue('free');
+    expect(search).toHaveValue('React');
+    await user.click(screen.getByRole('button', { name: 'Forward' }));
+    expect(price).toHaveValue('paid');
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search).toHaveValue('');
+    for (const select of screen.getAllByRole('combobox'))
+      expect(select).toHaveValue('');
+    expect(screen.getByLabelText('Current URL filters')).toBeEmptyDOMElement();
+    expect(
+      await screen.findByRole('heading', { name: course.title }),
+    ).toBeVisible();
   });
 
   it('shows failed enrolment as a red error toast', async () => {

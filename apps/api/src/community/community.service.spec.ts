@@ -9,6 +9,63 @@ import { JwtAuthGuard } from '../common';
 import { CommunityController } from './controllers/community.controller';
 import { CommunityService } from './services/community.service';
 
+describe('CommunityService question search', () => {
+  it('matches literal text in the title or a topic name while applying filters and pagination', async () => {
+    const selectedTopic = new Types.ObjectId();
+    const matchingTopic = new Types.ObjectId();
+    const tags = { distinct: jest.fn().mockResolvedValue([matchingTopic]) };
+    const query = {
+      populate: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockResolvedValue([]),
+    };
+    const questions = {
+      find: jest.fn().mockReturnValue(query),
+      countDocuments: jest.fn().mockResolvedValue(13),
+    };
+    const service = new CommunityService(
+      questions as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      tags as never,
+      {} as never,
+    );
+
+    await expect(
+      service.list({
+        q: '  C++  ',
+        tag: selectedTopic.toString(),
+        sort: 'unanswered',
+        page: 2,
+      }),
+    ).resolves.toMatchObject({ page: 2, pageCount: 2, total: 13 });
+    expect(tags.distinct).toHaveBeenCalledWith('_id', { name: /C\+\+/i });
+    const filter = {
+      status: 'visible',
+      tagIds: selectedTopic,
+      answerCount: 0,
+      $or: [{ title: /C\+\+/i }, { tagIds: { $in: [matchingTopic] } }],
+    };
+    expect(questions.find).toHaveBeenCalledWith(filter);
+    expect(questions.countDocuments).toHaveBeenCalledWith(filter);
+    expect(query.skip).toHaveBeenCalledWith(12);
+    expect(query.limit).toHaveBeenCalledWith(12);
+    expect(query.sort).toHaveBeenLastCalledWith({ createdAt: -1, _id: -1 });
+
+    await service.list({ sort: 'votes' });
+    expect(query.sort).toHaveBeenLastCalledWith({
+      voteScore: -1,
+      createdAt: -1,
+      _id: -1,
+    });
+    await service.list({});
+    expect(query.sort).toHaveBeenLastCalledWith({ createdAt: -1, _id: -1 });
+  });
+});
+
 describe('CommunityService persisted personal votes', () => {
   const questionId = new Types.ObjectId();
   const answerId = new Types.ObjectId();

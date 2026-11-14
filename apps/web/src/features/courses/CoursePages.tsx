@@ -12,21 +12,27 @@ import {
   Loading,
   Toast,
 } from '../../components/ui/Feedback';
-import type { Course, MyLearningProgress, Tag } from '../../types/models';
+import { useSearchFilters } from '../../hooks/useSearchFilters';
+import type { Course, MyLearningProgress } from '../../types/models';
 import { errorText, formatPrice } from '../../utils/format';
 import { CourseRating } from './CourseRating';
 import { CourseStudentReviews } from './CourseStudentReviews';
 
 export function CoursesPage() {
-  const [search, setSearch] = useState('');
-  const [tag, setTag] = useState('');
-  const { data: tags = [] } = useQuery({
-    queryKey: ['tags'],
-    queryFn: () => request<Tag[]>('/tags'),
-  });
-  const params = new URLSearchParams({
-    ...(search ? { q: search } : {}),
+  const { params, tags, q, search, setSearch, setFilter, clearFilters } =
+    useSearchFilters();
+  const tag = params.get('tag') || '';
+  const language = params.get('language') || '';
+  const price = params.get('price') || '';
+  const difficulty = params.get('difficulty') || '';
+  const minRating = params.get('minRating') || '';
+  const filters = new URLSearchParams({
+    ...(q ? { q } : {}),
     ...(tag ? { tag } : {}),
+    ...(language ? { language } : {}),
+    ...(price ? { price } : {}),
+    ...(difficulty ? { difficulty } : {}),
+    ...(minRating ? { minRating } : {}),
   });
   const {
     data: courses = [],
@@ -35,9 +41,15 @@ export function CoursesPage() {
     refetch,
     isFetching,
   } = useQuery({
-    queryKey: ['courses', search, tag],
-    queryFn: () =>
-      request<Course[]>(`/courses${params.size ? `?${params}` : ''}`),
+    queryKey: ['courses', filters.toString()],
+    queryFn: ({ signal }) =>
+      request<Course[]>(
+        `/courses${filters.size ? `?${filters}` : ''}`,
+        undefined,
+        {
+          signal,
+        },
+      ),
   });
   return (
     <Page>
@@ -51,16 +63,18 @@ export function CoursesPage() {
           </p>
         </div>
       </div>
-      <div className="filter-bar">
+      <div className="filter-bar catalogue-filters">
         <input
+          type="search"
           value={search}
+          maxLength={160}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by skill or course title"
+          placeholder="Search courses, topics or tutors"
           aria-label="Search courses"
         />
         <select
           value={tag}
-          onChange={(event) => setTag(event.target.value)}
+          onChange={(event) => setFilter('tag', event.target.value)}
           aria-label="Filter courses by topic"
         >
           <option value="">All topics</option>
@@ -70,6 +84,60 @@ export function CoursesPage() {
             </option>
           ))}
         </select>
+        <select
+          value={language}
+          onChange={(event) => setFilter('language', event.target.value)}
+          aria-label="Filter courses by programming language"
+        >
+          <option value="">All languages</option>
+          {tags
+            .filter((tag) => tag.isProgrammingLanguage)
+            .map((tag) => (
+              <option key={tag._id} value={tag.slug}>
+                {tag.name}
+              </option>
+            ))}
+        </select>
+        <select
+          value={price}
+          onChange={(event) => setFilter('price', event.target.value)}
+          aria-label="Filter courses by price"
+        >
+          <option value="">All prices</option>
+          <option value="free">Free</option>
+          <option value="paid">Paid</option>
+        </select>
+        <select
+          value={difficulty}
+          onChange={(event) => setFilter('difficulty', event.target.value)}
+          aria-label="Filter courses by difficulty"
+        >
+          <option value="">All levels</option>
+          <option value="beginner">Beginner</option>
+          <option value="intermediate">Intermediate</option>
+          <option value="advanced">Advanced</option>
+        </select>
+        <select
+          value={minRating}
+          onChange={(event) => setFilter('minRating', event.target.value)}
+          aria-label="Filter courses by minimum rating"
+        >
+          <option value="">All ratings</option>
+          {[4, 3, 2, 1].map((rating) => (
+            <option key={rating} value={rating}>
+              {rating}★ &amp; up
+            </option>
+          ))}
+        </select>
+        {filters.size > 0 && (
+          <button
+            className="button secondary small catalogue-clear"
+            type="button"
+            onClick={clearFilters}
+          >
+            Clear filters
+          </button>
+        )}
       </div>
       {error ? (
         <>
@@ -99,23 +167,15 @@ export function CoursesPage() {
             {courses.length === 0 && (
               <EmptyState
                 icon={<BookOpen />}
-                title="No matching courses"
-                action={
-                  search || tag ? (
-                    <button
-                      className="button secondary"
-                      type="button"
-                      onClick={() => {
-                        setSearch('');
-                        setTag('');
-                      }}
-                    >
-                      Clear filters
-                    </button>
-                  ) : undefined
+                title={
+                  filters.size
+                    ? 'No courses match these filters'
+                    : 'No courses are available yet'
                 }
               >
-                Try another search term or browse the full catalogue.
+                {filters.size
+                  ? 'Try another search term or clear the filters.'
+                  : undefined}
               </EmptyState>
             )}
           </div>

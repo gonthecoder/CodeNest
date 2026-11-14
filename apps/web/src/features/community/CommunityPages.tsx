@@ -13,6 +13,7 @@ import { AuthorProfileLink, TagPills } from '../../components/content/Content';
 import { Page } from '../../components/layout/AppShell';
 import { ProtectedRoute } from '../../components/routing/ProtectedRoute';
 import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import { useSearchFilters } from '../../hooks/useSearchFilters';
 import type { Question, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { QuestionTopics } from './QuestionTopics';
@@ -25,23 +26,27 @@ type QuestionPage = {
 };
 
 export function QuestionsPage() {
-  const [search, setSearch] = useState('');
-  const [tag, setTag] = useState('');
-  const [sort, setSort] = useState<'newest' | 'votes' | 'unanswered'>('newest');
-  const [page, setPage] = useState(1);
-  const { data: tags = [] } = useQuery({
-    queryKey: ['tags'],
-    queryFn: () => request<Tag[]>('/tags'),
-  });
-  const params = new URLSearchParams({
-    ...(search ? { q: search } : {}),
+  const { params, tags, q, search, setSearch, setFilter } = useSearchFilters();
+  const tag = params.get('tag') || '';
+  const order = params.get('sort');
+  const sort = order === 'votes' || order === 'unanswered' ? order : 'newest';
+  const requestedPage = Number(params.get('page'));
+  const page =
+    Number.isInteger(requestedPage) &&
+    requestedPage >= 1 &&
+    requestedPage <= 1000
+      ? requestedPage
+      : 1;
+  const filters = new URLSearchParams({
+    ...(q ? { q } : {}),
     ...(tag ? { tag } : {}),
     sort,
     page: String(page),
   });
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ['questions', search, tag, sort, page],
-    queryFn: () => request<QuestionPage>(`/questions?${params}`),
+    queryKey: ['questions', q, tag, sort, page],
+    queryFn: ({ signal }) =>
+      request<QuestionPage>(`/questions?${filters}`, undefined, { signal }),
   });
 
   return (
@@ -50,10 +55,7 @@ export function QuestionsPage() {
         <div>
           <p className="eyebrow">Community</p>
           <h1>Programming questions, explained</h1>
-          <p>
-            Search focused questions and answers from fellow learners and
-            tutors.
-          </p>
+          <p>Browse discussions from fellow learners and tutors.</p>
         </div>
         <Link className="button" to="/questions/ask">
           <Plus size={18} aria-hidden="true" /> Ask a question
@@ -61,20 +63,16 @@ export function QuestionsPage() {
       </div>
       <div className="filter-bar community-filters">
         <input
+          type="search"
           value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-          placeholder="Search by title or detail"
+          maxLength={160}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search by question title or topic"
           aria-label="Search questions"
         />
         <select
           value={tag}
-          onChange={(event) => {
-            setTag(event.target.value);
-            setPage(1);
-          }}
+          onChange={(event) => setFilter('tag', event.target.value)}
           aria-label="Filter by topic"
         >
           <option value="">All topics</option>
@@ -86,14 +84,16 @@ export function QuestionsPage() {
         </select>
         <select
           value={sort}
-          onChange={(event) => {
-            setSort(event.target.value as typeof sort);
-            setPage(1);
-          }}
+          onChange={(event) =>
+            setFilter(
+              'sort',
+              event.target.value === 'newest' ? '' : event.target.value,
+            )
+          }
           aria-label="Sort questions"
         >
           <option value="newest">Newest</option>
-          <option value="votes">Top voted</option>
+          <option value="votes">Popular</option>
           <option value="unanswered">Unanswered</option>
         </select>
       </div>
@@ -136,12 +136,17 @@ export function QuestionsPage() {
               </EmptyState>
             )}
           </div>
-          {(data?.pageCount || 1) > 1 && (
+          {(page > 1 || (data?.pageCount || 1) > 1) && (
             <nav className="pagination" aria-label="Question pages">
               <button
                 className="button secondary small"
                 disabled={page <= 1}
-                onClick={() => setPage((value) => value - 1)}
+                onClick={() =>
+                  setFilter(
+                    'page',
+                    String(Math.min(page - 1, data?.pageCount || 1)),
+                  )
+                }
               >
                 <ArrowLeft size={16} aria-hidden="true" /> Previous
               </button>
@@ -150,8 +155,8 @@ export function QuestionsPage() {
               </span>
               <button
                 className="button secondary small"
-                disabled={page >= (data?.pageCount || 1)}
-                onClick={() => setPage((value) => value + 1)}
+                disabled={page >= Math.min(data?.pageCount || 1, 1000)}
+                onClick={() => setFilter('page', String(page + 1))}
               >
                 Next <ArrowRight size={16} aria-hidden="true" />
               </button>

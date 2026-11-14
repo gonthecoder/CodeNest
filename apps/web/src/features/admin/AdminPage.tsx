@@ -69,6 +69,8 @@ export function AdminPage() {
     try {
       await work();
       await queryClient.invalidateQueries({ queryKey });
+      if (queryKey[0] === 'admin-tags')
+        await queryClient.invalidateQueries({ queryKey: ['tags'] });
       setMessage(success);
       return true;
     } catch (caught) {

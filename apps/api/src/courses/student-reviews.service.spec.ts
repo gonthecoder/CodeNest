@@ -446,6 +446,7 @@ describe('CourseStudentReviewsService', () => {
       {} as never,
       {} as never,
       summaries as never,
+      {} as never,
     );
     expect(await learning.list({})).toEqual([
       { _id: courseId, title: 'Course', averageRating: 4, reviewCount: 3 },

@@ -4,6 +4,7 @@ export type Tag = {
   slug: string;
   description: string;
   active?: boolean;
+  isProgrammingLanguage?: boolean;
 };
 export type Author = {
   _id: string;

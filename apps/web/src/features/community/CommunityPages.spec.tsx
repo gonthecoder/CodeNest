@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -21,14 +27,14 @@ vi.mock('../../components/layout/AppShell', () => ({
   ),
 }));
 
-function renderPage(element: React.ReactNode) {
+function renderPage(element: React.ReactNode, path = '/questions') {
   return render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <MemoryRouter>{element}</MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -105,6 +111,74 @@ describe('community feedback states', () => {
     expect(
       await screen.findByText('No matching questions'),
     ).toBeInTheDocument();
+  });
+
+  it('debounces a single-character search and resets to page one', async () => {
+    mocks.request.mockImplementation((path: string) => {
+      if (path === '/tags') return Promise.resolve([]);
+      const params = new URLSearchParams(path.split('?')[1]);
+      return Promise.resolve({
+        items: [],
+        total: 13,
+        page: Number(params.get('page')),
+        pageCount: 2,
+      });
+    });
+    renderPage(<QuestionsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('Page 2 of 2')).toBeVisible();
+
+    const search = screen.getByRole('searchbox', { name: 'Search questions' });
+    fireEvent.change(search, { target: { value: 'C++' } });
+    fireEvent.change(search, { target: { value: ' L ' } });
+    expect(mocks.request.mock.calls.at(-1)?.[0]).toBe(
+      '/questions?sort=newest&page=2',
+    );
+    await waitFor(() =>
+      expect(mocks.request.mock.calls.at(-1)?.[0]).toBe(
+        '/questions?q=L&sort=newest&page=1',
+      ),
+    );
+    expect(
+      mocks.request.mock.calls
+        .map(([path]) => path)
+        .filter((path) => path.includes('q=')),
+    ).toEqual(['/questions?q=L&sort=newest&page=1']);
+  });
+
+  it('restores a shared Popular page and resets pagination when the topic or sort changes', async () => {
+    const user = userEvent.setup();
+    mocks.request.mockImplementation((path: string) => {
+      if (path === '/tags')
+        return Promise.resolve([
+          { _id: 'react', name: 'React', slug: 'react' },
+        ]);
+      const params = new URLSearchParams(path.split('?')[1]);
+      return Promise.resolve({
+        items: [],
+        total: 13,
+        page: Number(params.get('page')),
+        pageCount: 2,
+      });
+    });
+    renderPage(<QuestionsPage />, '/questions?q=state&sort=votes&page=2');
+    expect(await screen.findByText('Page 2 of 2')).toBeVisible();
+    expect(
+      screen.getByRole('searchbox', { name: 'Search questions' }),
+    ).toHaveValue('state');
+    const sort = screen.getByRole('combobox', { name: 'Sort questions' });
+    expect(sort).toHaveDisplayValue('Popular');
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Filter by topic' }),
+      'react',
+    );
+    expect(await screen.findByText('Page 1 of 2')).toBeVisible();
+    await user.selectOptions(sort, 'unanswered');
+    await waitFor(() =>
+      expect(mocks.request.mock.calls.at(-1)?.[0]).toBe(
+        '/questions?q=state&tag=react&sort=unanswered&page=1',
+      ),
+    );
   });
 });
 

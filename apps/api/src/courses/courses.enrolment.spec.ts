@@ -43,6 +43,7 @@ describe('LearningService free enrolment notifications', () => {
     {} as never,
     enrolmentService,
     {} as never,
+    {} as never,
   );
   const student = {
     id: studentId.toString(),

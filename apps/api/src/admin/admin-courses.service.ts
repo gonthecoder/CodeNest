@@ -9,7 +9,7 @@ import { type CourseStatus } from '../courses/types/course-status';
 import { confirmedSandboxPayment } from '../courses/utils/sandbox-payment-revenue';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/types/notification.types';
-import { escapeRegex } from './admin.utils';
+import { escapeRegex } from '../common/utils/escape-regex';
 import { ListAdminCoursesQueryDto } from './dto/admin-courses.dto';
 
 type CourseDocument = HydratedDocument<Course>;

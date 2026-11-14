@@ -9838,6 +9838,10 @@ exports[`Architecture contracts captured before file movement preserves every DT
   },
   {
     "defaults": {
+      "difficulty": undefined,
+      "language": undefined,
+      "minRating": undefined,
+      "price": undefined,
       "q": undefined,
       "tag": undefined,
     },
@@ -9882,6 +9886,109 @@ exports[`Architecture contracts captured before file movement preserves every DT
         "each": false,
         "name": "isOptional",
         "property": "q",
+        "type": "conditionalValidation",
+      },
+      {
+        "constraints": [
+          [
+            "free",
+            "paid",
+          ],
+        ],
+        "each": false,
+        "name": "isIn",
+        "property": "price",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (object, value) => { return object[propertyName] !== null && object[propertyName] !== undefined; }]",
+        ],
+        "each": false,
+        "name": "isOptional",
+        "property": "price",
+        "type": "conditionalValidation",
+      },
+      {
+        "constraints": [
+          [
+            "beginner",
+            "intermediate",
+            "advanced",
+          ],
+        ],
+        "each": false,
+        "name": "isIn",
+        "property": "difficulty",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (object, value) => { return object[propertyName] !== null && object[propertyName] !== undefined; }]",
+        ],
+        "each": false,
+        "name": "isOptional",
+        "property": "difficulty",
+        "type": "conditionalValidation",
+      },
+      {
+        "constraints": [
+          [
+            "c",
+            "c#",
+            "c++",
+            "csharp",
+            "c-sharp",
+            "cpp",
+            "c-plus-plus",
+            "go",
+            "java",
+            "javascript",
+            "kotlin",
+            "php",
+            "python",
+            "ruby",
+            "rust",
+            "sql",
+            "swift",
+            "typescript",
+          ],
+        ],
+        "each": false,
+        "name": "isIn",
+        "property": "language",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (object, value) => { return object[propertyName] !== null && object[propertyName] !== undefined; }]",
+        ],
+        "each": false,
+        "name": "isOptional",
+        "property": "language",
+        "type": "conditionalValidation",
+      },
+      {
+        "constraints": [
+          [
+            1,
+            2,
+            3,
+            4,
+          ],
+        ],
+        "each": false,
+        "name": "isIn",
+        "property": "minRating",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (object, value) => { return object[propertyName] !== null && object[propertyName] !== undefined; }]",
+        ],
+        "each": false,
+        "name": "isOptional",
+        "property": "minRating",
         "type": "conditionalValidation",
       },
     ],
@@ -10671,6 +10778,7 @@ exports[`Architecture contracts captured before file movement preserves every DT
   },
   {
     "defaults": {
+      "videoDurationSeconds": undefined,
       "watchedSeconds": undefined,
     },
     "name": "ProgressDto",
@@ -10690,6 +10798,31 @@ exports[`Architecture contracts captured before file movement preserves every DT
         "name": "isInt",
         "property": "watchedSeconds",
         "type": "customValidation",
+      },
+      {
+        "constraints": [
+          1,
+        ],
+        "each": false,
+        "name": "min",
+        "property": "videoDurationSeconds",
+        "type": "customValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isInt",
+        "property": "videoDurationSeconds",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (object, value) => { return object[propertyName] !== null && object[propertyName] !== undefined; }]",
+        ],
+        "each": false,
+        "name": "isOptional",
+        "property": "videoDurationSeconds",
+        "type": "conditionalValidation",
       },
     ],
   },
