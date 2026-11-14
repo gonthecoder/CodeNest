@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,6 +42,25 @@ function RefreshProbe() {
     <>
       <span>{user?.displayName || 'signed-out'}</span>
       <button onClick={() => refresh().catch(() => undefined)}>refresh</button>
+    </>
+  );
+}
+
+function ProfileSessionProbe({ nextUser }: { nextUser: User }) {
+  const { user, token, refresh, setSession, signOut, updateProfile } =
+    useAuth();
+  return (
+    <>
+      <span>
+        {user ? `${user.displayName}: ${user.skillLevel}` : 'signed-out'}
+      </span>
+      <button onClick={() => void updateProfile({ skillLevel: 'advanced' })}>
+        save level
+      </button>
+      <button onClick={() => setSession('next-token', nextUser)}>switch</button>
+      <button onClick={() => void signOut()}>sign out</button>
+      <button onClick={() => void refresh()}>refresh</button>
+      <span>{token}</span>
     </>
   );
 }
@@ -166,6 +185,92 @@ describe('AuthProvider session isolation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
 
     await screen.findByText('signed-out');
+  });
+
+  it.each(['same session', 'switch', 'sign out'] as const)(
+    'applies a pending profile response only to the session that saved it (%s)',
+    async (action) => {
+      let finish!: (user: User) => void;
+      const pending = new Promise<User>((resolve) => {
+        finish = resolve;
+      });
+      mockedRequest.mockImplementation(async (path, _token, init) => {
+        if (path === '/me')
+          return init?.method === 'PATCH' ? pending : firstUser;
+        if (path === '/auth/refresh')
+          return { accessToken: 'token', user: firstUser };
+        if (path === '/auth/logout') return {};
+        throw new Error(`Unexpected request: ${path}`);
+      });
+      const nextUser = {
+        ...firstUser,
+        id: 'user-2',
+        displayName: 'Second User',
+      };
+      const client = new QueryClient();
+      render(
+        <QueryClientProvider client={client}>
+          <AuthProvider>
+            <ProfileSessionProbe nextUser={nextUser} />
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+      await screen.findByText('First User: beginner');
+      await userEvent.click(screen.getByRole('button', { name: 'save level' }));
+      expect(mockedRequest).toHaveBeenCalledWith('/me', 'token', {
+        method: 'PATCH',
+        body: JSON.stringify({ skillLevel: 'advanced' }),
+      });
+      if (action !== 'same session')
+        await userEvent.click(screen.getByRole('button', { name: action }));
+      const key = [
+        'recommendations',
+        action === 'switch' ? nextUser.id : firstUser.id,
+      ];
+      const currentCache = { items: [] };
+      if (action !== 'sign out') client.setQueryData(key, currentCache);
+      await act(async () => finish({ ...firstUser, skillLevel: 'advanced' }));
+      const expected = {
+        'same session': 'First User: advanced',
+        switch: 'Second User: beginner',
+        'sign out': 'signed-out',
+      }[action];
+      expect(screen.getByText(expected)).toBeVisible();
+      expect(client.getQueryData(key)).toEqual(
+        action === 'sign out' ? undefined : currentCache,
+      );
+    },
+  );
+
+  it('keeps a saved level when an overlapping refresh returns an older profile', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <ProfileSessionProbe nextUser={firstUser} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('First User: beginner');
+    let finishRefresh!: (user: User) => void;
+    const delayedProfile = new Promise<User>((resolve) => {
+      finishRefresh = resolve;
+    });
+    mockedRequest.mockImplementation(async (path, _token, init) => {
+      if (path === '/auth/refresh')
+        return { accessToken: 'renewed-token', user: firstUser };
+      if (path === '/me' && init?.method === 'PATCH')
+        return { ...firstUser, skillLevel: 'advanced' };
+      return delayedProfile;
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'refresh' }));
+    await waitFor(() =>
+      expect(mockedRequest).toHaveBeenCalledWith('/me', 'renewed-token'),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'save level' }));
+    await screen.findByText('First User: advanced');
+    await act(async () => finishRefresh(firstUser));
+    expect(await screen.findByText('renewed-token')).toBeVisible();
+    expect(screen.getByText('First User: advanced')).toBeVisible();
   });
 
   it('keeps the current session during a transient refresh failure', async () => {

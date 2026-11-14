@@ -81,7 +81,11 @@ export class AuthController {
     @Query() query: GoogleStartDto,
     @Res() response: Response,
   ) {
-    return this.auth.googleStart(response, query.requestedRole || 'student');
+    return this.auth.googleStart(
+      response,
+      query.requestedRole,
+      query.skillLevel,
+    );
   }
   @Get('google/callback') callback(
     @Query('code') code: string | undefined,

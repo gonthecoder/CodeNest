@@ -13,7 +13,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProfilePage } from './ProfilePage';
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), setSession: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  request: vi.fn(),
+  setSession: vi.fn(),
+  updateProfile: vi.fn(),
+}));
 const tag = {
   _id: 'subject-1',
   name: 'TypeScript',
@@ -56,7 +60,12 @@ const overview = {
 
 vi.mock('../../api', () => ({ request: mocks.request }));
 vi.mock('../../auth', () => ({
-  useAuth: () => ({ user, token: 'token', setSession: mocks.setSession }),
+  useAuth: () => ({
+    user,
+    token: 'token',
+    setSession: mocks.setSession,
+    updateProfile: mocks.updateProfile,
+  }),
 }));
 vi.mock('../../components/layout/AppShell', () => ({
   Page: ({ children }: { children: ReactNode }) => <main>{children}</main>,
@@ -85,6 +94,12 @@ describe('profile feedback and recovery', () => {
     vi.clearAllMocks();
     mocks.request.mockImplementation(async (path: string) =>
       path === '/tags' ? [tag] : overview,
+    );
+    mocks.updateProfile.mockImplementation((fields) =>
+      mocks.request('/me', 'token', {
+        method: 'PATCH',
+        body: JSON.stringify(fields),
+      }),
     );
   });
   afterEach(cleanup);
@@ -252,16 +267,31 @@ describe('profile feedback and recovery', () => {
         },
       );
       const client = renderProfile();
+      const recommendationKey = ['recommendations', user.id];
+      const otherRecommendationKey = ['recommendations', 'other-user'];
       const roadmapKey = ['learning-roadmap', user.id];
       const historyKey = ['learning-chat', user.id, 'conversation-1'];
+      const progressKey = ['learning-progress', user.id];
       const active = { active: { id: 'accepted-plan', version: 1 } };
+      client.setQueryData(recommendationKey, []);
+      client.setQueryData(otherRecommendationKey, []);
       client.setQueryData(roadmapKey, active);
       client.setQueryData(historyKey, { pages: [] });
+      client.setQueryData(progressKey, { completed: 8 });
       if (change === 'level') {
-        await userEvent.selectOptions(
-          await screen.findByLabelText('Current confidence'),
-          'intermediate',
-        );
+        const level = await screen.findByRole('combobox', {
+          name: 'Self-reported programming level',
+        });
+        expect(level).toHaveValue('beginner');
+        expect(
+          screen.getByText('Assessed skill level: Not assessed yet'),
+        ).toBeVisible();
+        expect(
+          screen.getByText(
+            'Your assessed skill levels will appear here when skill assessments become available.',
+          ),
+        ).toBeVisible();
+        await userEvent.selectOptions(level, 'intermediate');
         await userEvent.click(
           screen.getByRole('button', { name: 'Save academic profile' }),
         );
@@ -277,6 +307,16 @@ describe('profile feedback and recovery', () => {
         expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
       );
       expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
+      expect(client.getQueryState(recommendationKey)?.isInvalidated).toBe(true);
+      if (change === 'level') {
+        expect(
+          client.getQueryState(otherRecommendationKey)?.isInvalidated,
+        ).toBe(false);
+        expect(client.getQueryState(progressKey)?.isInvalidated).toBe(false);
+        expect(
+          await screen.findByText('Academic profile updated.'),
+        ).toBeVisible();
+      }
       expect(client.getQueryData(roadmapKey)).toEqual(active);
       expect(
         mocks.request.mock.calls.some(
@@ -297,6 +337,32 @@ describe('profile feedback and recovery', () => {
       );
     },
   );
+
+  it('preserves the saved level and relevant caches when the academic update fails', async () => {
+    mocks.updateProfile.mockRejectedValueOnce(new Error('Save unavailable'));
+    const client = renderProfile();
+    const recommendationKey = ['recommendations', user.id];
+    const roadmapKey = ['learning-roadmap', user.id];
+    client.setQueryData(recommendationKey, []);
+    client.setQueryData(roadmapKey, { active: 'Existing plan' });
+
+    await userEvent.selectOptions(
+      await screen.findByRole('combobox', {
+        name: 'Self-reported programming level',
+      }),
+      'advanced',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Save academic profile' }),
+    );
+    expect(await screen.findByText('Save unavailable')).toBeVisible();
+    expect(
+      screen.queryByText('Academic profile updated.'),
+    ).not.toBeInTheDocument();
+    expect(client.getQueryState(recommendationKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(false);
+    expect(mocks.setSession).not.toHaveBeenCalled();
+  });
 
   it.each([
     ['assessments', 'Clear assessments'],

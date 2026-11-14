@@ -33,4 +33,6 @@ export class GoogleStartDto {
   @IsOptional()
   @IsIn(['student', 'tutor'])
   requestedRole?: 'student' | 'tutor';
+
+  @IsOptional() @IsIn(DIFFICULTIES) skillLevel?: Level;
 }

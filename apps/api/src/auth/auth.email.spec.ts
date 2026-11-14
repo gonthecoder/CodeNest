@@ -5,6 +5,7 @@ import {
   InvalidEmailVerificationTokenException,
   InvalidPasswordResetTokenException,
 } from '../common/exceptions';
+import { DIFFICULTIES } from '../common/types/domain.types';
 import { AuthService } from './auth.service';
 import { ProfileOverviewService } from './services/profile-overview.service';
 
@@ -89,42 +90,49 @@ describe('AuthService email verification', () => {
     process.env = originalEnvironment;
   });
 
-  it('keeps a newly created account when verification delivery fails', async () => {
-    const user = {
-      _id: new Types.ObjectId(),
-      displayName: 'Student',
-      email: 'student@example.test',
-      emailVerified: false,
-      role: 'student',
-      requestedRole: 'student',
-      tutorApproval: 'none',
-      followedTags: [],
-      skillLevel: 'beginner',
-    };
-    const users = {
-      exists: jest.fn().mockResolvedValue(false),
-      create: jest.fn().mockResolvedValue(user),
-    };
-    const email = {
-      configured: true,
-      sendVerification: jest.fn().mockResolvedValue({ status: 'failed' }),
-    };
-    const { service } = serviceWith({ users, email });
-
-    await expect(
-      service.register({
+  it.each(DIFFICULTIES)(
+    'registers %s after an email delivery failure',
+    async (skillLevel) => {
+      const user = {
+        _id: new Types.ObjectId(),
         displayName: 'Student',
         email: 'student@example.test',
-        password: 'strong-password',
+        emailVerified: false,
+        role: 'student',
         requestedRole: 'student',
-        skillLevel: 'beginner',
-      }),
-    ).resolves.toMatchObject({
-      verificationDelivery: 'failed',
-      message: expect.stringContaining('account was created'),
-    });
-    expect(users.create).toHaveBeenCalledTimes(1);
-  });
+        tutorApproval: 'none',
+        followedTags: [],
+        skillLevel,
+      };
+      const users = {
+        exists: jest.fn().mockResolvedValue(false),
+        create: jest.fn().mockResolvedValue(user),
+      };
+      const email = {
+        configured: true,
+        sendVerification: jest.fn().mockResolvedValue({ status: 'failed' }),
+      };
+      const { service } = serviceWith({ users, email });
+
+      await expect(
+        service.register({
+          displayName: 'Student',
+          email: 'student@example.test',
+          password: 'strong-password',
+          requestedRole: 'student',
+          skillLevel,
+        }),
+      ).resolves.toMatchObject({
+        verificationDelivery: 'failed',
+        message: expect.stringContaining('account was created'),
+        user: { skillLevel },
+      });
+      expect(users.create).toHaveBeenCalledTimes(1);
+      expect(users.create).toHaveBeenCalledWith(
+        expect.objectContaining({ skillLevel }),
+      );
+    },
+  );
 
   it('maps a concurrent duplicate registration to the normal account error', async () => {
     const users = {

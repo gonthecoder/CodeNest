@@ -151,6 +151,7 @@ export function RegisterPage() {
   const [requestedRole, setRequestedRole] = useState<'student' | 'tutor'>(
     'student',
   );
+  const [skillLevel, setSkillLevel] = useState<User['skillLevel']>('beginner');
   const { data: capabilities } = useAuthCapabilities();
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -164,6 +165,7 @@ export function RegisterPage() {
       setMessage(await register(Object.fromEntries(data)));
       form.reset();
       setRequestedRole('student');
+      setSkillLevel('beginner');
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -224,13 +226,24 @@ export function RegisterPage() {
             </select>
           </label>
           <label>
-            Current confidence
-            <select name="skillLevel" defaultValue="beginner">
+            Self-reported programming level
+            <select
+              name="skillLevel"
+              value={skillLevel}
+              aria-describedby="register-skill-level-hint"
+              onChange={(event) =>
+                setSkillLevel(event.target.value as User['skillLevel'])
+              }
+            >
               <option value="beginner">Beginner</option>
               <option value="intermediate">Intermediate</option>
               <option value="advanced">Advanced</option>
             </select>
           </label>
+          <p className="field-support" id="register-skill-level-hint">
+            This is your starting level based on your own experience. CodeNest
+            may offer skill assessments to help evaluate your abilities later.
+          </p>
           <button className="button" disabled={isSubmitting}>
             {isSubmitting ? 'Creating your account…' : 'Create account'}{' '}
             {!isSubmitting && <ArrowRight size={18} />}
@@ -242,7 +255,7 @@ export function RegisterPage() {
             <a
               className="google-button"
               href={apiUrl(
-                `/auth/google?requestedRole=${encodeURIComponent(requestedRole)}`,
+                `/auth/google?${new URLSearchParams({ requestedRole, skillLevel })}`,
               )}
             >
               Continue with Google as{' '}

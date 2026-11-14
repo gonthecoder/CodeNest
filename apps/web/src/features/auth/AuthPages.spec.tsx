@@ -162,12 +162,20 @@ describe('authentication pages', () => {
     expect(window.location.hash).toBe('');
   });
 
-  it('uses the selected registration role for Google onboarding', async () => {
+  it('explains the starting level and sends both selections to Google', async () => {
     mocks.request.mockResolvedValue({ google: true, smtp: true });
     renderPage(<RegisterPage />);
     const user = userEvent.setup();
+    const level = screen.getByRole('combobox', {
+      name: 'Self-reported programming level',
+    });
+    expect(level).toHaveAccessibleDescription(
+      'This is your starting level based on your own experience. CodeNest may offer skill assessments to help evaluate your abilities later.',
+    );
+    expect(level).toHaveValue('beginner');
 
     await user.selectOptions(screen.getByLabelText('I am joining as'), 'tutor');
+    await user.selectOptions(level, 'intermediate');
 
     expect(
       await screen.findByRole('link', {
@@ -175,8 +183,17 @@ describe('authentication pages', () => {
       }),
     ).toHaveAttribute(
       'href',
-      'http://api.test/auth/google?requestedRole=tutor',
+      'http://api.test/auth/google?requestedRole=tutor&skillLevel=intermediate',
     );
+  });
+
+  it('starts Google sign-in without registration preferences', async () => {
+    mocks.request.mockResolvedValue({ google: true, smtp: true });
+    renderPage(<LoginPage />);
+
+    expect(
+      await screen.findByRole('link', { name: 'Continue with Google' }),
+    ).toHaveAttribute('href', 'http://api.test/auth/google');
   });
 
   it('reveals resend only after an unverified account tries to sign in', async () => {
@@ -322,15 +339,27 @@ describe('authentication pages', () => {
     await user.type(screen.getByLabelText('Display name'), 'Student');
     await user.type(screen.getByLabelText('Email'), 'student@example.test');
     await user.type(screen.getByLabelText(/Password/), 'strong-password');
+    const level = screen.getByRole('combobox', {
+      name: 'Self-reported programming level',
+    });
+    await user.selectOptions(level, 'advanced');
     await user.click(screen.getByRole('button', { name: /Create account/ }));
 
     expect(
       await screen.findByText(/verification email could not be sent/),
     ).toBeInTheDocument();
+    expect(mocks.register).toHaveBeenCalledWith({
+      displayName: 'Student',
+      email: 'student@example.test',
+      password: 'strong-password',
+      requestedRole: 'student',
+      skillLevel: 'advanced',
+    });
     expect(
       screen.getByRole('link', { name: 'Return to sign in' }),
     ).toHaveAttribute('href', '/login');
     expect(screen.getByLabelText('Display name')).toHaveValue('');
+    expect(level).toHaveValue('beginner');
     expect(
       screen.queryByText(/Cannot read properties of null/),
     ).not.toBeInTheDocument();

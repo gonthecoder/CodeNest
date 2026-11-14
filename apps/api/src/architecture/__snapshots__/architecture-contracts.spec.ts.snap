@@ -9472,6 +9472,7 @@ exports[`Architecture contracts captured before file movement preserves every DT
   {
     "defaults": {
       "requestedRole": undefined,
+      "skillLevel": undefined,
     },
     "name": "GoogleStartDto",
     "validations": [
@@ -9494,6 +9495,28 @@ exports[`Architecture contracts captured before file movement preserves every DT
         "each": false,
         "name": "isOptional",
         "property": "requestedRole",
+        "type": "conditionalValidation",
+      },
+      {
+        "constraints": [
+          [
+            "beginner",
+            "intermediate",
+            "advanced",
+          ],
+        ],
+        "each": false,
+        "name": "isIn",
+        "property": "skillLevel",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (object, value) => { return object[propertyName] !== null && object[propertyName] !== undefined; }]",
+        ],
+        "each": false,
+        "name": "isOptional",
+        "property": "skillLevel",
         "type": "conditionalValidation",
       },
     ],

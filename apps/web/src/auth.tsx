@@ -42,6 +42,7 @@ type AuthState = {
   register: (data: Record<string, unknown>) => Promise<RegistrationResult>;
   signOut: () => Promise<void>;
   setSession: (token: string, user: User) => void;
+  updateProfile: (fields: Record<string, unknown>) => Promise<User | undefined>;
   refresh: () => Promise<string | undefined>;
 };
 type Session = { accessToken: string; user: User };
@@ -60,20 +61,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshStarted = useRef(false);
   const identity = useRef<{ id: string; role: User['role'] } | null>(null);
   const authVersion = useRef(0);
+  const profileRevision = useRef(0);
   const refreshPromise = useRef<Promise<string | undefined> | null>(null);
-  const setSession = useCallback(
-    (accessToken: string, nextUser: User) => {
+  const setSessionUser = useCallback(
+    (nextUser: User) => {
       const previous = identity.current;
       if (
         previous &&
         (previous.id !== nextUser.id || previous.role !== nextUser.role)
-      )
+      ) {
+        authVersion.current += 1;
         queryClient.clear();
+      }
       identity.current = { id: nextUser.id, role: nextUser.role };
-      setToken(accessToken);
       setUser(nextUser);
     },
     [queryClient],
+  );
+  const setSession = useCallback(
+    (accessToken: string, nextUser: User) => {
+      setToken(accessToken);
+      setSessionUser(nextUser);
+    },
+    [setSessionUser],
   );
   const hydrateUser = useCallback(async (session: Session) => {
     return request<User>('/me', session.accessToken).catch(() => session.user);
@@ -89,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => {
     if (refreshPromise.current) return refreshPromise.current;
     const version = authVersion.current;
+    const revision = profileRevision.current;
     const pending = request<Session>('/auth/refresh', null, {
       method: 'POST',
     })
@@ -96,7 +107,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (version !== authVersion.current) return;
         const hydratedUser = await hydrateUser(session);
         if (version === authVersion.current) {
-          setSession(session.accessToken, hydratedUser);
+          // Retain a profile saved after this refresh started.
+          if (
+            revision !== profileRevision.current &&
+            identity.current?.id === hydratedUser.id &&
+            identity.current.role === hydratedUser.role
+          )
+            setToken(session.accessToken);
+          else setSession(session.accessToken, hydratedUser);
           return session.accessToken;
         }
       })
@@ -135,6 +153,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       setSession,
       refresh,
+      async updateProfile(fields) {
+        if (!user || !token) return;
+        const version = authVersion.current;
+        const current = () =>
+          version === authVersion.current &&
+          identity.current?.id === user.id &&
+          identity.current.role === user.role;
+        if (!current()) return;
+        try {
+          const updated = await request<User>('/me', token, {
+            method: 'PATCH',
+            body: JSON.stringify(fields),
+          });
+          if (!current()) return;
+          profileRevision.current += 1;
+          setSessionUser(updated);
+          return updated;
+        } catch (error) {
+          if (current()) throw error;
+        }
+      },
       async signIn(email, password) {
         authVersion.current += 1;
         const version = authVersion.current;
@@ -158,7 +197,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await logout.catch(() => undefined);
       },
     }),
-    [user, token, loading, refresh, hydrateUser, setSession, clearSession],
+    [
+      user,
+      token,
+      loading,
+      refresh,
+      hydrateUser,
+      setSession,
+      setSessionUser,
+      clearSession,
+    ],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

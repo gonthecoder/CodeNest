@@ -24,6 +24,7 @@ import {
   MemberProfileNotFoundException,
   TutorProfileNotFoundException,
 } from '../common/exceptions';
+import { DIFFICULTIES, Level } from '../common/types/domain.types';
 import { googleAuthConfigured, sepayConfigured } from '../config';
 import { CourseProgress } from '../courses/schemas/course-progress.schema';
 import { Course } from '../courses/schemas/course.schema';
@@ -618,6 +619,7 @@ export class AuthService {
   async googleStart(
     response: Response,
     requestedRole: 'student' | 'tutor' = 'student',
+    skillLevel?: Level,
   ) {
     if (!googleAuthConfigured())
       throw new ServiceUnavailableException(
@@ -626,7 +628,7 @@ export class AuthService {
     const state = randomBytes(24).toString('base64url');
     const nonce = randomBytes(24).toString('base64url');
     const transaction = this.jwt.sign(
-      { type: 'google-oauth', state, nonce, requestedRole },
+      { type: 'google-oauth', state, nonce, requestedRole, skillLevel },
       { expiresIn: '10m' },
     );
     response.cookie('codenest_google_transaction', transaction, {
@@ -673,11 +675,14 @@ export class AuthService {
         state: string;
         nonce: string;
         requestedRole: 'student' | 'tutor';
+        skillLevel?: Level;
       }>(transactionCookie);
       if (
         transaction.type !== 'google-oauth' ||
         transaction.state !== state ||
-        !['student', 'tutor'].includes(transaction.requestedRole)
+        !['student', 'tutor'].includes(transaction.requestedRole) ||
+        (transaction.skillLevel !== undefined &&
+          !DIFFICULTIES.includes(transaction.skillLevel))
       )
         throw new GoogleFlowError('invalid_google_response');
 
@@ -720,6 +725,7 @@ export class AuthService {
         email: profile.email.toLowerCase(),
         displayName: profile.name,
         requestedRole: transaction.requestedRole,
+        skillLevel: transaction.skillLevel,
       });
       if (!user.emailVerified) {
         const delivery = await this.sendVerificationEmail(user);
@@ -749,6 +755,7 @@ export class AuthService {
     email: string;
     displayName?: string;
     requestedRole: 'student' | 'tutor';
+    skillLevel?: Level;
   }) {
     const linked = await this.users.findOne({ googleId: input.googleId });
     if (linked) return this.assertGoogleAccountAllowed(linked);
@@ -784,7 +791,7 @@ export class AuthService {
         role: 'student',
         requestedRole: input.requestedRole,
         tutorApproval: input.requestedRole === 'tutor' ? 'pending' : 'none',
-        skillLevel: 'beginner',
+        skillLevel: input.skillLevel ?? 'beginner',
       });
     } catch (error) {
       if (!this.isDuplicateKey(error)) throw error;

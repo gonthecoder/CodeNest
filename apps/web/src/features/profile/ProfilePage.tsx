@@ -120,7 +120,7 @@ const clearCopy: Record<ClearScope, { title: string; body: string }> = {
 };
 
 export function ProfilePage() {
-  const { user, token, setSession } = useAuth();
+  const { user, token, setSession, updateProfile } = useAuth();
   const queryClient = useQueryClient();
   const avatarInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
@@ -165,31 +165,37 @@ export function ProfilePage() {
 
   const saveAcademicProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!user) return;
+    if (!user || saving) return;
     const data = new FormData(event.currentTarget);
     setSaving(true);
     setMessage('');
     setError('');
     try {
-      const updated = await request<User>('/me', token, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          displayName: data.get('displayName'),
-          skillLevel: data.get('skillLevel'),
-          shortBio: data.get('shortBio'),
-          institution: data.get('institution'),
-          fieldOfStudy: data.get('fieldOfStudy'),
-          areasOfExpertise: String(data.get('areasOfExpertise') || '')
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean),
-        }),
+      const updated = await updateProfile({
+        displayName: data.get('displayName'),
+        skillLevel: data.get('skillLevel'),
+        shortBio: data.get('shortBio'),
+        institution: data.get('institution'),
+        fieldOfStudy: data.get('fieldOfStudy'),
+        areasOfExpertise: String(data.get('areasOfExpertise') || '')
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean),
       });
-      setSession(token || '', updated);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
-        queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
-      ]);
+      if (!updated) return;
+      if (updated.skillLevel !== user.skillLevel) {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ['recommendations', user.id],
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ['learning-roadmap', user.id],
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ['learning-chat', user.id],
+          }),
+        ]);
+      }
       showSuccess('Academic profile updated.');
     } catch (caught) {
       setError(errorText(caught));
@@ -516,7 +522,11 @@ export function ProfilePage() {
                   }
                   icon={<CircleUserRound />}
                 >
-                  <form className="profile-form" onSubmit={saveAcademicProfile}>
+                  <form
+                    key={user?.id}
+                    className="profile-form"
+                    onSubmit={saveAcademicProfile}
+                  >
                     <div className="profile-form-grid">
                       <label>
                         Display name
@@ -528,7 +538,7 @@ export function ProfilePage() {
                         />
                       </label>
                       <label>
-                        Current confidence
+                        Self-reported programming level
                         <select
                           name="skillLevel"
                           defaultValue={user?.skillLevel || 'beginner'}
@@ -579,6 +589,13 @@ export function ProfilePage() {
                         />
                         <small>Separate up to 12 areas with commas.</small>
                       </label>
+                    </div>
+                    <div>
+                      <strong>Assessed skill level: Not assessed yet</strong>
+                      <p className="section-intro">
+                        Your assessed skill levels will appear here when skill
+                        assessments become available.
+                      </p>
                     </div>
                     <button className="button" disabled={saving}>
                       {saving ? 'Saving…' : 'Save academic profile'}

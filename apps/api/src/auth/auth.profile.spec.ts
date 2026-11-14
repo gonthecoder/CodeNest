@@ -199,8 +199,10 @@ describe('AuthService profile data', () => {
       followedTagIds: ['tag-1', 'tag-2'],
       areasOfExpertise: [' TypeScript ', 'TypeScript', 'Testing'],
       learningGoal: 'Build APIs',
+      skillLevel: 'intermediate',
     });
     expect(updated.learningGoal).toBe('Build APIs');
+    expect(updated.skillLevel).toBe('intermediate');
 
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
       'student-1',
@@ -208,6 +210,7 @@ describe('AuthService profile data', () => {
         followedTags: ['tag-1', 'tag-2'],
         areasOfExpertise: ['TypeScript', 'Testing'],
         learningGoal: 'Build APIs',
+        skillLevel: 'intermediate',
       },
       { new: true },
     );

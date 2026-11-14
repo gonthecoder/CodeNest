@@ -56,6 +56,7 @@ describe('ProfileAvatarRemoval', () => {
       register: vi.fn(),
       signOut: vi.fn(),
       setSession,
+      updateProfile: vi.fn(),
       refresh: vi.fn(),
     });
   });
