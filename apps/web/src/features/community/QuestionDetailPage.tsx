@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import {
   CheckCircle2,
   Flag,
@@ -7,7 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth, type User } from '../../auth';
 import {
@@ -28,6 +33,7 @@ import type {
 } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { QuestionTopics } from './QuestionTopics';
+import type { QuestionFeedPage } from './question-feed';
 
 type ReportTarget = {
   type: 'questions' | 'answers' | 'comments';
@@ -58,6 +64,7 @@ export function QuestionDetailPage() {
   const { id = '' } = useParams();
   const { token, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState('');
   const [error, setError] = useState('');
@@ -195,16 +202,19 @@ export function QuestionDetailPage() {
           }),
         );
       if (variables.targetType === 'questions') {
-        queryClient.setQueriesData<{ items: Question[] }>(
-          { queryKey: ['questions'] },
+        queryClient.setQueriesData<InfiniteData<QuestionFeedPage>>(
+          { queryKey: ['questions', 'feed'] },
           (current) =>
             current && {
               ...current,
-              items: current.items.map((question) =>
-                question._id === variables.targetId
-                  ? { ...question, voteScore: result.voteScore }
-                  : question,
-              ),
+              pages: current.pages.map((page) => ({
+                ...page,
+                items: page.items.map((question) =>
+                  question._id === variables.targetId
+                    ? { ...question, voteScore: result.voteScore }
+                    : question,
+                ),
+              })),
             },
         );
         // Refresh list ordering on the next visit without delaying vote feedback.
@@ -289,9 +299,18 @@ export function QuestionDetailPage() {
 
   return (
     <Page>
-      <Link className="back-link" to="/questions">
-        ← Back to community
-      </Link>
+      {location.state?.fromQuestionFeed === true ? (
+        <button
+          className="button secondary small back-link"
+          onClick={() => navigate(-1)}
+        >
+          ← Back to community
+        </button>
+      ) : (
+        <Link className="back-link" to="/questions">
+          ← Back to community
+        </Link>
+      )}
       <Toast message={notice} tone="success" onDismiss={() => setNotice('')} />
       <Toast
         message={removalTarget ? '' : error}

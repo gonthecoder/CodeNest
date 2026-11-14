@@ -12,10 +12,12 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Notification } from '../../types/models';
 import { NotificationBell } from './NotificationBell';
+import { SessionSocketProvider } from '../../components/layout/SessionSocketProvider';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   io: vi.fn(),
+  disconnect: vi.fn(),
   auth: {
     token: 'access-token',
     user: { id: 'user-1', displayName: 'Learner' },
@@ -39,7 +41,11 @@ vi.mock('socket.io-client', () => ({
       on: (event: string, handler: (payload: Notification) => void) => {
         mocks.socketHandlers.set(event, handler);
       },
-      disconnect: vi.fn(),
+      off: (event: string, handler: (payload: Notification) => void) => {
+        if (mocks.socketHandlers.get(event) === handler)
+          mocks.socketHandlers.delete(event);
+      },
+      disconnect: mocks.disconnect,
     };
   },
 }));
@@ -77,7 +83,9 @@ function renderBell() {
   const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <NotificationBell />
+        <SessionSocketProvider>
+          <NotificationBell />
+        </SessionSocketProvider>
         <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -90,6 +98,8 @@ describe('NotificationBell', () => {
   beforeEach(() => {
     mocks.request.mockReset();
     mocks.io.mockClear();
+    mocks.disconnect.mockClear();
+    mocks.auth.token = 'access-token';
     mocks.auth.user = { id: 'user-1', displayName: 'Learner' };
     mocks.socketHandlers.clear();
     notificationItems = [item];
@@ -313,11 +323,41 @@ describe('NotificationBell', () => {
     view.rerender(
       <QueryClientProvider client={view.client}>
         <MemoryRouter>
-          <NotificationBell />
+          <SessionSocketProvider>
+            <NotificationBell />
+          </SessionSocketProvider>
         </MemoryRouter>
       </QueryClientProvider>,
     );
     expect(mocks.io).toHaveBeenCalledTimes(1);
+  });
+
+  it('replaces the socket on token rotation and closes it on sign-out', async () => {
+    const { client, rerender } = renderBell();
+    const refresh = () =>
+      rerender(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <SessionSocketProvider>
+              <NotificationBell />
+              <LocationProbe />
+            </SessionSocketProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    expect(mocks.io).toHaveBeenCalledTimes(1);
+    mocks.auth.token = 'rotated-token';
+    refresh();
+    expect(mocks.disconnect).toHaveBeenCalledTimes(1);
+    expect(mocks.io).toHaveBeenLastCalledWith(
+      'http://localhost:3000',
+      expect.objectContaining({ auth: { token: 'rotated-token' } }),
+    );
+    mocks.auth.token = '';
+    refresh();
+    expect(mocks.disconnect).toHaveBeenCalledTimes(2);
+    expect(mocks.io).toHaveBeenCalledTimes(2);
+    expect(mocks.socketHandlers.size).toBe(0);
   });
 
   it.each(['one', 'all'])(

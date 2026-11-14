@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './auth';
 import { AppErrorBoundary } from './components/errors/AppErrorBoundary';
+import { SessionSocketProvider } from './components/layout/SessionSocketProvider';
 import './styles.css';
 
 const queryClient = new QueryClient();
@@ -14,7 +15,9 @@ createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <AuthProvider>
-            <App />
+            <SessionSocketProvider>
+              <App />
+            </SessionSocketProvider>
           </AuthProvider>
         </BrowserRouter>
       </QueryClientProvider>

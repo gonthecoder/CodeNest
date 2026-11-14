@@ -26,8 +26,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { io } from 'socket.io-client';
-import { apiUrl, request } from '../../api';
+import { request } from '../../api';
+import { useSessionSocket } from '../../socket';
 import { useAuth } from '../../auth';
 import type { Notification, NotificationType } from '../../types/models';
 
@@ -183,6 +183,7 @@ const groupOrder = ['New', 'Today', 'Yesterday', 'Earlier'];
 
 export function NotificationBell() {
   const { token, user } = useAuth();
+  const socket = useSessionSocket();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -237,21 +238,18 @@ export function NotificationBell() {
   }, [items]);
 
   useEffect(() => {
-    if (!token || !userId) return;
-    const socket = io(apiUrl(''), {
-      auth: { token },
-      transports: ['websocket', 'polling'],
-    });
-    socket.on('notification:new', () => {
+    if (!socket) return;
+    const refresh = () => {
       void refreshNotifications();
-    });
-    socket.on('connect', () => {
-      void refreshNotifications();
-    });
-    return () => {
-      socket.disconnect();
     };
-  }, [refreshNotifications, token, userId]);
+    socket.on('notification:new', refresh);
+    socket.on('connect', refresh);
+    if (socket.connected) refresh();
+    return () => {
+      socket.off('notification:new', refresh);
+      socket.off('connect', refresh);
+    };
+  }, [refreshNotifications, socket]);
 
   useEffect(() => {
     if (!open) return;

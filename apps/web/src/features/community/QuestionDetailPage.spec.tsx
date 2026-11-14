@@ -79,11 +79,9 @@ function renderPage(existingClient?: QueryClient) {
         mutations: { retry: false },
       },
     });
-  client.setQueryData(['questions', '', '', 'newest', 1], {
-    items: [detail.question],
-    total: 1,
-    page: 1,
-    pageCount: 1,
+  client.setQueryData(['questions', 'feed', 'sort=newest', 1], {
+    pages: [{ items: [detail.question] }],
+    pageParams: [null],
   });
   render(
     <QueryClientProvider client={client}>
@@ -464,11 +462,11 @@ describe('community vote feedback', () => {
     await waitFor(() => expect(button).toBeEnabled());
     expect(screen.getByLabelText('8 votes')).toBeInTheDocument();
     expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(client.getQueryData(['questions', '', '', 'newest', 1])).toEqual({
-      items: [{ ...detail.question, voteScore: 8 }],
-      total: 1,
-      page: 1,
-      pageCount: 1,
+    expect(
+      client.getQueryData(['questions', 'feed', 'sort=newest', 1]),
+    ).toEqual({
+      pages: [{ items: [{ ...detail.question, voteScore: 8 }] }],
+      pageParams: [null],
     });
   });
 

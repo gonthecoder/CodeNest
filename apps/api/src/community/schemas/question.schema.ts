@@ -1,10 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 
-
-
 @Schema({ timestamps: true })
 export class Question {
+  createdAt!: Date;
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   authorId!: Types.ObjectId;
   @Prop({ required: true, trim: true, maxlength: 180 }) title!: string;
@@ -21,3 +20,5 @@ export class Question {
 export const QuestionSchema = SchemaFactory.createForClass(Question);
 
 QuestionSchema.index({ title: 'text', body: 'text' });
+QuestionSchema.index({ status: 1, createdAt: -1, _id: -1 });
+QuestionSchema.index({ status: 1, voteScore: -1, createdAt: -1, _id: -1 });

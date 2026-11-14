@@ -8,6 +8,7 @@ import { Types } from 'mongoose';
 import { JwtAuthGuard } from '../common';
 import { CommunityController } from './controllers/community.controller';
 import { CommunityService } from './services/community.service';
+import { encodeQuestionCursor } from './utils/question-cursor';
 
 describe('CommunityService question search', () => {
   it('matches literal text in the title or a topic name while applying filters and pagination', async () => {
@@ -31,6 +32,7 @@ describe('CommunityService question search', () => {
       {} as never,
       {} as never,
       tags as never,
+      {} as never,
       {} as never,
     );
 
@@ -66,6 +68,156 @@ describe('CommunityService question search', () => {
   });
 });
 
+describe('CommunityService cursor feed', () => {
+  const date = new Date('2026-11-14T00:00:00.000Z');
+  const first = { _id: new Types.ObjectId(), createdAt: date, voteScore: 3 };
+  const second = { _id: new Types.ObjectId(), createdAt: date, voteScore: 3 };
+  const topic = new Types.ObjectId();
+  const records = {
+    populate: jest.fn().mockReturnThis(),
+    sort: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockReturnThis(),
+    lean: jest.fn(),
+  };
+  const questions = {
+    find: jest.fn().mockReturnValue(records),
+    exists: jest.fn().mockResolvedValue({ _id: first._id }),
+    create: jest.fn(),
+  };
+  const tags = {
+    distinct: jest.fn().mockResolvedValue([topic]),
+    countDocuments: jest.fn().mockResolvedValue(1),
+  };
+  const gateway = { emitQuestionCreated: jest.fn() };
+  const service = new CommunityService(
+    questions as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    tags as never,
+    {} as never,
+    gateway as never,
+  );
+  beforeEach(() => jest.clearAllMocks());
+
+  it('fetches one extra row and advances through identical timestamps by ID', async () => {
+    records.lean
+      .mockResolvedValueOnce([second, first])
+      .mockResolvedValueOnce([first]);
+    const page = await service.feed({ limit: 1 });
+    expect(page).toEqual({
+      items: [second],
+      hasNextPage: true,
+      nextCursor: encodeQuestionCursor(second),
+      headCursor: encodeQuestionCursor(second),
+    });
+    expect(records.sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
+    expect(records.limit).toHaveBeenCalledWith(2);
+    await expect(
+      service.feed({ limit: 1, cursor: page.nextCursor! }),
+    ).resolves.toMatchObject({
+      items: [first],
+      hasNextPage: false,
+      nextCursor: null,
+    });
+    expect(questions.find).toHaveBeenLastCalledWith({
+      $and: [
+        { status: 'visible' },
+        {
+          $or: [
+            { createdAt: { $lt: date } },
+            { createdAt: date, _id: { $lt: second._id } },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('uses votes for Popular and chronological reconciliation for filtered Unanswered', async () => {
+    records.lean.mockResolvedValueOnce([]);
+    await service.feed({
+      sort: 'votes',
+      cursor: encodeQuestionCursor(second, true),
+    });
+    expect(records.sort).toHaveBeenCalledWith({
+      voteScore: -1,
+      createdAt: -1,
+      _id: -1,
+    });
+    expect(questions.find).toHaveBeenCalledWith({
+      $and: [
+        { status: 'visible' },
+        {
+          $or: [
+            { voteScore: { $lt: 3 } },
+            { voteScore: 3, createdAt: { $lt: date } },
+            { voteScore: 3, createdAt: date, _id: { $lt: second._id } },
+          ],
+        },
+      ],
+    });
+    await expect(
+      service.feed({
+        sort: 'unanswered',
+        tag: String(topic),
+        q: 'C++',
+        since: encodeQuestionCursor(second),
+      }),
+    ).resolves.toEqual({ hasNewQuestions: true });
+    expect(questions.exists).toHaveBeenCalledWith({
+      $and: [
+        {
+          status: 'visible',
+          answerCount: 0,
+          tagIds: topic,
+          $or: [{ title: /C\+\+/i }, { tagIds: { $in: [topic] } }],
+        },
+        {
+          $or: [
+            { createdAt: { $gt: date } },
+            { createdAt: date, _id: { $gt: second._id } },
+          ],
+        },
+      ],
+    });
+    await expect(service.feed({ cursor: 'bad!' })).rejects.toHaveProperty(
+      'status',
+      400,
+    );
+    await expect(
+      service.feed({ sort: 'votes', cursor: encodeQuestionCursor(second) }),
+    ).rejects.toHaveProperty('status', 400);
+  });
+
+  it('emits one public event after save and none for hidden or failed writes', async () => {
+    const user = {
+      id: String(first._id),
+      role: 'student' as const,
+      email: 'reader@example.test',
+    };
+    const dto = {
+      title: 'Visible question',
+      body: 'A body for the test.',
+      tagIds: [String(topic)],
+    };
+    questions.create
+      .mockRejectedValueOnce(new Error('Save failed'))
+      .mockResolvedValueOnce({ ...first, status: 'hidden' })
+      .mockResolvedValueOnce({ ...second, status: 'visible', tagIds: [topic] });
+    await expect(service.create(user, dto)).rejects.toThrow('Save failed');
+    await service.create(user, dto);
+    expect(gateway.emitQuestionCreated).not.toHaveBeenCalled();
+    await service.create(user, dto);
+    expect(gateway.emitQuestionCreated).toHaveBeenCalledTimes(1);
+    expect(gateway.emitQuestionCreated).toHaveBeenCalledWith({
+      questionId: String(second._id),
+      createdAt: date.toISOString(),
+      tagIds: [String(topic)],
+    });
+  });
+});
+
 describe('CommunityService persisted personal votes', () => {
   const questionId = new Types.ObjectId();
   const answerId = new Types.ObjectId();
@@ -82,6 +234,7 @@ describe('CommunityService persisted personal votes', () => {
     answers as never,
     {} as never,
     votes as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -171,6 +324,7 @@ describe('CommunityService accepted answers', () => {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -224,6 +378,7 @@ describe('CommunityService vote state', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await expect(
@@ -264,6 +419,7 @@ describe('CommunityService answer notifications', () => {
       {} as never,
       {} as never,
       notifications as never,
+      {} as never,
     );
 
     await service.answer(

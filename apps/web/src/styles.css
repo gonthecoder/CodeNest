@@ -1829,6 +1829,12 @@ svg {
   font-size: 0.8rem;
   font-weight: 700;
 }
+.question-feed-actions {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  margin-block: 1rem;
+}
 .tag-choice-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

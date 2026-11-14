@@ -14,8 +14,6 @@ import {
   Min,
 } from 'class-validator';
 
-
-
 export class QuestionDto {
   @IsString() @Length(8, 180) title!: string;
   @IsString() @Length(12, 12000) body!: string;
@@ -48,4 +46,10 @@ export class ListQuery {
   @IsOptional() @IsIn(['newest', 'votes', 'unanswered']) sort?:
     'newest' | 'votes' | 'unanswered';
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) page?: number;
+}
+
+export class QuestionFeedQuery extends ListQuery {
+  @IsOptional() @IsString() @Length(1, 256) cursor?: string;
+  @IsOptional() @IsString() @Length(1, 256) since?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit?: number;
 }

@@ -25,12 +25,17 @@ describe('NotificationsGateway authentication', () => {
       data: {},
       join: jest.fn().mockResolvedValue(undefined),
       disconnect: jest.fn(),
+      emit: jest.fn(),
     };
 
     await gateway.handleConnection(client as never);
 
     expect(jwt.verify).toHaveBeenCalledWith('signed-token');
-    expect(client.join).toHaveBeenCalledWith(`user:${userId}`);
+    expect(client.join).toHaveBeenCalledWith([
+      `user:${userId}`,
+      'verified-users',
+    ]);
+    expect(client.emit).toHaveBeenCalledWith('session:ready');
     expect(client.data).toEqual({ userId });
   });
 
@@ -62,5 +67,20 @@ describe('NotificationsGateway authentication', () => {
     expect(emit).toHaveBeenCalledWith('notification:new', {
       id: 'notification-1',
     });
+  });
+
+  it('broadcasts each new question once to the authenticated room', () => {
+    const emit = jest.fn();
+    const to = jest.fn().mockReturnValue({ emit });
+    Reflect.set(gateway, 'server', { to });
+    const event = {
+      questionId: 'question-1',
+      createdAt: '2026-11-14T00:00:00.000Z',
+      tagIds: ['first-tag', 'second-tag'],
+    };
+    gateway.emitQuestionCreated(event);
+    expect(to).toHaveBeenCalledWith('verified-users');
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith('question:created', event);
   });
 });

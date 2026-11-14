@@ -987,6 +987,22 @@ exports[`Architecture contracts captured before file movement preserves [Functio
     {
       "handler": {
         "method": 0,
+        "path": "questions/feed",
+      },
+      "name": "feed",
+      "parameters": {
+        "__routeArguments__": {
+          "4:0": {
+            "data": undefined,
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
+        "method": 0,
         "path": "questions/:id",
       },
       "name": "detail",
@@ -7242,6 +7258,27 @@ exports[`Architecture contracts captured before file movement preserves all sche
         {
           "body": "text",
           "title": "text",
+        },
+        {
+          "background": true,
+        },
+      ],
+      [
+        {
+          "_id": -1,
+          "createdAt": -1,
+          "status": 1,
+        },
+        {
+          "background": true,
+        },
+      ],
+      [
+        {
+          "_id": -1,
+          "createdAt": -1,
+          "status": 1,
+          "voteScore": -1,
         },
         {
           "background": true,

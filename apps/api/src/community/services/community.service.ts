@@ -9,6 +9,7 @@ import { AuthUser, assertOwner, assertOwnerOrAdmin } from '../../common';
 import { escapeRegex } from '../../common/utils/escape-regex';
 import { PROGRAMMING_LANGUAGE_SLUGS } from '../../database/programming-languages';
 import { Tag } from '../../database/schemas/tag.schema';
+import { NotificationsGateway } from '../../notifications/notifications.gateway';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/types/notification.types';
 import {
@@ -16,6 +17,7 @@ import {
   CommentDto,
   ListQuery,
   QuestionDto,
+  QuestionFeedQuery,
   ReportDto,
 } from '../dto/community.dto';
 import { Answer } from '../schemas/answer.schema';
@@ -23,6 +25,12 @@ import { Comment } from '../schemas/comment.schema';
 import { Question } from '../schemas/question.schema';
 import { Report } from '../schemas/report.schema';
 import { Vote } from '../schemas/vote.schema';
+import {
+  encodeQuestionCursor,
+  questionCursorFilter,
+} from '../utils/question-cursor';
+
+const newestFirst = { createdAt: -1, _id: -1 } as const;
 
 @Injectable()
 export class CommunityService {
@@ -34,6 +42,7 @@ export class CommunityService {
     @InjectModel(Report.name) private readonly reports: Model<Report>,
     @InjectModel(Tag.name) private readonly tags: Model<Tag>,
     private readonly notifications: NotificationsService,
+    private readonly gateway: NotificationsGateway,
   ) {}
 
   async listTags() {
@@ -47,8 +56,7 @@ export class CommunityService {
     }));
   }
 
-  async list(query: ListQuery) {
-    const page = Math.max(1, Number(query.page || 1));
+  private async questionFilter(query: ListQuery) {
     const filter: FilterQuery<Question> = { status: 'visible' };
     if (query.tag) filter.tagIds = new Types.ObjectId(query.tag);
     const keyword = query.q?.trim();
@@ -59,16 +67,22 @@ export class CommunityService {
       filter.$or = [{ title: search }, { tagIds: { $in: matchingTagIds } }];
     }
     if (query.sort === 'unanswered') filter.answerCount = 0;
-    const sort: Record<string, 1 | -1> =
-      query.sort === 'votes'
-        ? { voteScore: -1, createdAt: -1, _id: -1 }
-        : { createdAt: -1, _id: -1 };
+    return filter;
+  }
+
+  private questionCards(filter: FilterQuery<Question>, popular: boolean) {
+    return this.questions
+      .find(filter)
+      .populate('authorId', 'displayName role')
+      .populate('tagIds', 'name slug description')
+      .sort(popular ? { voteScore: -1, ...newestFirst } : newestFirst);
+  }
+
+  async list(query: ListQuery) {
+    const page = Math.max(1, Number(query.page || 1));
+    const filter = await this.questionFilter(query);
     const [items, total] = await Promise.all([
-      this.questions
-        .find(filter)
-        .populate('authorId', 'displayName role')
-        .populate('tagIds', 'name slug description')
-        .sort(sort)
+      this.questionCards(filter, query.sort === 'votes')
         .skip((page - 1) * 12)
         .limit(12),
       this.questions.countDocuments(filter),
@@ -78,6 +92,54 @@ export class CommunityService {
       page,
       total,
       pageCount: Math.max(1, Math.ceil(total / 12)),
+    };
+  }
+
+  async feed(query: QuestionFeedQuery) {
+    const { cursor, since, page = 1, limit = 15 } = query;
+    const popular = query.sort === 'votes';
+    if ((cursor && since) || ((cursor || since) && page !== 1)) {
+      throw new BadRequestException('Choose one question page position.');
+    }
+    const position = since
+      ? questionCursorFilter(since, false, '$gt')
+      : cursor
+        ? questionCursorFilter(cursor, popular, '$lt')
+        : null;
+    const filter = await this.questionFilter(query);
+    const where = position ? { $and: [filter, position] } : filter;
+    if (since)
+      return { hasNewQuestions: Boolean(await this.questions.exists(where)) };
+
+    // Capture the chronological head for Popular and legacy offset entry points too.
+    const head =
+      !cursor && (popular || page > 1)
+        ? await this.questions
+            .findOne(filter)
+            .sort(newestFirst)
+            .select('_id createdAt')
+            .lean()
+        : null;
+    const cards = this.questionCards(where, popular);
+    if (page > 1) cards.skip((page - 1) * 12);
+    const rows = await cards.limit(limit + 1).lean();
+    const hasNextPage = rows.length > limit;
+    const items = rows.slice(0, limit);
+    const latest = popular || page > 1 ? head : items[0];
+    return {
+      items,
+      hasNextPage,
+      nextCursor: hasNextPage
+        ? encodeQuestionCursor(items[items.length - 1], popular)
+        : null,
+      headCursor: cursor
+        ? null
+        : encodeQuestionCursor(
+            latest ?? {
+              _id: new Types.ObjectId('000000000000000000000000'),
+              createdAt: new Date(0),
+            },
+          ),
     };
   }
 
@@ -134,7 +196,15 @@ export class CommunityService {
     });
     if (!dto.tagIds.length || tags !== dto.tagIds.length)
       throw new BadRequestException('Select one or more valid tags.');
-    return this.questions.create({ ...dto, authorId: user.id });
+    const question = await this.questions.create({ ...dto, authorId: user.id });
+    if (question.status === 'visible') {
+      this.gateway.emitQuestionCreated({
+        questionId: String(question._id),
+        createdAt: question.createdAt.toISOString(),
+        tagIds: question.tagIds.map(String),
+      });
+    }
+    return question;
   }
 
   async updateQuestion(id: string, user: AuthUser, dto: QuestionDto) {
