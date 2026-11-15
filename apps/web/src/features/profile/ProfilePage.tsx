@@ -29,7 +29,7 @@ import {
 } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { request } from '../../api';
-import { useAuth, type User } from '../../auth';
+import { useAuth, type ClearLearningScope, type User } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
 import {
   Alert,
@@ -98,9 +98,7 @@ type ProfileOverview = {
   contributions: ContributionSummary;
 };
 
-type ClearScope = 'progress' | 'assessments' | 'subjects' | 'all';
-
-const clearCopy: Record<ClearScope, { title: string; body: string }> = {
+const clearCopy: Record<ClearLearningScope, { title: string; body: string }> = {
   progress: {
     title: 'Reset course progress?',
     body: 'Lesson progress, watch history, your learning goal, chat history, and personalized roadmap will be removed. Your course enrolments will remain active.',
@@ -120,7 +118,8 @@ const clearCopy: Record<ClearScope, { title: string; body: string }> = {
 };
 
 export function ProfilePage() {
-  const { user, token, setSession, updateProfile } = useAuth();
+  const { user, token, setSession, updateProfile, clearLearningData } =
+    useAuth();
   const queryClient = useQueryClient();
   const avatarInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
@@ -129,7 +128,7 @@ export function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [removingAvatar, setRemovingAvatar] = useState(false);
-  const [clearScope, setClearScope] = useState<ClearScope | null>(null);
+  const [clearScope, setClearScope] = useState<ClearLearningScope | null>(null);
   const [clearError, setClearError] = useState('');
   const [clearing, setClearing] = useState(false);
 
@@ -278,33 +277,30 @@ export function ProfilePage() {
 
   const clearData = async () => {
     if (!clearScope || !user) return;
+    const ownerId = user.id;
     setClearing(true);
     setMessage('');
     setError('');
     setClearError('');
     try {
-      const result = await request<{ message: string }>(
-        `/me/learning-data/${clearScope}`,
-        token,
-        { method: 'DELETE' },
-      );
-      if (clearScope === 'subjects' || clearScope === 'all') {
-        setFollowed([]);
-      }
-      setSession(token || '', {
-        ...user,
-        learningGoal: '',
-        ...(clearScope === 'subjects' || clearScope === 'all'
-          ? { followedTags: [] }
-          : {}),
-      });
+      const result = await clearLearningData(clearScope);
+      if (!result) return;
       if (clearScope === 'assessments' || clearScope === 'all') {
+        const estimates = queryClient.resetQueries({
+          queryKey: ['skill-estimates', ownerId],
+        });
+        if (!result.sessionCurrent()) return;
         await Promise.all([
+          estimates,
           queryClient.resetQueries({ queryKey: ['quiz-history'] }),
           queryClient.resetQueries({ queryKey: ['assessment-performance'] }),
           queryClient.resetQueries({ queryKey: ['notifications'] }),
           queryClient.resetQueries({ queryKey: ['notification-count'] }),
         ]);
+      }
+      if (!result.sessionCurrent()) return;
+      if (clearScope === 'subjects' || clearScope === 'all') {
+        setFollowed([]);
       }
       await Promise.all([
         queryClient.resetQueries({ queryKey: ['profile-overview'] }),
@@ -321,6 +317,7 @@ export function ProfilePage() {
         queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
         queryClient.resetQueries({ queryKey: ['recommendations'] }),
       ]);
+      if (!result.sessionCurrent()) return;
       setClearScope(null);
       showSuccess(result.message);
     } catch (caught) {

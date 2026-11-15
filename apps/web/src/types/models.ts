@@ -190,6 +190,30 @@ export type MyLearningProgress = CourseProgress & {
 export type Quiz = { _id: string; title: string; tagIds: Tag[] };
 
 export type AssessmentTag = Pick<Tag, '_id' | 'name' | 'slug'>;
+
+export type SkillEstimates = {
+  selfReportedLevel: 'beginner' | 'intermediate' | 'advanced' | null;
+  policyVersion: string;
+  topics: {
+    topicId: string;
+    topicName: string;
+    provisionalLevel: 'beginner' | 'intermediate' | null;
+    confidence: 'low' | null;
+    status: 'PROVISIONAL' | 'INSUFFICIENT_DATA';
+    sampleSize: number;
+    correct: number;
+    total: number;
+    byDifficulty: Partial<
+      Record<
+        'beginner' | 'intermediate' | 'advanced',
+        { correct: number; total: number }
+      >
+    >;
+    reasonCodes: string[];
+    lastEvidenceAt: string | null;
+    practiceQuizId: string | null;
+  }[];
+};
 export type TutorQuiz = {
   _id: string;
   title: string;

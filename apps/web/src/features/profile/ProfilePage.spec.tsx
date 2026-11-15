@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   setSession: vi.fn(),
   updateProfile: vi.fn(),
+  clearLearningData: vi.fn(),
 }));
 const tag = {
   _id: 'subject-1',
@@ -65,6 +66,7 @@ vi.mock('../../auth', () => ({
     token: 'token',
     setSession: mocks.setSession,
     updateProfile: mocks.updateProfile,
+    clearLearningData: mocks.clearLearningData,
   }),
 }));
 vi.mock('../../components/layout/AppShell', () => ({
@@ -101,6 +103,12 @@ describe('profile feedback and recovery', () => {
         body: JSON.stringify(fields),
       }),
     );
+    mocks.clearLearningData.mockImplementation(async (scope: string) => ({
+      ...(await mocks.request(`/me/learning-data/${scope}`, 'token', {
+        method: 'DELETE',
+      })),
+      sessionCurrent: () => true,
+    }));
   });
   afterEach(cleanup);
 
@@ -243,10 +251,7 @@ describe('profile feedback and recovery', () => {
       client.getQueryData(['learning-chat', user.id, 'conversation-1']),
     ).toBeUndefined();
     expect(client.getQueryData(['learning-roadmap', user.id])).toBeUndefined();
-    expect(mocks.setSession).toHaveBeenCalledWith(
-      'token',
-      expect.objectContaining({ learningGoal: '', followedTags: [tag._id] }),
-    );
+    expect(mocks.clearLearningData).toHaveBeenCalledWith('progress');
     expect(institution).toHaveValue('Unsaved institution');
   });
 
@@ -406,13 +411,7 @@ describe('profile feedback and recovery', () => {
       expect(client.getQueryData(assessmentKey)).toEqual(
         scope === 'subjects' ? { attempts: 3 } : undefined,
       );
-      expect(mocks.setSession).toHaveBeenCalledWith(
-        'token',
-        expect.objectContaining({
-          learningGoal: '',
-          followedTags: scope === 'assessments' ? [tag._id] : [],
-        }),
-      );
+      expect(mocks.clearLearningData).toHaveBeenCalledWith(scope);
       expect(mocks.request).toHaveBeenCalledWith(
         `/me/learning-data/${scope}`,
         'token',
@@ -427,6 +426,32 @@ describe('profile feedback and recovery', () => {
       ).toBe(false);
     },
   );
+
+  it('resets the original estimate cache when a successful clear arrives after an account switch', async () => {
+    mocks.clearLearningData.mockResolvedValueOnce({
+      message: 'Cleared',
+      sessionCurrent: () => false,
+    });
+    const client = renderProfile();
+    const ownerKey = ['skill-estimates', user.id];
+    const newOwnerKey = ['skill-estimates', 'other-user'];
+    const otherHistory = ['quiz-history', 'other-user'];
+    client.setQueryData(ownerKey, { private: true });
+    client.setQueryData(newOwnerKey, { forOtherUser: true });
+    client.setQueryData(otherHistory, { total: 3 });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Clear assessments' }),
+    );
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Confirm',
+      }),
+    );
+    await waitFor(() => expect(client.getQueryData(ownerKey)).toBeUndefined());
+    expect(client.getQueryData(newOwnerKey)).toEqual({ forOtherUser: true });
+    expect(client.getQueryData(otherHistory)).toEqual({ total: 3 });
+    expect(screen.queryByText('Cleared')).not.toBeInTheDocument();
+  });
 
   it('explains public fields for learners and falls back to initials when an avatar fails', async () => {
     renderProfile();

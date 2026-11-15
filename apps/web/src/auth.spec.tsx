@@ -47,8 +47,15 @@ function RefreshProbe() {
 }
 
 function ProfileSessionProbe({ nextUser }: { nextUser: User }) {
-  const { user, token, refresh, setSession, signOut, updateProfile } =
-    useAuth();
+  const {
+    user,
+    token,
+    refresh,
+    setSession,
+    signOut,
+    updateProfile,
+    clearLearningData,
+  } = useAuth();
   return (
     <>
       <span>
@@ -60,7 +67,12 @@ function ProfileSessionProbe({ nextUser }: { nextUser: User }) {
       <button onClick={() => setSession('next-token', nextUser)}>switch</button>
       <button onClick={() => void signOut()}>sign out</button>
       <button onClick={() => void refresh()}>refresh</button>
+      <button onClick={() => void clearLearningData('all')}>
+        clear all data
+      </button>
       <span>{token}</span>
+      <p>Goal: {user?.learningGoal || 'empty'}</p>
+      <p>Subjects: {user?.followedTags.join(',') || 'empty'}</p>
     </>
   );
 }
@@ -272,6 +284,65 @@ describe('AuthProvider session isolation', () => {
     expect(await screen.findByText('renewed-token')).toBeVisible();
     expect(screen.getByText('First User: advanced')).toBeVisible();
   });
+
+  it.each(['stay', 'switch', 'sign out'] as const)(
+    'applies an in-flight clear only to its original login session (%s)',
+    async (action) => {
+      const current = {
+        ...firstUser,
+        learningGoal: 'Original goal',
+        followedTags: ['original-tag'],
+      };
+      const next = {
+        ...current,
+        id: 'user-2',
+        displayName: 'Second User',
+        learningGoal: 'Other goal',
+        followedTags: ['other-tag'],
+      };
+      let finish!: (value: { message: string }) => void;
+      const pending = new Promise<{ message: string }>((resolve) => {
+        finish = resolve;
+      });
+      mockedRequest.mockImplementation(async (path) => {
+        if (path === '/auth/refresh')
+          return { accessToken: 'token', user: current };
+        if (path === '/me') return current;
+        if (path === '/me/learning-data/all') return pending;
+        if (path === '/auth/logout') return {};
+        throw new Error(`Unexpected request: ${path}`);
+      });
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <AuthProvider>
+            <ProfileSessionProbe nextUser={next} />
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+      await screen.findByText('Goal: Original goal');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'clear all data' }),
+      );
+      expect(mockedRequest).toHaveBeenCalledWith(
+        '/me/learning-data/all',
+        'token',
+        { method: 'DELETE' },
+      );
+      if (action !== 'stay')
+        await userEvent.click(screen.getByRole('button', { name: action }));
+      await act(async () => finish({ message: 'Cleared' }));
+      const expected = {
+        stay: ['First User: beginner', 'Goal: empty', 'Subjects: empty'],
+        switch: [
+          'Second User: beginner',
+          'Goal: Other goal',
+          'Subjects: other-tag',
+        ],
+        'sign out': ['signed-out', 'Goal: empty', 'Subjects: empty'],
+      }[action];
+      for (const text of expected) expect(screen.getByText(text)).toBeVisible();
+    },
+  );
 
   it('keeps the current session during a transient refresh failure', async () => {
     const client = new QueryClient();

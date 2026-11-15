@@ -34,6 +34,8 @@ export type RegistrationResult = {
   verificationDelivery?: 'sent' | 'failed';
   verificationUrl?: string;
 };
+export type ClearLearningScope =
+  'progress' | 'assessments' | 'subjects' | 'all';
 type AuthState = {
   user: User | null;
   token: string | null;
@@ -43,6 +45,9 @@ type AuthState = {
   signOut: () => Promise<void>;
   setSession: (token: string, user: User) => void;
   updateProfile: (fields: Record<string, unknown>) => Promise<User | undefined>;
+  clearLearningData: (
+    scope: ClearLearningScope,
+  ) => Promise<{ message: string; sessionCurrent: () => boolean } | undefined>;
   refresh: () => Promise<string | undefined>;
 };
 type Session = { accessToken: string; user: User };
@@ -146,6 +151,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
     return () => window.clearTimeout(timer);
   }, [refresh, token]);
+  const ownerId = user?.id;
+  const role = user?.role;
+  const captureProfileSession = useCallback(() => {
+    const version = authVersion.current;
+    return () =>
+      version === authVersion.current &&
+      identity.current?.id === ownerId &&
+      identity.current?.role === role;
+  }, [ownerId, role]);
   const value = useMemo<AuthState>(
     () => ({
       user,
@@ -155,11 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh,
       async updateProfile(fields) {
         if (!user || !token) return;
-        const version = authVersion.current;
-        const current = () =>
-          version === authVersion.current &&
-          identity.current?.id === user.id &&
-          identity.current.role === user.role;
+        const current = captureProfileSession();
         if (!current()) return;
         try {
           const updated = await request<User>('/me', token, {
@@ -172,6 +182,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return updated;
         } catch (error) {
           if (current()) throw error;
+        }
+      },
+      async clearLearningData(scope) {
+        if (!user || !token) return;
+        const sessionCurrent = captureProfileSession();
+        if (!sessionCurrent()) return;
+        try {
+          const { message } = await request<{ message: string }>(
+            `/me/learning-data/${scope}`,
+            token,
+            { method: 'DELETE' },
+          );
+          if (sessionCurrent()) {
+            profileRevision.current += 1;
+            setUser((current) =>
+              current && sessionCurrent()
+                ? {
+                    ...current,
+                    learningGoal: '',
+                    ...(scope === 'subjects' || scope === 'all'
+                      ? { followedTags: [] }
+                      : {}),
+                  }
+                : current,
+            );
+          }
+          return { message, sessionCurrent };
+        } catch (error) {
+          if (sessionCurrent()) throw error;
         }
       },
       async signIn(email, password) {
@@ -206,6 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession,
       setSessionUser,
       clearSession,
+      captureProfileSession,
     ],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

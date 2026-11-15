@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -16,6 +17,7 @@ import type {
   MyLearningProgress,
   QuizHistory,
   Recommendation,
+  SkillEstimates,
 } from '../../types/models';
 
 const mocks = vi.hoisted(() => ({
@@ -133,6 +135,61 @@ const recommendation: Recommendation = {
   explanation: 'A course for your next topic.',
   disclaimer: 'A study suggestion.',
 };
+const beginnerEstimate: SkillEstimates['topics'][number] = {
+  topicId: 'ts',
+  topicName: 'TypeScript',
+  provisionalLevel: 'beginner',
+  confidence: 'low',
+  status: 'PROVISIONAL',
+  sampleSize: 5,
+  correct: 3,
+  total: 5,
+  byDifficulty: { beginner: { correct: 3, total: 5 } },
+  reasonCodes: [],
+  practiceQuizId: '111111111111111111111111',
+  lastEvidenceAt: '2026-11-14T00:00:00.000Z',
+};
+const noEstimate: SkillEstimates['topics'][number] = {
+  ...beginnerEstimate,
+  topicId: 'react',
+  topicName: 'React',
+  provisionalLevel: null,
+  confidence: null,
+  status: 'INSUFFICIENT_DATA',
+  sampleSize: 0,
+  correct: 0,
+  total: 0,
+  byDifficulty: {},
+  reasonCodes: ['NOT_ENOUGH_DISTINCT_QUESTIONS'],
+  practiceQuizId: '222222222222222222222222',
+  lastEvidenceAt: null,
+};
+const skillEstimates: SkillEstimates = {
+  selfReportedLevel: 'advanced',
+  policyVersion: 'provisional-mvp-v1',
+  topics: [
+    {
+      ...beginnerEstimate,
+      topicId: 'js',
+      topicName: 'JavaScript',
+      provisionalLevel: 'intermediate',
+      correct: 4,
+      byDifficulty: {
+        beginner: { correct: 2, total: 3 },
+        intermediate: { correct: 2, total: 2 },
+      },
+    },
+    beginnerEstimate,
+    noEstimate,
+    {
+      ...noEstimate,
+      topicId: 'node',
+      topicName: 'Node.js',
+      reasonCodes: ['NO_ELIGIBLE_PRACTICE'],
+      practiceQuizId: null,
+    },
+  ],
+};
 let progressData: MyLearningProgress[];
 let performanceData: AssessmentPerformance;
 let historyData: QuizHistory;
@@ -155,6 +212,7 @@ describe('My Learning dashboard', () => {
   afterEach(cleanup);
   beforeEach(() => {
     mocks.auth.user.id = 'student-1';
+    mocks.auth.token = 'access-token';
     progressData = courses;
     historyData = history;
     performanceData = performance;
@@ -164,6 +222,8 @@ describe('My Learning dashboard', () => {
       if (path === '/me/learning-progress') return progressData;
       if (path.startsWith('/me/quiz-history')) return historyData;
       if (path === '/me/assessment-performance') return performanceData;
+      if (path === '/me/skill-estimates')
+        return { ...skillEstimates, topics: [] };
       if (path === '/recommendations') return [recommendation];
       throw new Error('Unexpected request: ' + path);
     });
@@ -318,6 +378,8 @@ describe('My Learning dashboard', () => {
       }
       if (path.startsWith('/me/quiz-history')) return history;
       if (path === '/me/assessment-performance') return performance;
+      if (path === '/me/skill-estimates')
+        return { ...skillEstimates, topics: [] };
       return [recommendation];
     });
     renderPage();
@@ -437,6 +499,117 @@ describe('My Learning dashboard', () => {
       'href',
       '/courses/recommended',
     );
+  });
+
+  it('shows estimates, confidence, the disclaimer, and only the available practice action', async () => {
+    const fallback = mocks.request.getMockImplementation()!;
+    mocks.request.mockImplementation((path: string) =>
+      path === '/me/skill-estimates'
+        ? Promise.resolve(skillEstimates)
+        : fallback(path),
+    );
+    renderPage();
+    const estimates = region('Skill Estimate by Topic');
+    expect(
+      await estimates.findByText('Estimated Intermediate'),
+    ).toBeInTheDocument();
+    expect(estimates.getByText('Estimated Beginner')).toBeInTheDocument();
+    expect(estimates.getAllByText('Low confidence')).toHaveLength(2);
+    expect(estimates.getAllByText('Not enough evidence yet')).toHaveLength(2);
+    expect(estimates.queryByText('Estimated Advanced')).not.toBeInTheDocument();
+    expect(
+      estimates.getByText(
+        'This is an estimate based on practice quizzes, not a verified skill level.',
+      ),
+    ).toBeInTheDocument();
+    const practice = estimates.getByRole('link', {
+      name: /Practice this topic/,
+    });
+    expect(practice).toHaveAttribute(
+      'href',
+      '/quizzes/222222222222222222222222',
+    );
+  });
+
+  it('retries a failed estimate request without refetching recommendations or quizzes', async () => {
+    const fallback = mocks.request.getMockImplementation()!;
+    mocks.request.mockImplementation((path: string) =>
+      path === '/me/skill-estimates'
+        ? Promise.reject(new Error('Estimates unavailable'))
+        : fallback(path),
+    );
+    renderPage();
+    const estimates = region('Skill Estimate by Topic');
+    expect(await estimates.findByRole('alert')).toHaveTextContent(
+      'Estimates unavailable',
+    );
+    expect(
+      estimates.queryByText('Not enough evidence yet'),
+    ).not.toBeInTheDocument();
+    await screen.findByText('Recommended algorithms');
+    mocks.request.mockClear();
+    mocks.request.mockImplementation((path: string) =>
+      path === '/me/skill-estimates'
+        ? Promise.resolve(skillEstimates)
+        : fallback(path),
+    );
+    await userEvent.click(
+      estimates.getByRole('button', { name: 'Retry skill estimates' }),
+    );
+    expect(
+      await estimates.findByText('Estimated Intermediate'),
+    ).toBeInTheDocument();
+    expect(mocks.request.mock.calls.map(([path]) => path)).toEqual([
+      '/me/skill-estimates',
+    ]);
+  });
+
+  it('removes the previous learner estimate and ignores a late response after account change', async () => {
+    const fallback = mocks.request.getMockImplementation()!;
+    let completePrevious!: (response: typeof skillEstimates) => void;
+    const pending = new Promise<typeof skillEstimates>((resolve) => {
+      completePrevious = resolve;
+    });
+    let previousSignal: AbortSignal | undefined;
+    mocks.request.mockImplementation(
+      (path: string, token: string, options?: { signal: AbortSignal }) => {
+        if (path !== '/me/skill-estimates') return fallback(path);
+        if (token === 'access-token') {
+          previousSignal = options?.signal;
+          return pending;
+        }
+        return Promise.resolve({ ...skillEstimates, topics: [noEstimate] });
+      },
+    );
+    const view = renderPage();
+    view.client.setQueryData(['skill-estimates', 'student-1'], skillEstimates);
+    const estimates = region('Skill Estimate by Topic');
+    expect(
+      await estimates.findByText('Estimated Intermediate'),
+    ).toBeInTheDocument();
+    expect(previousSignal?.aborted).toBe(false);
+    mocks.auth.user.id = 'student-2';
+    mocks.auth.token = 'second-token';
+    view.rerender(
+      <QueryClientProvider client={view.client}>
+        <MemoryRouter>
+          <MyLearningPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(
+      await estimates.findByText('Not enough evidence yet'),
+    ).toBeInTheDocument();
+    expect(estimates.queryByText('JavaScript')).not.toBeInTheDocument();
+    expect(previousSignal?.aborted).toBe(true);
+    await act(async () => {
+      completePrevious(skillEstimates);
+      await pending;
+    });
+    expect(
+      estimates.queryByText('Estimated Intermediate'),
+    ).not.toBeInTheDocument();
+    expect(estimates.getByText('React')).toBeInTheDocument();
   });
 
   it('does not reuse the previous learner course or assessment cache after the identity changes', async () => {

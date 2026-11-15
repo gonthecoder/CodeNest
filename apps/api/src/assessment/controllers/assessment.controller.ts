@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Param,
   Patch,
@@ -51,6 +52,13 @@ export class AssessmentController {
   @Get('me/assessment-performance')
   performance(@CurrentUser() user: AuthUser) {
     return this.analytics.performance(user.id);
+  }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/skill-estimates')
+  @Header('Cache-Control', 'private, no-store')
+  skillEstimates(@CurrentUser() user: AuthUser) {
+    return this.analytics.skillEstimates(user.id);
   }
   @Get('quizzes') quizzes() {
     return this.assessment.listQuizzes();

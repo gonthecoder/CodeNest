@@ -177,6 +177,8 @@ function fixture() {
         dependencies.quizzes as never,
         dependencies.courses as never,
         dependencies.tags as never,
+        {} as never,
+        {} as never,
       ),
       dependencies.enrolments as never,
       dependencies.questions as never,

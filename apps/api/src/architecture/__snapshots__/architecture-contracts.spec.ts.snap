@@ -316,6 +316,37 @@ exports[`Architecture contracts captured before file movement preserves [Functio
     },
     {
       "handler": {
+        "__guards__": [
+          "[Function JwtAuthGuard]",
+        ],
+        "__headers__": [
+          {
+            "name": "Cache-Control",
+            "value": "private, no-store",
+          },
+        ],
+        "method": 0,
+        "path": "me/skill-estimates",
+        "swagger/apiSecurity": [
+          {
+            "bearer": [],
+          },
+        ],
+      },
+      "name": "skillEstimates",
+      "parameters": {
+        "__routeArguments__": {
+          "[custom-param]__customRouteArgs__:0": {
+            "data": undefined,
+            "factory": "[Function (_data, ctx) => ctx.switchToHttp().getRequest().user]",
+            "index": 0,
+            "pipes": [],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
         "method": 0,
         "path": "quizzes",
       },

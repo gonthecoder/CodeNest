@@ -10,6 +10,7 @@ import { RecommendationList } from '../assessment/RecommendationList';
 import { LearningRoadmapSummary } from '../learning-advisor/LearningRoadmapSummary';
 import { LearningAssessments } from './LearningAssessments';
 import { LearningCourses } from './LearningCourses';
+import { LearningSkillEstimates } from './LearningSkillEstimates';
 
 export function MyLearningPage() {
   const { token, user } = useAuth();
@@ -44,6 +45,7 @@ export function MyLearningPage() {
       <div className="learning-workspace">
         <LearningCourses />
         <LearningRoadmapSummary />
+        <LearningSkillEstimates />
         <LearningAssessments />
         <div
           className="assessment-panel"

@@ -16,6 +16,7 @@ import type { AssessmentPerformance, QuizHistory } from '../../types/models';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
+  clearLearningData: vi.fn(),
   auth: {
     token: 'token',
     user: {
@@ -29,7 +30,12 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 vi.mock('../../api', () => ({ request: mocks.request }));
-vi.mock('../../auth', () => ({ useAuth: () => mocks.auth }));
+vi.mock('../../auth', () => ({
+  useAuth: () => ({
+    ...mocks.auth,
+    clearLearningData: mocks.clearLearningData,
+  }),
+}));
 vi.mock('../../components/layout/AppShell', () => ({
   Page: ({ children }: { children: React.ReactNode }) => (
     <main>{children}</main>
@@ -119,6 +125,12 @@ describe('assessment history and performance', () => {
   beforeEach(() => {
     mocks.auth.user.id = 'student-1';
     mocks.request.mockReset();
+    mocks.clearLearningData.mockImplementation(async (scope: string) => ({
+      ...(await mocks.request('/me/learning-data/' + scope, 'token', {
+        method: 'DELETE',
+      })),
+      sessionCurrent: () => true,
+    }));
     mocks.request.mockImplementation(async (path: string) =>
       path.startsWith('/me/quiz-history') ? history : performance,
     );
@@ -247,7 +259,7 @@ describe('assessment history and performance', () => {
       screen.queryByText('JavaScript Fundamentals'),
     ).not.toBeInTheDocument();
   });
-  it('refreshes history, analytics, Profile, Recommendation and learning advisor after submission', async () => {
+  it('refreshes past quiz evidence and the current learner skill estimates after submission', async () => {
     mocks.request.mockImplementation(async (path: string) =>
       path.endsWith('/attempts')
         ? { attempt: { score: 100 }, feedback: [], recommendations: [] }
@@ -265,13 +277,28 @@ describe('assessment history and performance', () => {
           },
     );
     const view = renderPage(<QuizAttemptPage />);
+    const ownEstimates = ['skill-estimates', 'student-1'];
+    const otherEstimates = ['skill-estimates', 'student-2'];
+    let estimateSignal: AbortSignal | undefined;
+    const pendingEstimate = view.client
+      .fetchQuery({
+        queryKey: ownEstimates,
+        queryFn: ({ signal }) => {
+          estimateSignal = signal;
+          return new Promise<never>(() => undefined);
+        },
+      })
+      .catch(() => undefined);
+    view.client.setQueryData(otherEstimates, { otherEvidence: true });
     const invalidate = vi.spyOn(view.client, 'invalidateQueries');
     await userEvent.click(await screen.findByRole('radio', { name: 'One' }));
     await userEvent.click(
       screen.getByRole('button', { name: 'Submit assessment' }),
     );
     await screen.findByText('Here is your next-study evidence');
-    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(8));
+    expect(estimateSignal?.aborted).toBe(true);
+    await pendingEstimate;
     for (const key of [
       'quiz-history',
       'assessment-performance',
@@ -282,12 +309,16 @@ describe('assessment history and performance', () => {
       'learning-chat',
     ])
       expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
+    expect(view.client.getQueryState(ownEstimates)?.isInvalidated).toBe(true);
+    expect(view.client.getQueryState(otherEstimates)?.isInvalidated).toBe(
+      false,
+    );
     expect(
       screen.getByRole('link', { name: 'View your quiz history' }),
     ).toHaveAttribute('href', '/learning/assessments');
   });
-  it.each(['progress', 'all'] as const)(
-    'resets course caches only after a successful %s clear',
+  it.each(['progress', 'subjects', 'all'] as const)(
+    'resets only the affected course and estimate caches after successful %s clear',
     async (scope) => {
       let failure = true;
       mocks.request.mockImplementation(async (path: string) => {
@@ -297,12 +328,20 @@ describe('assessment history and performance', () => {
         return { message: 'Learning data cleared.' };
       });
       const view = renderPage(<ProfilePage />);
+      const ownEstimates = ['skill-estimates', 'student-1'];
+      const otherEstimates = ['skill-estimates', 'student-2'];
+      view.client.setQueryData(ownEstimates, { oldEvidence: true });
+      view.client.setQueryData(otherEstimates, { otherEvidence: true });
       for (const key of ['learning-progress', 'course-progress'])
         view.client.setQueryData([key, 'student-1'], { oldProgress: true });
       const reset = vi.spyOn(view.client, 'resetQueries');
       await userEvent.click(
         await screen.findByRole('button', {
-          name: scope === 'all' ? 'Clear all data' : 'Reset progress',
+          name: {
+            all: 'Clear all data',
+            progress: 'Reset progress',
+            subjects: 'Clear subjects',
+          }[scope],
         }),
       );
       await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -311,13 +350,23 @@ describe('assessment history and performance', () => {
       expect(
         view.client.getQueryData(['learning-progress', 'student-1']),
       ).toEqual({ oldProgress: true });
+      expect(view.client.getQueryData(ownEstimates)).toEqual({
+        oldEvidence: true,
+      });
       failure = false;
       await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
       await screen.findByText('Learning data cleared.');
       for (const key of ['learning-progress', 'course-progress']) {
-        expect(reset).toHaveBeenCalledWith({ queryKey: [key] });
-        expect(view.client.getQueryData([key, 'student-1'])).toBeUndefined();
+        expect(view.client.getQueryData([key, 'student-1'])).toEqual(
+          scope === 'subjects' ? { oldProgress: true } : undefined,
+        );
       }
+      expect(view.client.getQueryData(ownEstimates)).toEqual(
+        scope === 'all' ? undefined : { oldEvidence: true },
+      );
+      expect(view.client.getQueryData(otherEstimates)).toEqual({
+        otherEvidence: true,
+      });
     },
   );
   it.each([false, true])(
@@ -330,6 +379,8 @@ describe('assessment history and performance', () => {
         return { message: 'Assessment history cleared.' };
       });
       const view = renderPage(<ProfilePage />);
+      const estimations = ['skill-estimates', 'student-1'];
+      view.client.setQueryData(estimations, { oldEvidence: true });
       for (const key of [
         'quiz-history',
         'assessment-performance',
@@ -356,6 +407,9 @@ describe('assessment history and performance', () => {
         expect(view.client.getQueryData(['quiz-history', 'student-1'])).toEqual(
           { oldEvidence: true },
         );
+        expect(view.client.getQueryData(estimations)).toEqual({
+          oldEvidence: true,
+        });
       } else {
         await screen.findByText('Assessment history cleared.');
         for (const key of [
@@ -368,6 +422,7 @@ describe('assessment history and performance', () => {
           expect(reset).toHaveBeenCalledWith({ queryKey: [key] });
           expect(view.client.getQueryData([key, 'student-1'])).toBeUndefined();
         }
+        expect(view.client.getQueryData(estimations)).toBeUndefined();
       }
     },
   );
