@@ -10,6 +10,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { certificateListQueryKey } from '../certificates/certificates';
 import { LearnCoursePage } from './LearnCoursePage';
 
 const mocks = vi.hoisted(() => ({
@@ -27,6 +28,10 @@ vi.mock('../../api', () => ({
 vi.mock('../../auth', () => ({
   useAuth: () => ({
     token: 'access-token',
+    captureSession: () => {
+      const ownerId = mocks.userId;
+      return () => ownerId === mocks.userId;
+    },
     user: {
       id: mocks.userId,
       role: mocks.role,
@@ -229,8 +234,12 @@ describe('LearnCoursePage progress controls', () => {
     const roadmapKey = ['learning-roadmap', 'student-1'];
     const historyKey = ['learning-chat', 'student-1', 'conversation-1'];
     const active = { active: { id: 'accepted-plan', version: 1 } };
+    const certificateKey = certificateListQueryKey('student-1');
+    const otherCertificateKey = certificateListQueryKey('student-2');
     client.setQueryData(roadmapKey, active);
     client.setQueryData(historyKey, { pages: [] });
+    client.setQueryData(certificateKey, []);
+    client.setQueryData(otherCertificateKey, []);
     renderPage(client);
 
     const completion = await screen.findByRole('checkbox', {
@@ -254,6 +263,8 @@ describe('LearnCoursePage progress controls', () => {
       expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
     );
     expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(certificateKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(otherCertificateKey)?.isInvalidated).toBe(false);
     expect(client.getQueryData(roadmapKey)).toEqual(active);
     await waitFor(() => expect(completion).toBeEnabled());
     await user.click(completion);
@@ -296,8 +307,10 @@ describe('LearnCoursePage progress controls', () => {
     const roadmapKey = ['learning-roadmap', 'student-1'];
     const historyKey = ['learning-chat', 'student-1', 'conversation-1'];
     const active = { active: { id: 'accepted-plan', version: 1 } };
+    const certificateKey = certificateListQueryKey('student-1');
     client.setQueryData(roadmapKey, active);
     client.setQueryData(historyKey, { pages: [] });
+    client.setQueryData(certificateKey, []);
     let watchResponse = initialProgress;
     const original = mocks.request.getMockImplementation()!;
     mocks.request.mockImplementation(
@@ -354,6 +367,7 @@ describe('LearnCoursePage progress controls', () => {
     );
     expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(false);
     expect(client.getQueryState(historyKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(certificateKey)?.isInvalidated).toBe(false);
     watchResponse = {
       ...initialProgress,
       status: 'COMPLETED',
@@ -384,6 +398,7 @@ describe('LearnCoursePage progress controls', () => {
       expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
     );
     expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(certificateKey)?.isInvalidated).toBe(true);
     expect(client.getQueryData(roadmapKey)).toEqual(active);
     expect(
       mocks.request.mock.calls.some(
@@ -397,7 +412,10 @@ describe('LearnCoursePage progress controls', () => {
   it('rolls an optimistic completion back when the server rejects it', async () => {
     mocks.completionFails = true;
     const user = userEvent.setup();
-    renderPage();
+    const client = new QueryClient();
+    const certificateKey = certificateListQueryKey('student-1');
+    client.setQueryData(certificateKey, []);
+    renderPage(client);
 
     await user.click(
       await screen.findByRole('checkbox', { name: 'Lesson completed' }),
@@ -411,6 +429,7 @@ describe('LearnCoursePage progress controls', () => {
         screen.getByRole('checkbox', { name: 'Lesson completed' }),
       ).not.toBeChecked(),
     );
+    expect(client.getQueryState(certificateKey)?.isInvalidated).toBe(false);
   });
 
   it.each([

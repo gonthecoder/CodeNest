@@ -8387,6 +8387,16 @@ exports[`Architecture contracts captured before file movement preserves all sche
           },
         ],
       },
+      "certificateRevision": {
+        "instance": "Number",
+        "nested": undefined,
+        "options": {
+          "default": 0,
+          "select": false,
+          "type": "[Function Number]",
+        },
+        "validators": [],
+      },
       "createdAt": {
         "instance": "Date",
         "nested": undefined,

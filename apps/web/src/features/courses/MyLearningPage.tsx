@@ -44,6 +44,9 @@ export function MyLearningPage() {
           <Link className="button secondary" to="/learning/assessments">
             Quiz history
           </Link>
+          <Link className="button secondary" to="/learning/certificates">
+            My Certificates
+          </Link>
           <Link className="button secondary" to="/courses">
             Browse courses
           </Link>

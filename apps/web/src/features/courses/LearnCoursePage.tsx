@@ -20,6 +20,7 @@ import {
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { Course, CourseProgress } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { certificateListQueryKey } from '../certificates/certificates';
 
 type LearningData = {
   course: Course;
@@ -29,7 +30,7 @@ type LearningData = {
 export function LearnCoursePage() {
   const { id = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { token, user } = useAuth();
+  const { token, user, captureSession } = useAuth();
   const queryClient = useQueryClient();
   const [selectedLessonId, setSelectedLessonId] = useState('');
   const [lessonsOpen, setLessonsOpen] = useState(false);
@@ -175,6 +176,8 @@ export function LearnCoursePage() {
         },
       ),
     onMutate: async ({ lessonId, value }) => {
+      const sessionCurrent = captureSession();
+      const ownerId = user?.id;
       await queryClient.cancelQueries({ queryKey: ['course-progress', id] });
       const previous = queryClient.getQueryData<CourseProgress>([
         'course-progress',
@@ -208,15 +211,23 @@ export function LearnCoursePage() {
           completedAt: courseCompleted ? new Date().toISOString() : null,
         });
       }
-      return { previous };
+      return { previous, sessionCurrent, ownerId };
     },
     onError: (caught, _variables, context) => {
       if (context?.previous)
         queryClient.setQueryData(['course-progress', id], context.previous);
       showMessage(errorText(caught), 'error');
     },
-    onSuccess: (progress, variables) => {
+    onSuccess: (progress, variables, context) => {
       queryClient.setQueryData(['course-progress', id], progress);
+      if (
+        progress.status === 'COMPLETED' &&
+        context?.ownerId &&
+        context.sessionCurrent()
+      )
+        void queryClient.invalidateQueries({
+          queryKey: certificateListQueryKey(context.ownerId),
+        });
       showMessage(
         variables.value
           ? 'Lesson marked as completed.'
@@ -242,6 +253,8 @@ export function LearnCoursePage() {
     force = false,
   ) => {
     if (!tracksProgress) return;
+    const sessionCurrent = captureSession();
+    const ownerId = user?.id;
     const videoDurationSeconds =
       Number.isFinite(video.duration) && video.duration > 0
         ? Math.ceil(video.duration)
@@ -273,6 +286,10 @@ export function LearnCoursePage() {
         id,
       ]);
       queryClient.setQueryData(['course-progress', id], progress);
+      if (progress.status === 'COMPLETED' && ownerId && sessionCurrent())
+        void queryClient.invalidateQueries({
+          queryKey: certificateListQueryKey(ownerId),
+        });
       if (
         previous &&
         !previous.completedLessons.some(

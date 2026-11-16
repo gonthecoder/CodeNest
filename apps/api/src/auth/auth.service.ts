@@ -13,6 +13,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { Connection, Model, Types } from 'mongoose';
 import { QuizAttempt } from '../assessment/schemas/quiz-attempt.schema';
 import { ComprehensiveAssessmentAttempt } from '../assessment/schemas/comprehensive-assessment-attempt.schema';
+import { Certificate } from '../certificates/certificate.schema';
 import {
   AccountUnavailableException,
   EmailAlreadyExistsException,
@@ -91,6 +92,8 @@ export class AuthService {
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(ComprehensiveAssessmentAttempt.name)
     private readonly comprehensiveAttempts: Model<ComprehensiveAssessmentAttempt>,
+    @InjectModel(Certificate.name)
+    private readonly certificates: Model<Certificate>,
   ) {}
 
   private publicUser(user: User & { _id: Types.ObjectId }) {
@@ -488,6 +491,7 @@ export class AuthService {
       this.learningRoadmaps.init(),
       this.learningMessages.init(),
       ...(clearAssessments ? [this.comprehensiveAttempts.init()] : []),
+      ...(scope === 'all' ? [this.certificates.init()] : []),
     ]);
     await this.connection.transaction(async (session) => {
       await this.users.findByIdAndUpdate(
@@ -514,6 +518,8 @@ export class AuthService {
         await this.comprehensiveAttempts.deleteMany({ ownerId: userId }, { session });
         await this.notifications.clearAssessmentResults(userId, session);
       }
+      if (scope === 'all')
+        await this.certificates.deleteMany({ userId }, { session });
     });
     if (clearAssessments)
       this.notifications.notifyChanged(userId, 'assessments-cleared');
@@ -521,7 +527,7 @@ export class AuthService {
       progress: 'Course progress reset. Your enrolments are unchanged.',
       assessments: 'Assessment history cleared.',
       subjects: 'Followed subjects cleared.',
-      all: 'Course progress, assessment history, and followed subjects cleared. Your enrolments are unchanged.',
+      all: 'Course progress, assessment history, followed subjects, and course certificates cleared. Your enrolments are unchanged.',
     };
     return { message: messages[scope] };
   }

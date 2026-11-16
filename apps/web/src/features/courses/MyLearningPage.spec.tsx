@@ -327,6 +327,10 @@ describe('My Learning dashboard', () => {
 
   it('counts all available courses and averages completed, in-progress and not-started progress', async () => {
     renderPage();
+    expect(screen.getByRole('link', { name: 'My Certificates' })).toHaveAttribute(
+      'href',
+      '/learning/certificates',
+    );
     await screen.findByRole('region', { name: 'Learning overview' });
     const summary = region('Learning overview');
     expect(

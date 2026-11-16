@@ -8,6 +8,7 @@ export type ApiError = Error & {
 };
 
 export type RequestOptions = RequestInit & { timeoutMs?: number };
+type BlobRequestOptions = RequestOptions & { responseType: 'blob' };
 
 const applicationError = (
   message: string,
@@ -21,13 +22,24 @@ const applicationError = (
   return error;
 };
 
+export function request(
+  path: string,
+  token: string | null,
+  init: BlobRequestOptions,
+): Promise<Blob>;
+export function request<T>(
+  path: string,
+  token?: string | null,
+  init?: RequestOptions,
+): Promise<T>;
 export async function request<T>(
   path: string,
   token?: string | null,
-  init: RequestOptions = {},
-): Promise<T> {
+  init: RequestOptions & { responseType?: 'blob' } = {},
+): Promise<T | Blob> {
   const {
     timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    responseType,
     signal,
     ...requestInit
   } = init;
@@ -52,6 +64,7 @@ export async function request<T>(
       credentials: 'include',
       signal: controller.signal,
     });
+    if (response.ok && responseType === 'blob') return await response.blob();
   } catch (error) {
     if (timedOut)
       throw applicationError(

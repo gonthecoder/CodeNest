@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CertificatesModule } from '../certificates/certificates.module';
 import { DatabaseModule } from '../database/database.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { StorageModule } from '../storage/storage.module';
@@ -18,7 +19,12 @@ import { LearningProgressService } from './services/learning-progress.service';
 import { TutorAnalyticsService } from './services/tutor-analytics.service';
 
 @Module({
-  imports: [DatabaseModule, StorageModule, NotificationsModule],
+  imports: [
+    DatabaseModule,
+    StorageModule,
+    NotificationsModule,
+    CertificatesModule,
+  ],
   controllers: [
     LearningController,
     LearningProgressController,

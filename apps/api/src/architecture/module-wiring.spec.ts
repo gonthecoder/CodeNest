@@ -13,6 +13,8 @@ import { AssessmentAnalyticsService } from '../assessment/services/assessment-an
 import { ComprehensiveAssessmentService } from '../assessment/services/comprehensive-assessment.service';
 import { AuthService } from '../auth/auth.service';
 import { ProfileOverviewService } from '../auth/services/profile-overview.service';
+import { CertificateSchema } from '../certificates/certificate.schema';
+import { CertificateService } from '../certificates/certificate.service';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
 import { CommunityService } from '../community/services/community.service';
 import { CoursePaymentService } from '../courses/services/course-payment.service';
@@ -81,6 +83,7 @@ const registeredSchemas = {
   QuizSchema,
   QuizAttemptSchema,
   ComprehensiveAssessmentAttemptSchema,
+  CertificateSchema,
   NotificationSchema,
 };
 
@@ -113,6 +116,7 @@ describe('Nest feature/provider wiring', () => {
         'Quiz',
         'QuizAttempt',
         'ComprehensiveAssessmentAttempt',
+        'Certificate',
         'Notification',
         'CourseKnowledge',
         'LearningRoadmap',
@@ -143,6 +147,7 @@ describe('Nest feature/provider wiring', () => {
         AssessmentService,
         AssessmentAnalyticsService,
         ComprehensiveAssessmentService,
+        CertificateService,
         RecommendationService,
         LearningContextService,
         CourseCatalogService,

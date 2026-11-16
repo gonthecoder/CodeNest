@@ -4397,6 +4397,53 @@ h4 {
   color: #59677a;
 }
 
+.certificate-card {
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.certificate-card .certificate-type {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: initial;
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 700;
+}
+.certificate-type svg {
+  flex: none;
+}
+.certificate-card .action-row {
+  margin-top: auto;
+}
+.certificate-detail {
+  max-width: 44rem;
+}
+.certificate-metadata {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.85rem 1.25rem;
+  margin: 0.6rem 0 1.4rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--color-border);
+}
+.certificate-metadata dt {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+.certificate-metadata dd {
+  margin: 0.2rem 0 0;
+}
+.certificate-error {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+}
+.certificate-download-status,
+.certificate-card .action-row > .alert {
+  flex-basis: 100%;
+}
+
 .question-stats,
 .vote-box,
 .recommendation-score {

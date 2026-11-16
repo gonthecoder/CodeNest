@@ -62,6 +62,7 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     ),
   };
 };

@@ -1,3 +1,11 @@
+import type { Course } from '../schemas/course.schema';
+
+export function courseLessonIds(course: Pick<Course, 'modules'>) {
+  return (course.modules ?? [])
+    .flatMap((module) => module.lessons ?? [])
+    .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : []));
+}
+
 
 
 

@@ -68,11 +68,13 @@ describe('LearningProgressService', () => {
     updateOne: jest.fn(),
     updateMany: jest.fn(),
   };
+  const certificates = { issueIfEligible: jest.fn() };
   const service = new LearningProgressService(
     courses as never,
     enrolments as never,
     lessonProgress as never,
     courseProgress as never,
+    certificates as never,
   );
 
   beforeEach(() => {
@@ -209,6 +211,7 @@ describe('LearningProgressService', () => {
       student,
       true,
     );
+    expect(certificates.issueIfEligible).not.toHaveBeenCalled();
     const completed = await service.setLessonCompletion(
       courseId.toString(),
       lessonIds[1].toString(),
@@ -225,6 +228,11 @@ describe('LearningProgressService', () => {
       completedLessonsCount: 2,
     });
     expect(completed.completedAt).toBeInstanceOf(Date);
+    expect(certificates.issueIfEligible).toHaveBeenCalledTimes(1);
+    expect(certificates.issueIfEligible).toHaveBeenCalledWith(
+      student.id,
+      courseId.toString(),
+    );
   });
 
   it('returns a completed course to IN_PROGRESS when a lesson is unmarked', async () => {
@@ -253,6 +261,7 @@ describe('LearningProgressService', () => {
       progressPercentage: 50,
       completedAt: null,
     });
+    expect(certificates.issueIfEligible).toHaveBeenCalledTimes(1);
   });
 
   it('auto-completes a lesson at 80% watched', async () => {
@@ -272,6 +281,19 @@ describe('LearningProgressService', () => {
     const upsert = lessonProgress.updateOne.mock.calls[0][1];
     expect(upsert.$set.completed).toBe(true);
     expect(upsert.$setOnInsert).toBeUndefined();
+    expect(certificates.issueIfEligible).not.toHaveBeenCalled();
+    await expect(
+      service.updateWatchTime(
+        courseId.toString(),
+        lessonIds[1].toString(),
+        student,
+        80,
+      ),
+    ).resolves.toMatchObject({ status: 'COMPLETED' });
+    expect(certificates.issueIfEligible).toHaveBeenCalledWith(
+      student.id,
+      courseId.toString(),
+    );
   });
 
   it('uses the reported video duration when it differs from the lesson duration', async () => {

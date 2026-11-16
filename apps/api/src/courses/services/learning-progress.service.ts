@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, UpdateQuery } from 'mongoose';
+import { CertificateService } from '../../certificates/certificate.service';
 import { AuthUser } from '../../common';
 import {
   CourseAccessDeniedException,
@@ -11,7 +12,10 @@ import { CourseProgress } from '../schemas/course-progress.schema';
 import { Course } from '../schemas/course.schema';
 import { Enrolment } from '../schemas/enrolment.schema';
 import { LessonProgress } from '../schemas/lesson-progress.schema';
-import { summarizeLessonProgress } from '../utils/learning-progress';
+import {
+  courseLessonIds,
+  summarizeLessonProgress,
+} from '../utils/learning-progress';
 
 type CourseRecord = Course & { _id: Types.ObjectId };
 
@@ -33,6 +37,8 @@ type LessonProgressKey = {
 
 @Injectable()
 export class LearningProgressService {
+  private readonly logger = new Logger(LearningProgressService.name);
+
   constructor(
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     @InjectModel(Enrolment.name) private readonly enrolments: Model<Enrolment>,
@@ -40,6 +46,7 @@ export class LearningProgressService {
     private readonly lessonProgress: Model<LessonProgress>,
     @InjectModel(CourseProgress.name)
     private readonly courseProgress: Model<CourseProgress>,
+    private readonly certificates: CertificateService,
   ) {}
 
   private async accessibleCourse(courseId: string, user: AuthUser) {
@@ -54,12 +61,6 @@ export class LearningProgressService {
     });
     if (!enrolled) throw new CourseAccessDeniedException(courseId);
     return course;
-  }
-
-  private lessonIds(course: Course) {
-    return course.modules
-      .flatMap((module) => module.lessons)
-      .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : []));
   }
 
   private requireLesson(course: Course, lessonId: string) {
@@ -99,7 +100,7 @@ export class LearningProgressService {
     session?: CourseProgress | null,
   ) {
     const summary = summarizeLessonProgress(
-      this.lessonIds(course),
+      courseLessonIds(course),
       entries,
       session,
     );
@@ -115,6 +116,17 @@ export class LearningProgressService {
       startedAt: session?.startedAt || null,
       completedAt: summary.completedAt || null,
     };
+  }
+
+  private async issueCertificate(userId: string, courseId: string) {
+    try {
+      await this.certificates.issueIfEligible(userId, courseId);
+    } catch {
+      // Saved learning progress is independent of the issuance retry from My Certificates.
+      this.logger.warn(
+        'Certificate issuance will be retried from My Certificates.',
+      );
+    }
   }
 
   private async touch(userId: string, courseId: string, lessonId: string) {
@@ -215,7 +227,7 @@ export class LearningProgressService {
       courseId,
     })) as TimestampedLessonProgress[];
     const summary = summarizeLessonProgress(
-      this.lessonIds(course),
+      courseLessonIds(course),
       entries,
       session,
     );
@@ -232,6 +244,7 @@ export class LearningProgressService {
         { $set: { completedAt } },
       );
       if (session && !session.completedAt) session.completedAt = completedAt;
+      await this.issueCertificate(user.id, courseId);
     }
     return this.response(course, entries, session);
   }
@@ -278,7 +291,7 @@ export class LearningProgressService {
       courseId,
     })) as TimestampedLessonProgress[];
     const summary = summarizeLessonProgress(
-      this.lessonIds(course),
+      courseLessonIds(course),
       entries,
       session,
     );
@@ -289,6 +302,7 @@ export class LearningProgressService {
         { $set: { completedAt } },
       );
       if (session && !session.completedAt) session.completedAt = completedAt;
+      if (autoComplete) await this.issueCertificate(user.id, courseId);
     }
     return this.response(course, entries, session);
   }

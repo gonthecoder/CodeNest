@@ -17,6 +17,7 @@ describe('AuthService profile data', () => {
   const progress = { deleteMany: jest.fn() };
   const attempts = { deleteMany: jest.fn() };
   const comprehensiveAttempts = { init: jest.fn(), deleteMany: jest.fn() };
+  const certificates = { init: jest.fn(), deleteMany: jest.fn() };
   const courses = { find: jest.fn() };
   const enrolments = {};
   const questions = {};
@@ -64,6 +65,7 @@ describe('AuthService profile data', () => {
     learningMessages as never,
     connection as never,
     comprehensiveAttempts as never,
+    certificates as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -90,6 +92,7 @@ describe('AuthService profile data', () => {
     );
     expect(attempts.deleteMany).not.toHaveBeenCalled();
     expect(comprehensiveAttempts.deleteMany).not.toHaveBeenCalled();
+    expect(certificates.deleteMany).not.toHaveBeenCalled();
     expect(notifications.notifyChanged).not.toHaveBeenCalled();
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
       'student-1',
@@ -121,6 +124,10 @@ describe('AuthService profile data', () => {
     expect(attempts.deleteMany).toHaveBeenCalled();
     expect(comprehensiveAttempts.deleteMany).toHaveBeenCalledWith(
       { ownerId: 'student-1' },
+      { session },
+    );
+    expect(certificates.deleteMany).toHaveBeenCalledWith(
+      { userId: 'student-1' },
       { session },
     );
     expect(notifications.clearAssessmentResults).toHaveBeenCalledWith(

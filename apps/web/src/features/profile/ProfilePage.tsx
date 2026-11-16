@@ -48,6 +48,7 @@ import type {
 import { errorText } from '../../utils/format';
 import { resetAssessmentQueries } from '../assessment/assessment-queries';
 import { OverallAssessmentStatus } from '../assessment/ComprehensiveAssessmentCard';
+import { certificateQueryKey } from '../certificates/certificates';
 import { ProfileAvatarRemoval } from './ProfileAvatarRemoval';
 
 type Study = {
@@ -115,7 +116,7 @@ const clearCopy: Record<ClearLearningScope, { title: string; body: string }> = {
   },
   all: {
     title: 'Clear all learning data?',
-    body: 'Course progress, assessment history, provisional achievements, assessment notifications, followed subjects, your learning goal, chat history, and personalized roadmap will be removed. Enrolments and public contributions will remain.',
+    body: 'Course progress, assessment history, provisional achievements, assessment notifications, followed subjects, your learning goal, chat history, and personalized roadmap will be removed. Your course certificates will be permanently deleted. Enrolments and public contributions will remain.',
   },
 };
 
@@ -289,6 +290,10 @@ export function ProfilePage() {
       if (!result) return;
       if (clearScope === 'assessments' || clearScope === 'all')
         await resetAssessmentQueries(queryClient, ownerId);
+      if (clearScope === 'all')
+        await queryClient.resetQueries({
+          queryKey: certificateQueryKey(ownerId),
+        });
       if (!result.sessionCurrent()) return;
       if (clearScope === 'subjects' || clearScope === 'all') {
         setFollowed([]);
@@ -761,7 +766,7 @@ export function ProfilePage() {
                       danger
                       icon={<Trash2 />}
                       title="All learning data"
-                      copy="Clear progress, assessments, and followed subjects together."
+                      copy="Clear progress, course certificates, assessments, and followed subjects together."
                       action="Clear all data"
                       onClick={() => setClearScope('all')}
                     />

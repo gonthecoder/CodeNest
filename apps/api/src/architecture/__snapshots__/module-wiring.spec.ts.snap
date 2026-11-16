@@ -3,6 +3,7 @@
 exports[`Nest feature/provider wiring compiles and initializes the real module graph without connecting to a database: model collection mapping 1`] = `
 {
   "Answer": "answers",
+  "Certificate": "certificates",
   "Comment": "comments",
   "ComprehensiveAssessmentAttempt": "comprehensiveassessmentattempts",
   "Course": "courses",

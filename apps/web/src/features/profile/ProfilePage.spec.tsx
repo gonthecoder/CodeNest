@@ -400,14 +400,24 @@ describe('profile feedback and recovery', () => {
       const historyKey = ['learning-chat', user.id, 'conversation-1'];
       const progressKey = ['learning-progress', user.id];
       const assessmentKey = ['quiz-history', user.id];
+      const certificateListKey = ['certificates', user.id, 'list'];
+      const certificateDetailKey = ['certificates', user.id, 'detail', 'id-1'];
+      const otherCertificateKey = ['certificates', 'other-user', 'list'];
       client.setQueryData(roadmapKey, { active: 'Private plan' });
       client.setQueryData(historyKey, { pages: [{ items: ['Private chat'] }] });
       client.setQueryData(progressKey, { completed: 8 });
       client.setQueryData(assessmentKey, { attempts: 3 });
+      client.setQueryData(certificateListKey, ['id-1']);
+      client.setQueryData(certificateDetailKey, { id: 'id-1' });
+      client.setQueryData(otherCertificateKey, ['id-2']);
       await userEvent.click(
         await screen.findByRole('button', { name: button }),
       );
       expect(screen.getByRole('dialog')).toHaveTextContent('chat history');
+      if (scope === 'all')
+        expect(screen.getByRole('dialog')).toHaveTextContent(
+          'Your course certificates will be permanently deleted.',
+        );
       await userEvent.click(
         within(screen.getByRole('dialog')).getByRole('button', {
           name: 'Confirm',
@@ -424,6 +434,13 @@ describe('profile feedback and recovery', () => {
       expect(client.getQueryData(assessmentKey)).toEqual(
         scope === 'subjects' ? { attempts: 3 } : undefined,
       );
+      expect(client.getQueryData(certificateListKey)).toEqual(
+        scope === 'all' ? undefined : ['id-1'],
+      );
+      expect(client.getQueryData(certificateDetailKey)).toEqual(
+        scope === 'all' ? undefined : { id: 'id-1' },
+      );
+      expect(client.getQueryData(otherCertificateKey)).toEqual(['id-2']);
       expect(mocks.clearLearningData).toHaveBeenCalledWith(scope);
       expect(mocks.request).toHaveBeenCalledWith(
         `/me/learning-data/${scope}`,

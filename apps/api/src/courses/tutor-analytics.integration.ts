@@ -95,6 +95,7 @@ async function verify() {
       enrolments,
       lessonProgress,
       courseProgress,
+      { issueIfEligible: async () => undefined } as never,
     );
     const storage = {} as ObjectStorageService;
     const reviewService = new CourseStudentReviewsService(

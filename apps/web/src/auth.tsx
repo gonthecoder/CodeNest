@@ -48,6 +48,7 @@ type AuthState = {
   register: (data: Record<string, unknown>) => Promise<RegistrationResult>;
   signOut: () => Promise<void>;
   setSession: (token: string, user: User) => void;
+  captureSession: () => () => boolean;
   updateProfile: (fields: Record<string, unknown>) => Promise<User | undefined>;
   clearLearningData: (
     scope: ClearLearningScope,
@@ -159,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh, token]);
   const ownerId = user?.id;
   const role = user?.role;
-  const captureProfileSession = useCallback(() => {
+  const captureSession = useCallback(() => {
     const version = authVersion.current;
     return () =>
       version === authVersion.current &&
@@ -172,10 +173,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token,
       loading,
       setSession,
+      captureSession,
       refresh,
       async updateProfile(fields) {
         if (!user || !token) return;
-        const current = captureProfileSession();
+        const current = captureSession();
         if (!current()) return;
         try {
           const updated = await request<User>('/me', token, {
@@ -192,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async clearLearningData(scope) {
         if (!user || !token) return;
-        const sessionCurrent = captureProfileSession();
+        const sessionCurrent = captureSession();
         if (!sessionCurrent()) return;
         try {
           const { message } = await request<{ message: string }>(
@@ -251,7 +253,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession,
       setSessionUser,
       clearSession,
-      captureProfileSession,
+      captureSession,
     ],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -45,6 +45,11 @@ const MyLearningPage = lazy(() =>
     default: module.MyLearningPage,
   })),
 );
+const MyCertificatesPage = lazy(() =>
+  import('./features/certificates/MyCertificatesPage').then((module) => ({
+    default: module.MyCertificatesPage,
+  })),
+);
 const LearningAdvisorPage = lazy(() =>
   import('./features/learning-advisor/LearningAdvisorPage').then((module) => ({
     default: module.LearningAdvisorPage,
@@ -159,6 +164,14 @@ export default function App() {
           }
         />
         <Route path="/quizzes" element={<QuizzesPage />} />
+        <Route
+          path="/learning/certificates/:certificateId?"
+          element={
+            <ProtectedRoute>
+              <MyCertificatesPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/learning/advisor"
           element={

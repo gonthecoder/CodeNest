@@ -18,6 +18,7 @@ import {
   RefreshSessionSchema,
 } from '../auth/schemas/refresh-session.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
+import { Certificate, CertificateSchema } from '../certificates/certificate.schema';
 import { Answer, AnswerSchema } from '../community/schemas/answer.schema';
 import { Comment, CommentSchema } from '../community/schemas/comment.schema';
 import { Question, QuestionSchema } from '../community/schemas/question.schema';
@@ -83,6 +84,7 @@ const models = [
   { name: Quiz.name, schema: QuizSchema },
   { name: QuizAttempt.name, schema: QuizAttemptSchema },
   { name: ComprehensiveAssessmentAttempt.name, schema: ComprehensiveAssessmentAttemptSchema },
+  { name: Certificate.name, schema: CertificateSchema },
   { name: Notification.name, schema: NotificationSchema },
   { name: CourseKnowledge.name, schema: CourseKnowledgeSchema },
   { name: LearningRoadmap.name, schema: LearningRoadmapSchema },
