@@ -419,7 +419,9 @@ describe('assessment history and performance', () => {
           'notification-count',
           'recommendations',
         ]) {
-          expect(reset).toHaveBeenCalledWith({ queryKey: [key] });
+          expect(reset).toHaveBeenCalledWith({
+            queryKey: key === 'recommendations' ? [key] : [key, 'student-1'],
+          });
           expect(view.client.getQueryData([key, 'student-1'])).toBeUndefined();
         }
         expect(view.client.getQueryData(estimations)).toBeUndefined();

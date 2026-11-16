@@ -112,6 +112,25 @@ describe('profile feedback and recovery', () => {
   });
   afterEach(cleanup);
 
+  it('displays a retained overall achievement separately from the self-reported level', async () => {
+    mocks.request.mockImplementation(async (path: string) => {
+      if (path === '/tags') return [tag];
+      if (path === '/me/comprehensive-assessment')
+        return {
+          achievement: { achievedAt: '2026-11-15T05:00:00.000Z' },
+          latestResult: { passed: false },
+        };
+      return overview;
+    });
+    renderProfile();
+    expect(
+      await screen.findByText('Overall Provisional Intermediate'),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Self-reported programming level')).toHaveValue(
+      'beginner',
+    );
+  });
+
   it('does not present unavailable learning evidence as zero or empty and can retry', async () => {
     let failed = true;
     mocks.request.mockImplementation(async (path: string) => {
@@ -288,14 +307,8 @@ describe('profile feedback and recovery', () => {
           name: 'Self-reported programming level',
         });
         expect(level).toHaveValue('beginner');
-        expect(
-          screen.getByText('Assessed skill level: Not assessed yet'),
-        ).toBeVisible();
-        expect(
-          screen.getByText(
-            'Your assessed skill levels will appear here when skill assessments become available.',
-          ),
-        ).toBeVisible();
+        expect(screen.getByText('Overall Provisional Level')).toBeVisible();
+        expect(await screen.findByText('Not assessed yet')).toBeVisible();
         await userEvent.selectOptions(level, 'intermediate');
         await userEvent.click(
           screen.getByRole('button', { name: 'Save academic profile' }),

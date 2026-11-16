@@ -222,6 +222,7 @@ export function TutorStudioPage() {
                         tags={tagsQuery.data ?? []}
                         quizzes={quizzes}
                         token={token}
+                        ownerId={user?.id}
                       />
                     )}
                   </>

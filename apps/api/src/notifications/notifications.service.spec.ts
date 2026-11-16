@@ -61,7 +61,12 @@ describe('NotificationsService ownership and read state', () => {
     await service.clearAssessmentResults(userId.toString());
     expect(notifications.deleteMany).toHaveBeenCalledWith({
       recipientId: userId,
-      type: NotificationType.QUIZ_RESULT,
+      type: {
+        $in: [
+          NotificationType.QUIZ_RESULT,
+          NotificationType.SKILL_ESTIMATE_IMPROVED,
+        ],
+      },
     });
   });
 

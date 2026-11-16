@@ -13,8 +13,45 @@ type ReasonCode =
   | 'ADVANCED_NOT_SUPPORTED'
   | 'EVIDENCE_SCAN_LIMIT';
 
+const REQUIREMENTS = {
+  beginner: {
+    minimumDistinctQuestions: MIN_DISTINCT_QUESTIONS,
+    minimumOverallAccuracyPercent: 60,
+    targetDifficulty: 'beginner',
+    minimumTargetDifficultyQuestions: 1,
+    minimumTargetDifficultyAccuracyPercent: 50,
+  },
+  intermediate: {
+    minimumDistinctQuestions: MIN_DISTINCT_QUESTIONS,
+    minimumOverallAccuracyPercent: 80,
+    targetDifficulty: 'intermediate',
+    minimumTargetDifficultyQuestions: 2,
+    minimumTargetDifficultyAccuracyPercent: 75,
+  },
+} as const;
+
+type Requirements = (typeof REQUIREMENTS)[keyof typeof REQUIREMENTS];
+type GuidanceReasonCode =
+  | 'NOT_ENOUGH_NEW_QUESTIONS'
+  | 'INSUFFICIENT_NEW_DIFFICULTY_COVERAGE'
+  | 'EVIDENCE_SCAN_LIMIT'
+  | 'ADVANCED_NOT_SUPPORTED';
+
 const reaches = (counts: Counts, threshold: number) =>
   counts.correct * 100 >= counts.total * threshold;
+
+function meetsAccuracyAndCoverage(
+  requirements: Requirements,
+  overall: Counts,
+  target: Counts | undefined,
+) {
+  return (
+    target !== undefined &&
+    target.total >= requirements.minimumTargetDifficultyQuestions &&
+    reaches(overall, requirements.minimumOverallAccuracyPercent) &&
+    reaches(target, requirements.minimumTargetDifficultyAccuracyPercent)
+  );
+}
 
 export function calculateProvisionalSkillEstimate(
   answers: ReadonlyMap<string, PracticeAnswer>,
@@ -45,17 +82,18 @@ export function calculateProvisionalSkillEstimate(
   } else if (overall.total < MIN_DISTINCT_QUESTIONS) {
     reasonCodes.push('NOT_ENOUGH_DISTINCT_QUESTIONS');
   } else if (
-    intermediate &&
-    intermediate.total >= 2 &&
-    reaches(overall, 80) &&
-    reaches(intermediate, 75)
+    meetsAccuracyAndCoverage(REQUIREMENTS.intermediate, overall, intermediate)
   ) {
     provisionalLevel = 'intermediate';
-  } else if (beginner && reaches(overall, 60) && reaches(beginner, 50)) {
+  } else if (
+    meetsAccuracyAndCoverage(REQUIREMENTS.beginner, overall, beginner)
+  ) {
     provisionalLevel = 'beginner';
   } else {
     reasonCodes.push(
-      !beginner && (intermediate?.total ?? 0) < 2
+      !beginner &&
+        (intermediate?.total ?? 0) <
+          REQUIREMENTS.intermediate.minimumTargetDifficultyQuestions
         ? 'INSUFFICIENT_DIFFICULTY_COVERAGE'
         : 'LOW_SCORE',
     );
@@ -71,6 +109,97 @@ export function calculateProvisionalSkillEstimate(
     sampleSize: overall.total,
     ...overall,
     byDifficulty,
+    reasonCodes,
+  };
+}
+
+function newCorrectAnswersNeeded(
+  { correct, total }: Counts,
+  minimumQuestions: number,
+  accuracyPercent: number,
+) {
+  // Solve (correct + n) * 100 >= (total + n) * accuracyPercent.
+  return Math.max(
+    0,
+    minimumQuestions - total,
+    Math.ceil(
+      (total * accuracyPercent - correct * 100) / (100 - accuracyPercent),
+    ),
+  );
+}
+
+export function calculateProvisionalProgressGuidance(
+  estimate: ReturnType<typeof calculateProvisionalSkillEstimate>,
+  unseenByDifficulty: Readonly<Record<Level, number>>,
+) {
+  const targetLevel =
+    estimate.provisionalLevel === 'intermediate'
+      ? null
+      : estimate.provisionalLevel === 'beginner'
+        ? 'intermediate'
+        : 'beginner';
+  const requirements = targetLevel ? REQUIREMENTS[targetLevel] : null;
+  const scanLimited = estimate.reasonCodes.includes('EVIDENCE_SCAN_LIMIT');
+  const availableUnseenEligibleQuestions = scanLimited
+    ? null
+    : unseenByDifficulty.beginner +
+      unseenByDifficulty.intermediate +
+      unseenByDifficulty.advanced;
+  const reasonCodes: GuidanceReasonCode[] = [];
+  if (!requirements || availableUnseenEligibleQuestions === null) {
+    reasonCodes.push(
+      scanLimited ? 'EVIDENCE_SCAN_LIMIT' : 'ADVANCED_NOT_SUPPORTED',
+    );
+    return {
+      targetLevel,
+      requirements,
+      bestCaseNewCorrectQuestionsNeeded: null,
+      bestCaseNewTargetDifficultyQuestionsNeeded: null,
+      availableUnseenEligibleQuestions,
+      availableUnseenTargetDifficultyQuestions: null,
+      canMeetTargetWithCurrentBank: false,
+      reasonCodes,
+    };
+  }
+
+  const { targetDifficulty } = requirements;
+  const targetEvidence = estimate.byDifficulty[targetDifficulty] ?? {
+    correct: 0,
+    total: 0,
+  };
+  const bestCaseNewTargetDifficultyQuestionsNeeded = newCorrectAnswersNeeded(
+    targetEvidence,
+    requirements.minimumTargetDifficultyQuestions,
+    requirements.minimumTargetDifficultyAccuracyPercent,
+  );
+  const bestCaseNewCorrectQuestionsNeeded = Math.max(
+    bestCaseNewTargetDifficultyQuestionsNeeded,
+    newCorrectAnswersNeeded(
+      estimate,
+      requirements.minimumDistinctQuestions,
+      requirements.minimumOverallAccuracyPercent,
+    ),
+  );
+  const availableUnseenTargetDifficultyQuestions =
+    unseenByDifficulty[targetDifficulty];
+
+  if (availableUnseenEligibleQuestions < bestCaseNewCorrectQuestionsNeeded) {
+    reasonCodes.push('NOT_ENOUGH_NEW_QUESTIONS');
+  }
+  if (
+    availableUnseenTargetDifficultyQuestions <
+    bestCaseNewTargetDifficultyQuestionsNeeded
+  ) {
+    reasonCodes.push('INSUFFICIENT_NEW_DIFFICULTY_COVERAGE');
+  }
+  return {
+    targetLevel,
+    requirements,
+    bestCaseNewCorrectQuestionsNeeded,
+    bestCaseNewTargetDifficultyQuestionsNeeded,
+    availableUnseenEligibleQuestions,
+    availableUnseenTargetDifficultyQuestions,
+    canMeetTargetWithCurrentBank: reasonCodes.length === 0,
     reasonCodes,
   };
 }

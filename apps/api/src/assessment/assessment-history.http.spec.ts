@@ -16,6 +16,7 @@ function query<T>(items: T[]) {
   let rows = items;
   const result = {
     select: jest.fn().mockReturnThis(),
+    session: jest.fn().mockReturnThis(),
     sort: jest.fn().mockReturnThis(),
     skip: jest.fn(),
     limit: jest.fn(),
@@ -209,11 +210,16 @@ describe('personal assessment HTTP contract', () => {
       }),
     }));
     attempts.find.mockImplementation(
-      (filter: { studentId: string; quizId?: { $in: string[] } }) => {
+      (filter: {
+        studentId: string;
+        quizId?: { $in: string[] };
+        _id?: { $ne: Types.ObjectId };
+      }) => {
         lastQuery = query(
           rows.filter(
             (record) =>
               String(record.studentId) === String(filter.studentId) &&
+              (!filter._id || !record._id.equals(filter._id.$ne)) &&
               (!filter.quizId ||
                 filter.quizId.$in.includes(String(record.quizId))),
           ),
@@ -281,6 +287,52 @@ describe('personal assessment HTTP contract', () => {
       questions.find.mockReturnValue(query(bank));
     });
 
+    it.each([
+      ['ordered new evidence', 44, true],
+      ['backdated evidence replacing an old first answer', 42, false],
+    ])('evaluates %s against one catalogue snapshot', async (_scenario, newAttemptId, improved) => {
+      const fresh = [100, 105, 106, 107, 108, 109];
+      quizzes.find.mockReturnValue(query([catalogue[0], practiceQuiz(53, fresh)]));
+      questions.find.mockReturnValue(query([
+        ...bank,
+        practiceQuestion(106, 'intermediate'),
+        ...[107, 108, 109].map((value) => practiceQuestion(value, 'beginner')),
+      ]));
+      const initial = practiceAttempt(43, 52, primary, 3);
+      initial.answers[0].answerIndex = 1;
+      initial.answers[3].answerIndex = 2;
+      rows = [initial, practiceAttempt(newAttemptId, 53, fresh, 6)];
+      const session = { id: 'skill-estimate-txn' };
+      const improvement = await app.get(AssessmentAnalyticsService).skillEstimateImprovement(
+        String(id(1)), String(id(53)), id(newAttemptId), session as never,
+      );
+      expect(improvement).toEqual(improved
+        ? { topicId: String(tag._id), topicName: tag.name, previousLevel: 'beginner', nextLevel: 'intermediate' }
+        : null);
+      expect(quizzes.find).toHaveBeenCalledTimes(1);
+      expect(attempts.find).toHaveBeenCalledTimes(2);
+      expect(attempts.find).toHaveBeenLastCalledWith(expect.objectContaining({
+        studentId: String(id(1)),
+        quizId: { $in: catalogue.map((quiz) => String(quiz._id)) },
+        _id: { $ne: id(newAttemptId) },
+      }));
+      expect(lastQuery.session).toHaveBeenCalledWith(session);
+    });
+
+    it.each([
+      ['first Beginner estimate', 3, null, 'beginner'],
+      ['direct Intermediate estimate', 5, null, null],
+      ['retake of the same question IDs', 5, 3, null],
+    ])('handles %s using the same evidence ordering', async (_scenario, correct, earlierCorrect, expected) => {
+      rows = [practiceAttempt(45, 52, primary, correct)];
+      if (earlierCorrect !== null)
+        rows.unshift(practiceAttempt(44, 52, primary, earlierCorrect));
+      const result = await app.get(AssessmentAnalyticsService).skillEstimateImprovement(
+        String(id(1)), String(id(52)), id(45), { id: 'skill-estimate-txn' } as never,
+      );
+      expect(result?.nextLevel ?? null).toBe(expected);
+    });
+
     it('uses the authenticated owner and the first valid answer on a timestamp tie', async () => {
       const untouched = { ...practiceAttempt(43, 52, primary, 5), score: 80 };
       const alternate = practiceAttempt(46, 53, extended, 5);
@@ -316,6 +368,26 @@ describe('personal assessment HTTP contract', () => {
             },
             reasonCodes: ['LOW_SCORE'],
             lastEvidenceAt: alternate.createdAt.toISOString(),
+            progressGuidance: {
+              targetLevel: 'beginner',
+              requirements: {
+                minimumDistinctQuestions: 5,
+                minimumOverallAccuracyPercent: 60,
+                targetDifficulty: 'beginner',
+                minimumTargetDifficultyQuestions: 1,
+                minimumTargetDifficultyAccuracyPercent: 50,
+              },
+              bestCaseNewCorrectQuestionsNeeded: 7,
+              bestCaseNewTargetDifficultyQuestionsNeeded: 3,
+              availableUnseenEligibleQuestions: 0,
+              availableUnseenTargetDifficultyQuestions: 0,
+              canMeetTargetWithCurrentBank: false,
+              reasonCodes: [
+                'NOT_ENOUGH_NEW_QUESTIONS',
+                'INSUFFICIENT_NEW_DIFFICULTY_COVERAGE',
+              ],
+              suggestedPracticeQuizId: null,
+            },
           },
         ],
       });
@@ -337,10 +409,97 @@ describe('personal assessment HTTP contract', () => {
             sampleSize: 5,
             correct: 5,
             practiceQuizId: String(id(53)),
+            progressGuidance: {
+              targetLevel: null,
+              availableUnseenEligibleQuestions: 1,
+              reasonCodes: ['ADVANCED_NOT_SUPPORTED'],
+              suggestedPracticeQuizId: null,
+            },
           },
         ],
       });
       expect((await get('/me/skill-estimates', 3)).status).toBe(401);
+    });
+
+    it('suggests an unseen quiz with target difficulty, deduplicates the bank and ignores retakes', async () => {
+      const variant = [100, 101, 104, 106, 107];
+      quizzes.find.mockReturnValue(
+        query([
+          practiceQuiz(50, variant),
+          ...catalogue,
+          practiceQuiz(54, extended),
+        ]),
+      );
+      questions.find.mockReturnValue(
+        query([
+          ...bank,
+          practiceQuestion(106, 'beginner'),
+          practiceQuestion(107, 'beginner'),
+        ]),
+      );
+      const first = practiceAttempt(44, 52, primary, 3);
+      rows = [
+        {
+          ...first,
+          answers: first.answers.map((answer, i) => ({
+            ...answer,
+            answerIndex: [0, 1, 3].includes(i) ? 2 : 1,
+          })),
+        },
+      ];
+      const read = async () => (await get('/me/skill-estimates', 1)).json();
+      const before = await read();
+      expect(before).toMatchObject({
+        topics: [
+          {
+            practiceQuizId: String(id(50)),
+            provisionalLevel: 'beginner',
+            correct: 3,
+            total: 5,
+            progressGuidance: {
+              targetLevel: 'intermediate',
+              bestCaseNewCorrectQuestionsNeeded: 5,
+              bestCaseNewTargetDifficultyQuestionsNeeded: 2,
+              availableUnseenEligibleQuestions: 3,
+              availableUnseenTargetDifficultyQuestions: 1,
+              canMeetTargetWithCurrentBank: false,
+              suggestedPracticeQuizId: String(id(53)),
+            },
+          },
+        ],
+      });
+
+      rows.push(practiceAttempt(45, 52, primary, 5));
+      expect(await read()).toEqual(before);
+      expect(await (await get('/me/quiz-history', 1)).json()).toMatchObject({
+        total: 2,
+        items: [{ score: 100 }, { score: 60 }],
+      });
+    });
+
+    it('withholds unseen counts and guidance while the capped scan is unresolved', async () => {
+      rows = Array.from({ length: 1001 }, (_, i) =>
+        practiceAttempt(1000 + i, 52, primary, 3),
+      );
+      expect(await (await get('/me/skill-estimates', 1)).json()).toMatchObject({
+        topics: [
+          {
+            provisionalLevel: null,
+            correct: 3,
+            total: 5,
+            reasonCodes: ['EVIDENCE_SCAN_LIMIT'],
+            progressGuidance: {
+              canMeetTargetWithCurrentBank: false,
+              availableUnseenEligibleQuestions: null,
+              availableUnseenTargetDifficultyQuestions: null,
+              bestCaseNewCorrectQuestionsNeeded: null,
+              bestCaseNewTargetDifficultyQuestionsNeeded: null,
+              suggestedPracticeQuizId: null,
+              reasonCodes: ['EVIDENCE_SCAN_LIMIT'],
+            },
+          },
+        ],
+      });
     });
 
     it('returns insufficient data after the existing clear scope removes owner attempts', async () => {
@@ -365,6 +524,16 @@ describe('personal assessment HTTP contract', () => {
             total: 0,
             lastEvidenceAt: null,
             reasonCodes: ['NOT_ENOUGH_DISTINCT_QUESTIONS'],
+            progressGuidance: {
+              targetLevel: 'beginner',
+              bestCaseNewCorrectQuestionsNeeded: 5,
+              bestCaseNewTargetDifficultyQuestionsNeeded: 1,
+              availableUnseenEligibleQuestions: 6,
+              availableUnseenTargetDifficultyQuestions: 3,
+              canMeetTargetWithCurrentBank: true,
+              reasonCodes: [],
+              suggestedPracticeQuizId: String(id(52)),
+            },
           },
         ],
       });
@@ -414,6 +583,11 @@ describe('personal assessment HTTP contract', () => {
             practiceQuizId: null,
             provisionalLevel: null,
             reasonCodes: ['NO_ELIGIBLE_PRACTICE'],
+            progressGuidance: {
+              canMeetTargetWithCurrentBank: false,
+              availableUnseenEligibleQuestions: 0,
+              suggestedPracticeQuizId: null,
+            },
           },
         ],
       });

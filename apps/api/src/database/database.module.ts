@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
+  ComprehensiveAssessmentAttempt,
+  ComprehensiveAssessmentAttemptSchema,
+} from '../assessment/schemas/comprehensive-assessment-attempt.schema';
+import {
   QuestionBankItem,
   QuestionBankItemSchema,
 } from '../assessment/schemas/question-bank-item.schema';
@@ -78,6 +82,7 @@ const models = [
   { name: QuestionBankItem.name, schema: QuestionBankItemSchema },
   { name: Quiz.name, schema: QuizSchema },
   { name: QuizAttempt.name, schema: QuizAttemptSchema },
+  { name: ComprehensiveAssessmentAttempt.name, schema: ComprehensiveAssessmentAttemptSchema },
   { name: Notification.name, schema: NotificationSchema },
   { name: CourseKnowledge.name, schema: CourseKnowledgeSchema },
   { name: LearningRoadmap.name, schema: LearningRoadmapSchema },

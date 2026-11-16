@@ -65,6 +65,12 @@ export class NotificationsGateway
     this.server.to(this.room(userId)).emit('notification:new', notification);
   }
 
+  emitChangedToUser(userId: string, reason?: 'assessments-cleared') {
+    const room = this.server.to(this.room(userId));
+    if (reason) room.emit('notifications:changed', reason);
+    else room.emit('notifications:changed');
+  }
+
   emitQuestionCreated(question: {
     questionId: string;
     createdAt: string;

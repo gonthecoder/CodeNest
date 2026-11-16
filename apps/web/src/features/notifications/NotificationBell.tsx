@@ -30,6 +30,7 @@ import { request } from '../../api';
 import { useSessionSocket } from '../../socket';
 import { useAuth } from '../../auth';
 import type { Notification, NotificationType } from '../../types/models';
+import { resetAssessmentQueries } from '../assessment/assessment-queries';
 
 type NotificationPage = {
   items: Notification[];
@@ -53,6 +54,7 @@ const labels: Record<NotificationType, (actor?: string) => string> = {
   COURSE_UPDATED: (actor) => `${actor || 'A tutor'} updated your course`,
   QUIZ_AVAILABLE: (actor) => `${actor || 'A tutor'} published a new quiz`,
   QUIZ_RESULT: () => 'Your quiz result is available',
+  SKILL_ESTIMATE_IMPROVED: () => 'Skill estimate updated',
   PAYMENT_SUCCESS: () => 'Your payment was confirmed',
   PAYMENT_FAILED: () => 'Your course checkout expired',
   AI_RECOMMENDATION: () => 'A new course recommendation is ready',
@@ -96,6 +98,7 @@ function routeFor(notification: Notification) {
   if (notification.type === 'QUIZ_AVAILABLE')
     return notification.entityId ? `/quizzes/${notification.entityId}` : null;
   if (notification.type === 'QUIZ_RESULT') return '/learning/assessments';
+  if (notification.type === 'SKILL_ESTIMATE_IMPROVED') return '/learning';
   if (
     notification.type === 'COURSE_APPROVED' ||
     notification.type === 'COURSE_REJECTED' ||
@@ -205,17 +208,20 @@ export function NotificationBell() {
 
   const unread = useQuery({
     queryKey: ['notification-count', user?.id],
-    queryFn: () =>
-      request<{ count: number }>('/notifications/unread-count', token),
+    queryFn: ({ signal }) =>
+      request<{ count: number }>('/notifications/unread-count', token, {
+        signal,
+      }),
     enabled: Boolean(token && user),
     staleTime: 30_000,
   });
   const notifications = useInfiniteQuery({
     queryKey: ['notifications', user?.id, filter],
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam, signal }) =>
       request<NotificationPage>(
         `/notifications?filter=${filter}&page=${pageParam}&limit=20`,
         token,
+        { signal },
       ),
     initialPageParam: 1,
     getNextPageParam: (last) =>
@@ -238,18 +244,32 @@ export function NotificationBell() {
   }, [items]);
 
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || !userId) return;
     const refresh = () => {
       void refreshNotifications();
     };
+    const refreshAfterAssessment = (reason?: string) => {
+      if (reason === 'assessments-cleared') {
+        void resetAssessmentQueries(queryClient, userId);
+        return;
+      }
+      void Promise.all([
+        queryClient.cancelQueries({ queryKey: ['notifications', userId] }),
+        queryClient.cancelQueries({
+          queryKey: ['notification-count', userId],
+        }),
+      ]).then(refresh);
+    };
     socket.on('notification:new', refresh);
+    socket.on('notifications:changed', refreshAfterAssessment);
     socket.on('connect', refresh);
     if (socket.connected) refresh();
     return () => {
       socket.off('notification:new', refresh);
+      socket.off('notifications:changed', refreshAfterAssessment);
       socket.off('connect', refresh);
     };
-  }, [refreshNotifications, socket]);
+  }, [queryClient, refreshNotifications, socket, userId]);
 
   useEffect(() => {
     if (!open) return;

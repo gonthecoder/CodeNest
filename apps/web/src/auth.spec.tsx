@@ -5,6 +5,10 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, type User, useAuth } from './auth';
 import { request } from './api';
+import {
+  readComprehensiveDraft,
+  saveComprehensiveDraft,
+} from './features/assessment/comprehensive-draft';
 
 vi.mock('./api', () => ({ request: vi.fn() }));
 
@@ -167,6 +171,23 @@ describe('AuthProvider session isolation', () => {
 
     await waitFor(() => expect(screen.getByText('Second User')).toBeTruthy());
     expect(client.getQueryData(['profile-overview'])).toBeUndefined();
+  });
+
+  it.each(['switch', 'sign out'] as const)('discards the assessment draft on %s', async (action) => {
+    const client = new QueryClient();
+    const nextUser = { ...firstUser, id: 'user-2', displayName: 'Second User' };
+    render(
+      <QueryClientProvider client={client}>
+        <AuthProvider>
+          <ProfileSessionProbe nextUser={nextUser} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText('First User: beginner');
+    saveComprehensiveDraft({ ownerId: firstUser.id, attemptId: 'attempt-1', position: 0, answers: { q1: 1 } });
+    await userEvent.click(screen.getByRole('button', { name: action }));
+    await screen.findByText(action === 'switch' ? 'Second User: beginner' : 'signed-out');
+    expect(readComprehensiveDraft(firstUser.id, 'attempt-1', [{ id: 'q1', options: ['One', 'Two'] }]).answers).toEqual({});
   });
 
   it('clears the session when refresh is rejected with 401', async () => {

@@ -12,6 +12,7 @@ import type { Request, Response } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import { Connection, Model, Types } from 'mongoose';
 import { QuizAttempt } from '../assessment/schemas/quiz-attempt.schema';
+import { ComprehensiveAssessmentAttempt } from '../assessment/schemas/comprehensive-assessment-attempt.schema';
 import {
   AccountUnavailableException,
   EmailAlreadyExistsException,
@@ -88,6 +89,8 @@ export class AuthService {
     @InjectModel(LearningMessage.name)
     private readonly learningMessages: Model<LearningMessage>,
     @InjectConnection() private readonly connection: Connection,
+    @InjectModel(ComprehensiveAssessmentAttempt.name)
+    private readonly comprehensiveAttempts: Model<ComprehensiveAssessmentAttempt>,
   ) {}
 
   private publicUser(user: User & { _id: Types.ObjectId }) {
@@ -480,9 +483,11 @@ export class AuthService {
   ) {
     if (!['progress', 'assessments', 'subjects', 'all'].includes(scope))
       throw new BadRequestException('Choose a valid learning-data category.');
+    const clearAssessments = scope === 'assessments' || scope === 'all';
     await Promise.all([
       this.learningRoadmaps.init(),
       this.learningMessages.init(),
+      ...(clearAssessments ? [this.comprehensiveAttempts.init()] : []),
     ]);
     await this.connection.transaction(async (session) => {
       await this.users.findByIdAndUpdate(
@@ -504,11 +509,14 @@ export class AuthService {
         await this.progress.deleteMany({ userId }, { session });
         await this.courseProgress.deleteMany({ userId }, { session });
       }
-      if (scope === 'assessments' || scope === 'all') {
+      if (clearAssessments) {
         await this.attempts.deleteMany({ studentId: userId }, { session });
+        await this.comprehensiveAttempts.deleteMany({ ownerId: userId }, { session });
         await this.notifications.clearAssessmentResults(userId, session);
       }
     });
+    if (clearAssessments)
+      this.notifications.notifyChanged(userId, 'assessments-cleared');
     const messages = {
       progress: 'Course progress reset. Your enrolments are unchanged.',
       assessments: 'Assessment history cleared.',

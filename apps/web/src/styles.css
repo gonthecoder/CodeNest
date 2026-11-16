@@ -5255,6 +5255,125 @@ h4 {
   margin: 0 0 1rem;
   overflow-wrap: anywhere;
 }
+.skill-estimates-header,
+.skill-estimates-toolbar,
+.skill-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.skill-estimates-header,
+.skill-estimates-toolbar {
+  flex-wrap: wrap;
+}
+.skill-estimates-header {
+  margin-bottom: 1rem;
+}
+.skill-estimates-header h2 {
+  margin: 0 0 0.35rem;
+}
+.skill-estimates-header p,
+.skill-card-summary {
+  margin: 0;
+}
+.skill-estimates-toolbar {
+  margin-bottom: 0.85rem;
+}
+.skill-estimates-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-body);
+  font-size: 0.875rem;
+}
+.skill-estimates-summary strong {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.skill-estimates-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 0.85rem;
+}
+.skill-estimate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.skill-card-heading {
+  width: 100%;
+  min-height: 44px;
+}
+.skill-card-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.skill-card-info {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.skill-estimate-status {
+  max-width: 100%;
+  white-space: normal;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.skill-estimates .skill-card-summary {
+  font-variant-numeric: tabular-nums;
+}
+.skill-card-action {
+  margin-top: auto;
+}
+.skill-details h3 {
+  margin-bottom: 0.4rem;
+  font-size: 1rem;
+}
+.skill-details .topic-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}
+.skill-details .topic-metrics > div {
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.skill-details-level {
+  margin-top: 0;
+}
+.skill-explanation p:last-child,
+.skill-estimate-guidance p:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 900px) {
+  .skill-estimates-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .skill-estimates-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.skill-estimate-guidance {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--color-border);
+}
+.skill-estimate-guidance h3 {
+  margin-top: 0;
+}
+.skill-estimate-guidance ul {
+  padding-inline-start: 1.1rem;
+  list-style: disc;
+}
 .topic-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

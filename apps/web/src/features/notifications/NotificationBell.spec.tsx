@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
     token: 'access-token',
     user: { id: 'user-1', displayName: 'Learner' },
   },
-  socketHandlers: new Map<string, (payload: Notification) => void>(),
+  socketHandlers: new Map<string, (payload?: Notification | string) => void>(),
 }));
 
 vi.mock('../../api', () => ({
@@ -38,10 +38,10 @@ vi.mock('socket.io-client', () => ({
   io: (...args: unknown[]) => {
     mocks.io(...args);
     return {
-      on: (event: string, handler: (payload: Notification) => void) => {
+      on: (event: string, handler: (payload?: Notification | string) => void) => {
         mocks.socketHandlers.set(event, handler);
       },
-      off: (event: string, handler: (payload: Notification) => void) => {
+      off: (event: string, handler: (payload?: Notification | string) => void) => {
         if (mocks.socketHandlers.get(event) === handler)
           mocks.socketHandlers.delete(event);
       },
@@ -157,6 +157,7 @@ describe('NotificationBell', () => {
       expect(mocks.request).toHaveBeenCalledWith(
         expect.stringContaining('filter=unread'),
         'access-token',
+        { signal: expect.any(AbortSignal) },
       ),
     );
   });
@@ -250,6 +251,73 @@ describe('NotificationBell', () => {
     expect(
       screen.getAllByText('Alex Tutor answered your question'),
     ).toHaveLength(2);
+  });
+
+  it('loads an estimate improvement from the server and opens My Learning', async () => {
+    renderBell();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /notifications, 3 unread/i }),
+    );
+    await screen.findByText(item.title);
+    const title =
+      'Estimated JavaScript level is now Intermediate. Low confidence.';
+    notificationItems.unshift({
+      ...item,
+      id: 'skill-estimate',
+      actor: null,
+      entityType: 'system',
+      entityId: undefined,
+      type: 'SKILL_ESTIMATE_IMPROVED',
+      title,
+    });
+    unreadCount = 4;
+    act(() => mocks.socketHandlers.get('notifications:changed')?.());
+    await screen.findByRole('button', { name: /notifications, 4 unread/i });
+    expect(await screen.findByText('Skill estimate updated')).toBeVisible();
+    await userEvent.click(screen.getByText(title));
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/learning'),
+    );
+  });
+
+  it('cancels a stale response and resets only the current owner on assessment clear', async () => {
+    const { client } = renderBell();
+    await userEvent.click(
+      await screen.findByRole('button', { name: /notifications, 3 unread/i }),
+    );
+    await screen.findByText(item.title);
+    const ownKey = ['skill-estimates', 'user-1'];
+    const otherKey = ['skill-estimates', 'user-2'];
+    client.setQueryData(ownKey, 'old evidence');
+    client.setQueryData(otherKey, 'other owner');
+
+    const respond = mocks.request.getMockImplementation();
+    let staleSignal: AbortSignal | undefined;
+    let resolveStale: (value: unknown) => void = () => undefined;
+    mocks.request.mockImplementation((path, token, options) => {
+      if (!staleSignal && path.startsWith('/notifications?')) {
+        staleSignal = options.signal;
+        return new Promise((resolve) => {
+          resolveStale = resolve;
+        });
+      }
+      return respond?.(path, token, options);
+    });
+    void client.invalidateQueries({ queryKey: ['notifications', 'user-1'] });
+    await waitFor(() => expect(staleSignal).toBeDefined());
+    notificationItems = [];
+    unreadCount = 0;
+    act(() =>
+      mocks.socketHandlers.get('notifications:changed')?.('assessments-cleared'),
+    );
+    expect(await screen.findByText('No notifications yet.')).toBeVisible();
+    expect(staleSignal?.aborted).toBe(true);
+    expect(client.getQueryData(ownKey)).toBeUndefined();
+    expect(client.getQueryData(otherKey)).toBe('other owner');
+    await act(async () =>
+      resolveStale({ items: [item], page: 1, total: 1, pageCount: 1 }),
+    );
+    expect(screen.queryByText(item.title)).not.toBeInTheDocument();
   });
 
   it.each([false, true])(

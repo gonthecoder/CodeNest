@@ -69,6 +69,21 @@ describe('NotificationsGateway authentication', () => {
     });
   });
 
+  it('sends assessment refresh signals to the owner without result data', () => {
+    const emit = jest.fn();
+    const to = jest.fn().mockReturnValue({ emit });
+    Reflect.set(gateway, 'server', { to });
+
+    gateway.emitChangedToUser(userId);
+    gateway.emitChangedToUser(userId, 'assessments-cleared');
+
+    expect(to.mock.calls).toEqual([[`user:${userId}`], [`user:${userId}`]]);
+    expect(emit.mock.calls).toEqual([
+      ['notifications:changed'],
+      ['notifications:changed', 'assessments-cleared'],
+    ]);
+  });
+
   it('broadcasts each new question once to the authenticated room', () => {
     const emit = jest.fn();
     const to = jest.fn().mockReturnValue({ emit });

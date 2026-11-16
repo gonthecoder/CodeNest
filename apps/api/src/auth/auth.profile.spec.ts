@@ -16,6 +16,7 @@ describe('AuthService profile data', () => {
   const tags = { countDocuments: jest.fn() };
   const progress = { deleteMany: jest.fn() };
   const attempts = { deleteMany: jest.fn() };
+  const comprehensiveAttempts = { init: jest.fn(), deleteMany: jest.fn() };
   const courses = { find: jest.fn() };
   const enrolments = {};
   const questions = {};
@@ -25,6 +26,7 @@ describe('AuthService profile data', () => {
   const email = { configured: false };
   const notifications = {
     clearAssessmentResults: jest.fn().mockResolvedValue(undefined),
+    notifyChanged: jest.fn(),
   };
   const courseProgress = { deleteMany: jest.fn() };
   const session = { id: 'learning-reset-transaction' };
@@ -61,6 +63,7 @@ describe('AuthService profile data', () => {
     learningRoadmaps as never,
     learningMessages as never,
     connection as never,
+    comprehensiveAttempts as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -86,6 +89,8 @@ describe('AuthService profile data', () => {
       { session },
     );
     expect(attempts.deleteMany).not.toHaveBeenCalled();
+    expect(comprehensiveAttempts.deleteMany).not.toHaveBeenCalled();
+    expect(notifications.notifyChanged).not.toHaveBeenCalled();
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
       'student-1',
       {
@@ -114,9 +119,17 @@ describe('AuthService profile data', () => {
 
     expect(progress.deleteMany).toHaveBeenCalled();
     expect(attempts.deleteMany).toHaveBeenCalled();
+    expect(comprehensiveAttempts.deleteMany).toHaveBeenCalledWith(
+      { ownerId: 'student-1' },
+      { session },
+    );
     expect(notifications.clearAssessmentResults).toHaveBeenCalledWith(
       'student-1',
       session,
+    );
+    expect(notifications.notifyChanged).toHaveBeenCalledWith(
+      'student-1',
+      'assessments-cleared',
     );
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
       'student-1',
@@ -128,12 +141,23 @@ describe('AuthService profile data', () => {
     );
   });
 
-  it('clears assessment evidence and result notifications without changing progress or subjects', async () => {
+  it('refreshes only the owner after assessment deletion commits', async () => {
+    const order: string[] = [];
+    connection.transaction.mockImplementationOnce(async (work) => {
+      await work(session);
+      order.push('commit');
+    });
+    notifications.notifyChanged.mockImplementationOnce(() => order.push('hint'));
     await service.clearLearningData('student-1', 'assessments');
+    expect(order).toEqual(['commit', 'hint']);
     expect(attempts.deleteMany).toHaveBeenCalledWith(
       {
         studentId: 'student-1',
       },
+      { session },
+    );
+    expect(comprehensiveAttempts.deleteMany).toHaveBeenCalledWith(
+      { ownerId: 'student-1' },
       { session },
     );
     expect(notifications.clearAssessmentResults).toHaveBeenCalledWith(
@@ -151,14 +175,19 @@ describe('AuthService profile data', () => {
     );
   });
 
-  it('reports failed assessment deletion rather than claiming success', async () => {
-    attempts.deleteMany.mockRejectedValueOnce(
-      new Error('database unavailable'),
-    );
-    await expect(
-      service.clearLearningData('student-1', 'assessments'),
-    ).rejects.toThrow('database unavailable');
-  });
+  it.each([
+    ['practice', attempts],
+    ['comprehensive', comprehensiveAttempts],
+  ])(
+    'reports failed %s assessment deletion rather than claiming success',
+    async (_name, model) => {
+      model.deleteMany.mockRejectedValueOnce(new Error('database unavailable'));
+      await expect(
+        service.clearLearningData('student-1', 'assessments'),
+      ).rejects.toThrow('database unavailable');
+      expect(notifications.notifyChanged).not.toHaveBeenCalled();
+    },
+  );
 
   it('clears the goal and followed subjects without removing progress or assessments', async () => {
     await service.clearLearningData('student-1', 'subjects');
@@ -172,6 +201,8 @@ describe('AuthService profile data', () => {
     );
     expect(progress.deleteMany).not.toHaveBeenCalled();
     expect(attempts.deleteMany).not.toHaveBeenCalled();
+    expect(comprehensiveAttempts.deleteMany).not.toHaveBeenCalled();
+    expect(notifications.notifyChanged).not.toHaveBeenCalled();
   });
 
   it('normalizes expertise and maps followed subjects to the stored field', async () => {

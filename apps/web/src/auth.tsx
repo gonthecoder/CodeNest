@@ -10,6 +10,10 @@ import {
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { request, type ApiError } from './api';
+import {
+  discardComprehensiveDraft,
+  discardComprehensiveDraftForOtherOwner,
+} from './features/assessment/comprehensive-draft';
 
 export type User = {
   id: string;
@@ -71,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setSessionUser = useCallback(
     (nextUser: User) => {
       const previous = identity.current;
+      discardComprehensiveDraftForOtherOwner(nextUser.id);
       if (
         previous &&
         (previous.id !== nextUser.id || previous.role !== nextUser.role)
@@ -97,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authVersion.current += 1;
     identity.current = null;
     refreshPromise.current = null;
+    discardComprehensiveDraft();
     queryClient.clear();
     setToken(null);
     setUser(null);

@@ -13,12 +13,14 @@ export function QuizBuilder({
   tags,
   quizzes,
   token,
+  ownerId,
 }: {
   items: BankItem[];
   courses: Course[];
   tags: Tag[];
   quizzes: TutorQuiz[];
   token: string | null;
+  ownerId: string | undefined;
 }) {
   const queryClient = useQueryClient();
   const activeTags = tags.filter((tag) => tag.active !== false);
@@ -49,12 +51,18 @@ export function QuizBuilder({
       .filter((item) => selectedQuestions.includes(item._id))
       .map((item) => item.tagId._id),
   );
-  const refreshQuizzes = () =>
-    Promise.all([
+  const refreshQuizzes = async () => {
+    if (ownerId) {
+      const estimates = { queryKey: ['skill-estimates', ownerId], exact: true };
+      await queryClient.cancelQueries(estimates);
+      void queryClient.invalidateQueries(estimates);
+    }
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: ['tutor-quizzes'] }),
       queryClient.invalidateQueries({ queryKey: ['quizzes'] }),
       queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
     ]);
+  };
   const toggleQuestion = (item: BankItem) => {
     setQuestionIds((current) =>
       current.includes(item._id)

@@ -9,6 +9,10 @@ import * as sharedTypes from '../common/types/domain.types';
 import * as questionBankSchemas from '../assessment/schemas/question-bank-item.schema';
 import * as quizSchemas from '../assessment/schemas/quiz.schema';
 import * as quizAttemptSchemas from '../assessment/schemas/quiz-attempt.schema';
+import {
+  ComprehensiveAssessmentAttempt,
+  ComprehensiveAssessmentAttemptSchema,
+} from '../assessment/schemas/comprehensive-assessment-attempt.schema';
 import * as questionSchemas from '../community/schemas/question.schema';
 import * as answerSchemas from '../community/schemas/answer.schema';
 import * as commentSchemas from '../community/schemas/comment.schema';
@@ -71,9 +75,13 @@ describe('Canonical schema ownership and centralized model registration', () => 
     ['question bank schema', questionBankSchemas] as const,
     ['quiz schema', quizSchemas] as const,
     ['quiz attempt schema', quizAttemptSchemas] as const,
+    [
+      'comprehensive assessment attempt schema',
+      { ComprehensiveAssessmentAttempt, ComprehensiveAssessmentAttemptSchema },
+    ] as const,
   ])('registers the canonical runtime contracts from %s', (_name, source) => {
     expect(Object.keys(source).length).toBeGreaterThan(0);
-    expect(Object.keys(connection.models)).toHaveLength(22);
+    expect(Object.keys(connection.models)).toHaveLength(23);
     const registeredSchemas = Object.values(connection.models).map(
       (model) => model.schema,
     );

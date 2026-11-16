@@ -52,7 +52,7 @@ describe('QuizBuilder', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    return render(
+    render(
       <QueryClientProvider client={client}>
         <QuizBuilder
           items={items}
@@ -60,9 +60,11 @@ describe('QuizBuilder', () => {
           quizzes={quizzes}
           tags={[tag]}
           token="token"
+          ownerId="tutor-1"
         />
       </QueryClientProvider>,
     );
+    return client;
   };
 
   it('renders compact topic options and exposes their selected state', async () => {
@@ -102,7 +104,12 @@ describe('QuizBuilder', () => {
 
   it('copies eligible selections into the builder and only publishes on submit', async () => {
     vi.mocked(request).mockResolvedValueOnce({});
-    renderBuilder([approvedQuestion], [{ ...quiz, published: false }]);
+    const client = renderBuilder(
+      [approvedQuestion],
+      [{ ...quiz, published: false }],
+    );
+    const estimatesKey = ['skill-estimates', 'tutor-1'];
+    client.setQueryData(estimatesKey, []);
     const user = userEvent.setup();
     expect(screen.getByText('Archived')).toBeVisible();
     expect(
@@ -132,11 +139,16 @@ describe('QuizBuilder', () => {
       }),
     });
     expect(await screen.findByText(/Quiz published/)).toBeVisible();
+    expect(client.getQueryState(estimatesKey)?.isInvalidated).toBe(true);
   });
 
   it('archives a published quiz only after confirmation', async () => {
     vi.mocked(request).mockResolvedValueOnce({});
-    renderBuilder([], [quiz]);
+    const client = renderBuilder([], [quiz]);
+    const estimatesKey = ['skill-estimates', 'tutor-1'];
+    const otherOwnerKey = ['skill-estimates', 'student-1'];
+    client.setQueryData(estimatesKey, []);
+    client.setQueryData(otherOwnerKey, []);
     const user = userEvent.setup();
     const archive = screen.getByRole('button', {
       name: `Archive ${quiz.title}`,
@@ -154,5 +166,7 @@ describe('QuizBuilder', () => {
       method: 'POST',
     });
     expect(await screen.findByText(/Quiz archived/)).toBeVisible();
+    expect(client.getQueryState(estimatesKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(otherOwnerKey)?.isInvalidated).toBe(false);
   });
 });

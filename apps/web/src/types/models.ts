@@ -191,13 +191,33 @@ export type Quiz = { _id: string; title: string; tagIds: Tag[] };
 
 export type AssessmentTag = Pick<Tag, '_id' | 'name' | 'slug'>;
 
+type ProvisionalLevel = 'beginner' | 'intermediate';
+
+type ProvisionalProgressGuidance = {
+  targetLevel: ProvisionalLevel | null;
+  requirements: {
+    minimumDistinctQuestions: number;
+    minimumOverallAccuracyPercent: number;
+    targetDifficulty: ProvisionalLevel;
+    minimumTargetDifficultyQuestions: number;
+    minimumTargetDifficultyAccuracyPercent: number;
+  } | null;
+  bestCaseNewCorrectQuestionsNeeded: number | null;
+  bestCaseNewTargetDifficultyQuestionsNeeded: number | null;
+  availableUnseenEligibleQuestions: number | null;
+  availableUnseenTargetDifficultyQuestions: number | null;
+  canMeetTargetWithCurrentBank: boolean;
+  reasonCodes: string[];
+  suggestedPracticeQuizId: string | null;
+};
+
 export type SkillEstimates = {
   selfReportedLevel: 'beginner' | 'intermediate' | 'advanced' | null;
   policyVersion: string;
   topics: {
     topicId: string;
     topicName: string;
-    provisionalLevel: 'beginner' | 'intermediate' | null;
+    provisionalLevel: ProvisionalLevel | null;
     confidence: 'low' | null;
     status: 'PROVISIONAL' | 'INSUFFICIENT_DATA';
     sampleSize: number;
@@ -212,6 +232,7 @@ export type SkillEstimates = {
     reasonCodes: string[];
     lastEvidenceAt: string | null;
     practiceQuizId: string | null;
+    progressGuidance?: ProvisionalProgressGuidance;
   }[];
 };
 export type TutorQuiz = {
@@ -303,6 +324,7 @@ export type NotificationType =
   | 'COURSE_UPDATED'
   | 'QUIZ_AVAILABLE'
   | 'QUIZ_RESULT'
+  | 'SKILL_ESTIMATE_IMPROVED'
   | 'PAYMENT_SUCCESS'
   | 'PAYMENT_FAILED'
   | 'AI_RECOMMENDATION'

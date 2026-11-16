@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
 import { Alert, Loading } from '../../components/ui/Feedback';
 import type { Recommendation } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { ComprehensiveAssessmentCard } from '../assessment/ComprehensiveAssessmentCard';
 import { RecommendationList } from '../assessment/RecommendationList';
 import { LearningRoadmapSummary } from '../learning-advisor/LearningRoadmapSummary';
 import { LearningAssessments } from './LearningAssessments';
@@ -14,6 +16,11 @@ import { LearningSkillEstimates } from './LearningSkillEstimates';
 
 export function MyLearningPage() {
   const { token, user } = useAuth();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#skill-estimates-title')
+      document.getElementById('skill-estimates-title')?.scrollIntoView();
+  }, [hash]);
   const recommendations = useQuery({
     queryKey: ['recommendations', user?.id],
     queryFn: () => request<Recommendation[]>('/recommendations', token),
@@ -45,7 +52,8 @@ export function MyLearningPage() {
       <div className="learning-workspace">
         <LearningCourses />
         <LearningRoadmapSummary />
-        <LearningSkillEstimates />
+        <LearningSkillEstimates key={user?.id} />
+        <ComprehensiveAssessmentCard />
         <LearningAssessments />
         <div
           className="assessment-panel"

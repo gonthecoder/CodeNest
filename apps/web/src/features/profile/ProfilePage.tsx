@@ -46,6 +46,8 @@ import type {
   Tag,
 } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { resetAssessmentQueries } from '../assessment/assessment-queries';
+import { OverallAssessmentStatus } from '../assessment/ComprehensiveAssessmentCard';
 import { ProfileAvatarRemoval } from './ProfileAvatarRemoval';
 
 type Study = {
@@ -105,7 +107,7 @@ const clearCopy: Record<ClearLearningScope, { title: string; body: string }> = {
   },
   assessments: {
     title: 'Clear assessment history?',
-    body: 'Your quiz attempts, topic-level assessment evidence, quiz result notifications, learning goal, chat history, and personalized roadmap will be removed.',
+    body: 'Your quiz and comprehensive assessment attempts, provisional achievements, skill estimate evidence, assessment notifications, learning goal, chat history, and personalized roadmap will be removed.',
   },
   subjects: {
     title: 'Clear followed subjects?',
@@ -113,7 +115,7 @@ const clearCopy: Record<ClearLearningScope, { title: string; body: string }> = {
   },
   all: {
     title: 'Clear all learning data?',
-    body: 'Course progress, assessment history, quiz result notifications, followed subjects, your learning goal, chat history, and personalized roadmap will be removed. Enrolments and public contributions will remain.',
+    body: 'Course progress, assessment history, provisional achievements, assessment notifications, followed subjects, your learning goal, chat history, and personalized roadmap will be removed. Enrolments and public contributions will remain.',
   },
 };
 
@@ -285,19 +287,8 @@ export function ProfilePage() {
     try {
       const result = await clearLearningData(clearScope);
       if (!result) return;
-      if (clearScope === 'assessments' || clearScope === 'all') {
-        const estimates = queryClient.resetQueries({
-          queryKey: ['skill-estimates', ownerId],
-        });
-        if (!result.sessionCurrent()) return;
-        await Promise.all([
-          estimates,
-          queryClient.resetQueries({ queryKey: ['quiz-history'] }),
-          queryClient.resetQueries({ queryKey: ['assessment-performance'] }),
-          queryClient.resetQueries({ queryKey: ['notifications'] }),
-          queryClient.resetQueries({ queryKey: ['notification-count'] }),
-        ]);
-      }
+      if (clearScope === 'assessments' || clearScope === 'all')
+        await resetAssessmentQueries(queryClient, ownerId);
       if (!result.sessionCurrent()) return;
       if (clearScope === 'subjects' || clearScope === 'all') {
         setFollowed([]);
@@ -587,13 +578,7 @@ export function ProfilePage() {
                         <small>Separate up to 12 areas with commas.</small>
                       </label>
                     </div>
-                    <div>
-                      <strong>Assessed skill level: Not assessed yet</strong>
-                      <p className="section-intro">
-                        Your assessed skill levels will appear here when skill
-                        assessments become available.
-                      </p>
-                    </div>
+                    <OverallAssessmentStatus />
                     <button className="button" disabled={saving}>
                       {saving ? 'Saving…' : 'Save academic profile'}
                     </button>

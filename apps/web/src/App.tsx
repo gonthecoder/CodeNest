@@ -65,6 +65,11 @@ const AssessmentHistoryPage = lazy(() =>
     default: module.AssessmentHistoryPage,
   })),
 );
+const ComprehensiveAttemptPage = lazy(() =>
+  import('./features/assessment/ComprehensiveAttemptPage').then((module) => ({
+    default: module.ComprehensiveAttemptPage,
+  })),
+);
 const TutorStudioPage = lazy(() =>
   import('./features/studio/TutorStudioPage').then((module) => ({
     default: module.TutorStudioPage,
@@ -167,6 +172,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <AssessmentHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/learning/comprehensive-assessment/:attemptId"
+          element={
+            <ProtectedRoute>
+              <ComprehensiveAttemptPage />
             </ProtectedRoute>
           }
         />

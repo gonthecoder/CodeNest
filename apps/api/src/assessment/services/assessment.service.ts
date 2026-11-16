@@ -2,15 +2,21 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Model, mongo, Types } from 'mongoose';
+import { User } from '../../auth/schemas/user.schema';
 import { AuthUser } from '../../common';
-import { CourseNotFoundException } from '../../common/exceptions';
+import {
+  AccountUnavailableException,
+  CourseNotFoundException,
+} from '../../common/exceptions';
 import { Course } from '../../courses/schemas/course.schema';
 import { Tag } from '../../database/schemas/tag.schema';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { CreateNotificationInput } from '../../notifications/types/notification-input';
 import { NotificationType } from '../../notifications/types/notification.types';
 import { RecommendationService } from '../../recommendations/recommendation.service';
 import {
@@ -22,9 +28,26 @@ import {
 import { QuestionBankItem } from '../schemas/question-bank-item.schema';
 import { QuizAttempt } from '../schemas/quiz-attempt.schema';
 import { Quiz } from '../schemas/quiz.schema';
+import {
+  MIN_DISTINCT_QUESTIONS,
+  SKILL_ESTIMATE_POLICY_VERSION,
+} from '../utils/provisional-skill-estimate';
+import { AssessmentAnalyticsService } from './assessment-analytics.service';
+
+type ScoredAttempt = {
+  studentId: string;
+  quizId: string;
+  answers: AttemptDto['answers'];
+  score: number;
+  tagScores: Record<string, number>;
+};
+
+class OptionalAssessmentActivityFailure extends Error {}
 
 @Injectable()
 export class AssessmentService {
+  private readonly logger = new Logger(AssessmentService.name);
+
   constructor(
     @InjectModel(QuestionBankItem.name)
     private readonly questions: Model<QuestionBankItem>,
@@ -33,6 +56,8 @@ export class AssessmentService {
     private readonly attempts: Model<QuizAttempt>,
     @InjectModel(Tag.name) private readonly tags: Model<Tag>,
     @InjectModel(Course.name) private readonly courses: Model<Course>,
+    @InjectModel(User.name) private readonly users: Model<User>,
+    private readonly analytics: AssessmentAnalyticsService,
     private readonly recommendations: RecommendationService,
     private readonly notifications: NotificationsService,
     @InjectConnection() private readonly connection: Connection,
@@ -132,11 +157,11 @@ export class AssessmentService {
         throw new BadRequestException(
           "Quiz topics must include every selected question's topic.",
         );
-      // Writing these documents makes concurrent edits retry against the new quiz.
+      // Fence concurrent edits without changing the question content timestamp.
       await this.questions.updateMany(
         filter,
         { $inc: { __v: 1 } },
-        { session },
+        { session, timestamps: false },
       );
       const [created] = await this.quizzes.create(
         [{ ...dto, tutorId: user.id, published: true }],
@@ -266,24 +291,10 @@ export class AssessmentService {
         Math.round((stat.correct / stat.total) * 100),
       ]),
     );
-    const attempt = await this.attempts.create({
-      studentId: user.id,
-      quizId: id,
-      answers: dto.answers,
-      score,
-      tagScores,
-    });
-    await this.notifications.createNotification({
-      recipientId: user.id,
-      actorId: user.id,
-      type: NotificationType.QUIZ_RESULT,
-      title: 'Your quiz result is available',
-      entityType: 'quiz',
-      entityId: id,
-      metadata: { score, attemptId: attempt._id.toString() },
-      dedupeKey: `quiz-result:${attempt._id.toString()}`,
-      allowSelf: true,
-    });
+    const attempt = await this.persistScoredAttempt(
+      { studentId: user.id, quizId: id, answers: dto.answers, score, tagScores },
+      quiz.tagIds?.length === 1 && questions.length >= MIN_DISTINCT_QUESTIONS,
+    );
     const feedback = questions.map((question) => ({
       questionId: question._id.toString(),
       correctIndex: question.answerIndex,
@@ -295,5 +306,86 @@ export class AssessmentService {
       feedback,
       recommendations: await this.recommendations.forUser(user),
     };
+  }
+
+  private async persistScoredAttempt(
+    input: ScoredAttempt,
+    checkEstimate: boolean,
+  ) {
+    const { studentId, quizId, score } = input;
+    const attemptId = new Types.ObjectId();
+    const insert = async (session: ClientSession) => {
+      // The privacy reset writes this owner document before deleting assessments.
+      const owner = await this.users.updateOne(
+        { _id: studentId, deactivated: false, emailVerified: true },
+        { $inc: { __v: 1 } },
+        { session, timestamps: false },
+      );
+      if (!owner.matchedCount) throw new AccountUnavailableException();
+      const [attempt] = await this.attempts.create(
+        [{ ...input, _id: attemptId }],
+        { session },
+      );
+      return attempt;
+    };
+    try {
+      const { attempt, changed } = await this.connection.transaction(
+        async (session) => {
+          const attempt = await insert(session);
+          try {
+            const inputs: CreateNotificationInput[] = [
+              {
+                recipientId: studentId,
+                actorId: studentId,
+                type: NotificationType.QUIZ_RESULT,
+                title: 'Your quiz result is available',
+                entityType: 'quiz',
+                entityId: quizId,
+                metadata: { score, attemptId: String(attemptId) },
+                dedupeKey: `quiz-result:${attemptId}`,
+                allowSelf: true,
+              },
+            ];
+            const improvement = checkEstimate
+              ? await this.analytics.skillEstimateImprovement(
+                  studentId, quizId, attemptId, session,
+                )
+              : null;
+            if (improvement) {
+              const { topicId, topicName, previousLevel, nextLevel } = improvement;
+              const label = nextLevel === 'beginner' ? 'Beginner' : 'Intermediate';
+              inputs.push({
+                recipientId: studentId,
+                type: NotificationType.SKILL_ESTIMATE_IMPROVED,
+                title: `Estimated ${label} in ${topicName.slice(0, 120)} · Low confidence`,
+                entityType: 'system',
+                metadata: {
+                  topicId,
+                  level: nextLevel,
+                  confidence: 'low',
+                  policyVersion: SKILL_ESTIMATE_POLICY_VERSION,
+                },
+                dedupeKey: `skill-estimate:${topicId}:${SKILL_ESTIMATE_POLICY_VERSION}:${previousLevel ?? 'none'}:${nextLevel}:${attemptId}`,
+              });
+            }
+            const stored = await this.notifications.storeNotifications(inputs, session);
+            return { attempt, changed: stored.length > 0 };
+          } catch (error) {
+            if (error instanceof mongo.MongoError && error.hasErrorLabel('TransientTransactionError'))
+              throw error;
+            // Reject the callback so the driver aborts before a practice-only retry.
+            throw new OptionalAssessmentActivityFailure();
+          }
+        },
+        { readConcern: { level: 'snapshot' } },
+      );
+      if (changed) this.notifications.notifyChanged(studentId);
+      return attempt;
+    } catch (error) {
+      if (!(error instanceof OptionalAssessmentActivityFailure)) throw error;
+      const attempt = await this.connection.transaction(insert);
+      this.logger.warn('Saved a quiz attempt without its notifications.');
+      return attempt;
+    }
   }
 }

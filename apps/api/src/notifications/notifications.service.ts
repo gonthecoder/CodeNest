@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { User } from '../auth/schemas/user.schema';
@@ -13,6 +13,8 @@ import { NotificationType } from './types/notification.types';
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     @InjectModel(Notification.name)
     private readonly notifications: Model<Notification>,
@@ -45,6 +47,20 @@ export class NotificationsService {
   }
 
   async createManyNotifications(inputs: CreateNotificationInput[]) {
+    const createdIds = await this.storeNotifications(inputs);
+    if (!createdIds.length) return [];
+    const created = await this.notifications
+      .find({ _id: { $in: createdIds } })
+      .lean<StoredNotification[]>();
+    const dtos = await this.presenter.present(created);
+    for (const dto of dtos) this.gateway.emitToUser(dto.recipientId, dto);
+    return dtos;
+  }
+
+  async storeNotifications(
+    inputs: CreateNotificationInput[],
+    session?: ClientSession,
+  ) {
     const eligible = inputs.filter(
       (input) => input.allowSelf || input.actorId !== input.recipientId,
     );
@@ -76,22 +92,25 @@ export class NotificationsService {
           },
         };
       }),
-      { ordered: false },
+      { ordered: false, ...(session ? { session } : {}) },
     );
-    const createdIds = Object.values(result.upsertedIds);
-    if (!createdIds.length) return [];
-    const created = await this.notifications
-      .find({ _id: { $in: createdIds } })
-      .lean<StoredNotification[]>();
-    const dtos = await this.presenter.present(created);
-    for (const dto of dtos) this.gateway.emitToUser(dto.recipientId, dto);
-    return dtos;
+    return Object.values(result.upsertedIds);
+  }
+
+  notifyChanged(userId: string, reason?: 'assessments-cleared') {
+    try {
+      this.gateway.emitChangedToUser(userId, reason);
+    } catch {
+      this.logger.warn('Could not send a notification refresh hint.');
+    }
   }
 
   async clearAssessmentResults(userId: string, session?: ClientSession) {
     const filter = {
       recipientId: new Types.ObjectId(userId),
-      type: NotificationType.QUIZ_RESULT,
+      type: {
+        $in: [NotificationType.QUIZ_RESULT, NotificationType.SKILL_ESTIMATE_IMPROVED],
+      },
     };
     await (session
       ? this.notifications.deleteMany(filter, { session })

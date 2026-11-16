@@ -4,7 +4,7 @@ import {
   NotFoundException,
   ValidationPipe,
 } from '@nestjs/common';
-import { Types } from 'mongoose';
+import { mongo, Types } from 'mongoose';
 import { QuestionCreateDto } from './dto/assessment.dto';
 import { AssessmentService } from './services/assessment.service';
 
@@ -79,12 +79,16 @@ function fixture() {
       exists: jest.fn().mockReturnValue(query(null)),
       create: jest.fn().mockResolvedValue([quiz]),
     },
-    attempts: { create: jest.fn().mockResolvedValue({ _id: id(50) }) },
+    attempts: {
+      create: jest.fn(async ([{ _id }]: { _id: Types.ObjectId }[]) => [{ _id }]),
+    },
     tags: {
       exists: jest.fn().mockResolvedValue(true),
       countDocuments: jest.fn().mockReturnValue(query(2)),
     },
     courses: { findById: jest.fn().mockResolvedValue({ tutorId: id(1) }) },
+    users: { updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }) },
+    analytics: { skillEstimateImprovement: jest.fn().mockResolvedValue(null) },
     recommendations: {
       forUser: jest.fn().mockResolvedValue({ courses: ['recommendation'] }),
     },
@@ -92,7 +96,8 @@ function fixture() {
       courseEnrolleeIds: jest.fn().mockResolvedValue([id(2).toString()]),
       recipientsFollowingTags: jest.fn().mockResolvedValue([id(3).toString()]),
       createManyNotifications: jest.fn().mockResolvedValue([]),
-      createNotification: jest.fn().mockResolvedValue({}),
+      storeNotifications: jest.fn().mockResolvedValue([id(56)]),
+      notifyChanged: jest.fn(),
     },
     connection: {
       transaction: jest.fn(
@@ -106,6 +111,8 @@ function fixture() {
     dependencies.attempts as never,
     dependencies.tags as never,
     dependencies.courses as never,
+    dependencies.users as never,
+    dependencies.analytics as never,
     dependencies.recommendations as never,
     dependencies.notifications as never,
     dependencies.connection as never,
@@ -380,7 +387,7 @@ describe('Assessment contracts', () => {
       expect(f.dependencies.questions.updateMany).toHaveBeenCalledWith(
         { _id: { $in: dto.questionIds }, status: 'approved' },
         { $inc: { __v: 1 } },
-        { session: f.session },
+        { session: f.session, timestamps: false },
       );
       expect(f.dependencies.quizzes.create).toHaveBeenCalledWith(
         [{ ...dto, tutorId: f.user.id, published: true }],
@@ -423,20 +430,32 @@ describe('Assessment contracts', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('keeps score/tagScores, feedback ordering and attempt → notification → recommendation order', async () => {
+  it('commits the score and result notification before notifying the owner and returning recommendations', async () => {
     const f = fixture(),
       order: string[] = [],
       user = { ...f.user, role: 'student' as const };
-    f.dependencies.attempts.create.mockImplementation(async () => {
+    f.dependencies.attempts.create.mockImplementation(async ([{ _id }]) => {
       order.push('attempt');
-      return { _id: id(50) };
+      return [{ _id }];
     });
-    f.dependencies.notifications.createNotification.mockImplementation(
+    f.dependencies.users.updateOne.mockImplementation(async () => {
+      order.push('lock');
+      return { matchedCount: 1 };
+    });
+    f.dependencies.notifications.storeNotifications.mockImplementation(
       async () => {
         order.push('notification');
-        return {};
+        return [id(56)];
       },
     );
+    f.dependencies.connection.transaction.mockImplementation(async (work) => {
+      const result = await work(f.session);
+      order.push('commit');
+      return result;
+    });
+    f.dependencies.notifications.notifyChanged.mockImplementation(() => {
+      order.push('socket');
+    });
     f.dependencies.recommendations.forUser.mockImplementation(async () => {
       order.push('recommendation');
       return { courses: ['recommendation'] };
@@ -444,19 +463,31 @@ describe('Assessment contracts', () => {
     const result = await f.service.submit(id(40).toString(), user, {
       answers: f.answers,
     });
-    expect(order).toEqual(['attempt', 'notification', 'recommendation']);
-    expect(result.attempt).toEqual({
-      id: id(50).toString(),
+    expect(order).toEqual([
+      'lock', 'attempt', 'notification', 'commit', 'socket', 'recommendation',
+    ]);
+    expect(result.attempt).toMatchObject({
       score: 67,
       tagScores: { [id(20).toString()]: 50, [id(21).toString()]: 100 },
     });
-    expect(f.dependencies.attempts.create).toHaveBeenCalledWith({
-      studentId: user.id,
-      quizId: id(40).toString(),
-      answers: f.answers,
-      score: 67,
-      tagScores: result.attempt.tagScores,
-    });
+    expect(f.dependencies.attempts.create).toHaveBeenCalledWith(
+      [
+        {
+          _id: new Types.ObjectId(result.attempt.id),
+          studentId: user.id,
+          quizId: id(40).toString(),
+          answers: f.answers,
+          score: 67,
+          tagScores: result.attempt.tagScores,
+        },
+      ],
+      { session: f.session },
+    );
+    expect(f.dependencies.users.updateOne).toHaveBeenCalledWith(
+      { _id: user.id, deactivated: false, emailVerified: true },
+      { $inc: { __v: 1 } },
+      { session: f.session, timestamps: false },
+    );
     expect(result.feedback).toEqual(
       f.items.map((item, index) => ({
         questionId: item._id.toString(),
@@ -466,16 +497,21 @@ describe('Assessment contracts', () => {
       })),
     );
     expect(
-      f.dependencies.notifications.createNotification,
+      f.dependencies.notifications.storeNotifications,
     ).toHaveBeenCalledWith(
-      expect.objectContaining({
-        allowSelf: true,
-        actorId: user.id,
-        recipientId: user.id,
-        type: 'QUIZ_RESULT',
-        metadata: { score: 67, attemptId: id(50).toString() },
-      }),
+      [
+        expect.objectContaining({
+          allowSelf: true,
+          actorId: user.id,
+          recipientId: user.id,
+          type: 'QUIZ_RESULT',
+          metadata: { score: 67, attemptId: result.attempt.id },
+        }),
+      ],
+      f.session,
     );
+    expect(f.dependencies.notifications.notifyChanged).toHaveBeenCalledWith(user.id);
+    expect(f.dependencies.analytics.skillEstimateImprovement).not.toHaveBeenCalled();
     expect(f.dependencies.recommendations.forUser).toHaveBeenCalledWith(user);
     expect(result.recommendations).toEqual({ courses: ['recommendation'] });
   });
@@ -499,20 +535,85 @@ describe('Assessment contracts', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(f.dependencies.attempts.create).not.toHaveBeenCalled();
     expect(
-      f.dependencies.notifications.createNotification,
+      f.dependencies.notifications.storeNotifications,
     ).not.toHaveBeenCalled();
     expect(f.dependencies.recommendations.forUser).not.toHaveBeenCalled();
   });
 
-  it('propagates notification failure after the attempt and skips recommendations', async () => {
+  it('keeps a legacy quiz without topic metadata available for practice', async () => {
+    const f = fixture();
+    Object.assign(f.quiz, { tagIds: null });
+    await expect(
+      f.service.submit(id(40).toString(), f.user, { answers: f.answers }),
+    ).resolves.toMatchObject({ attempt: { score: 67 } });
+    expect(
+      f.dependencies.analytics.skillEstimateImprovement,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('returns the scored attempt after aborting optional activity and retrying with the same ID', async () => {
     const f = fixture(),
       failure = new Error('notification failed');
-    f.dependencies.notifications.createNotification.mockRejectedValue(failure);
+    f.dependencies.notifications.storeNotifications.mockRejectedValue(failure);
+    const result = await f.service.submit(id(40).toString(), f.user, { answers: f.answers });
+    expect(result.attempt).toMatchObject({ score: 67 });
+    expect(f.dependencies.connection.transaction).toHaveBeenCalledTimes(2);
+    expect(f.dependencies.attempts.create).toHaveBeenCalledTimes(2);
+    const firstAttemptId = f.dependencies.attempts.create.mock.calls[0][0][0]._id;
+    const retryAttemptId = f.dependencies.attempts.create.mock.calls[1][0][0]._id;
+    expect(String(retryAttemptId)).toBe(result.attempt.id);
+    expect(retryAttemptId.equals(firstAttemptId)).toBe(true);
+    expect(f.dependencies.notifications.storeNotifications).toHaveBeenCalledTimes(1);
+    expect(f.dependencies.notifications.notifyChanged).not.toHaveBeenCalled();
+    expect(f.dependencies.recommendations.forUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a transient Mongo write failure through for driver retries', async () => {
+    const f = fixture();
+    const failure = new mongo.MongoServerError({ message: 'write conflict', code: 112 });
+    failure.addErrorLabel('TransientTransactionError');
+    f.dependencies.notifications.storeNotifications.mockRejectedValue(failure);
     await expect(
       f.service.submit(id(40).toString(), f.user, { answers: f.answers }),
     ).rejects.toBe(failure);
-    expect(f.dependencies.attempts.create).toHaveBeenCalledTimes(1);
-    expect(f.dependencies.recommendations.forUser).not.toHaveBeenCalled();
+    expect(f.dependencies.connection.transaction).toHaveBeenCalledTimes(1);
+    expect(f.dependencies.notifications.notifyChanged).not.toHaveBeenCalled();
+  });
+
+  it('stores the proven transition with an owner-scoped, stable attempt key', async () => {
+    const f = fixture();
+    for (const index of [33, 34]) {
+      f.items.push({ ...f.items[0], _id: id(index) });
+      f.answers.push({ questionId: String(id(index)), answerIndex: 0 });
+    }
+    f.dependencies.analytics.skillEstimateImprovement.mockResolvedValue({
+      topicId: String(id(20)),
+      topicName: 'JavaScript',
+      previousLevel: 'beginner',
+      nextLevel: 'intermediate',
+    });
+    const { attempt } = await f.service.submit(String(id(40)), f.user, { answers: f.answers });
+    expect(f.dependencies.analytics.skillEstimateImprovement).toHaveBeenCalledWith(
+      f.user.id, String(id(40)), new Types.ObjectId(attempt.id), f.session,
+    );
+    expect(f.dependencies.notifications.storeNotifications).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ type: 'QUIZ_RESULT' }),
+        expect.objectContaining({
+          recipientId: f.user.id,
+          type: 'SKILL_ESTIMATE_IMPROVED',
+          title: 'Estimated Intermediate in JavaScript · Low confidence',
+          dedupeKey: `skill-estimate:${id(20)}:provisional-mvp-v1:beginner:intermediate:${attempt.id}`,
+          metadata: {
+            topicId: String(id(20)),
+            level: 'intermediate',
+            confidence: 'low',
+            policyVersion: 'provisional-mvp-v1',
+          },
+        }),
+      ],
+      f.session,
+    );
   });
 
   it('propagates recommendation failure after the stored attempt and notification', async () => {
@@ -524,7 +625,7 @@ describe('Assessment contracts', () => {
     ).rejects.toBe(failure);
     expect(f.dependencies.attempts.create).toHaveBeenCalledTimes(1);
     expect(
-      f.dependencies.notifications.createNotification,
+      f.dependencies.notifications.storeNotifications,
     ).toHaveBeenCalledTimes(1);
   });
 });

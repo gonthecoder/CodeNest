@@ -135,19 +135,45 @@ const recommendation: Recommendation = {
   explanation: 'A course for your next topic.',
   disclaimer: 'A study suggestion.',
 };
+const intermediateGuidance: NonNullable<
+  SkillEstimates['topics'][number]['progressGuidance']
+> = {
+  targetLevel: 'intermediate',
+  requirements: {
+    minimumDistinctQuestions: 5,
+    minimumOverallAccuracyPercent: 80,
+    targetDifficulty: 'intermediate',
+    minimumTargetDifficultyQuestions: 2,
+    minimumTargetDifficultyAccuracyPercent: 75,
+  },
+  bestCaseNewCorrectQuestionsNeeded: 5,
+  bestCaseNewTargetDifficultyQuestionsNeeded: 2,
+  availableUnseenEligibleQuestions: 0,
+  availableUnseenTargetDifficultyQuestions: 0,
+  canMeetTargetWithCurrentBank: false,
+  reasonCodes: [
+    'NOT_ENOUGH_NEW_QUESTIONS',
+    'INSUFFICIENT_NEW_DIFFICULTY_COVERAGE',
+  ],
+  suggestedPracticeQuizId: null,
+};
 const beginnerEstimate: SkillEstimates['topics'][number] = {
-  topicId: 'ts',
-  topicName: 'TypeScript',
+  topicId: 'js',
+  topicName: 'JavaScript',
   provisionalLevel: 'beginner',
   confidence: 'low',
   status: 'PROVISIONAL',
   sampleSize: 5,
   correct: 3,
   total: 5,
-  byDifficulty: { beginner: { correct: 3, total: 5 } },
+  byDifficulty: {
+    beginner: { correct: 2, total: 3 },
+    intermediate: { correct: 1, total: 2 },
+  },
   reasonCodes: [],
   practiceQuizId: '111111111111111111111111',
   lastEvidenceAt: '2026-11-14T00:00:00.000Z',
+  progressGuidance: intermediateGuidance,
 };
 const noEstimate: SkillEstimates['topics'][number] = {
   ...beginnerEstimate,
@@ -163,6 +189,23 @@ const noEstimate: SkillEstimates['topics'][number] = {
   reasonCodes: ['NOT_ENOUGH_DISTINCT_QUESTIONS'],
   practiceQuizId: '222222222222222222222222',
   lastEvidenceAt: null,
+  progressGuidance: {
+    ...intermediateGuidance,
+    targetLevel: 'beginner',
+    requirements: {
+      minimumDistinctQuestions: 5,
+      minimumOverallAccuracyPercent: 60,
+      targetDifficulty: 'beginner',
+      minimumTargetDifficultyQuestions: 1,
+      minimumTargetDifficultyAccuracyPercent: 50,
+    },
+    bestCaseNewTargetDifficultyQuestionsNeeded: 1,
+    availableUnseenEligibleQuestions: 5,
+    availableUnseenTargetDifficultyQuestions: 3,
+    canMeetTargetWithCurrentBank: true,
+    reasonCodes: [],
+    suggestedPracticeQuizId: '222222222222222222222222',
+  },
 };
 const skillEstimates: SkillEstimates = {
   selfReportedLevel: 'advanced',
@@ -170,13 +213,22 @@ const skillEstimates: SkillEstimates = {
   topics: [
     {
       ...beginnerEstimate,
-      topicId: 'js',
-      topicName: 'JavaScript',
+      topicId: 'ts',
+      topicName: 'TypeScript',
       provisionalLevel: 'intermediate',
       correct: 4,
       byDifficulty: {
         beginner: { correct: 2, total: 3 },
         intermediate: { correct: 2, total: 2 },
+      },
+      progressGuidance: {
+        ...intermediateGuidance,
+        targetLevel: null,
+        requirements: null,
+        bestCaseNewCorrectQuestionsNeeded: null,
+        bestCaseNewTargetDifficultyQuestionsNeeded: null,
+        availableUnseenTargetDifficultyQuestions: null,
+        reasonCodes: ['ADVANCED_NOT_SUPPORTED'],
       },
     },
     beginnerEstimate,
@@ -187,12 +239,14 @@ const skillEstimates: SkillEstimates = {
       topicName: 'Node.js',
       reasonCodes: ['NO_ELIGIBLE_PRACTICE'],
       practiceQuizId: null,
+      progressGuidance: undefined,
     },
   ],
 };
 let progressData: MyLearningProgress[];
 let performanceData: AssessmentPerformance;
 let historyData: QuizHistory;
+let estimatesData: SkillEstimates;
 
 function renderPage(
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -207,23 +261,40 @@ function renderPage(
   return { ...render(element), client, element };
 }
 const region = (name: string) => within(screen.getByRole('region', { name }));
+const comprehensiveSummary = {
+  track: { title: 'Full-Stack Foundations' },
+  topics: ['JavaScript', 'TypeScript', 'React', 'Node.js', 'REST API', 'MongoDB', 'Testing'],
+  questionCount: 28,
+  rules: { overallPercent: 80, topicPercent: 50, intermediatePercent: 75 },
+  readiness: { ready: true, shortages: [] },
+  activeAttemptId: null,
+  latestResult: null,
+  achievement: null,
+};
 
 describe('My Learning dashboard', () => {
   afterEach(cleanup);
   beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.removeAttribute('open');
+    };
     mocks.auth.user.id = 'student-1';
     mocks.auth.token = 'access-token';
     progressData = courses;
     historyData = history;
     performanceData = performance;
+    estimatesData = { ...skillEstimates, topics: [] };
     mocks.request.mockReset();
     mocks.request.mockImplementation(async (path: string) => {
       if (path === '/me/learning-roadmap') return initialState;
       if (path === '/me/learning-progress') return progressData;
       if (path.startsWith('/me/quiz-history')) return historyData;
       if (path === '/me/assessment-performance') return performanceData;
-      if (path === '/me/skill-estimates')
-        return { ...skillEstimates, topics: [] };
+      if (path === '/me/skill-estimates') return estimatesData;
+      if (path === '/me/comprehensive-assessment') return comprehensiveSummary;
       if (path === '/recommendations') return [recommendation];
       throw new Error('Unexpected request: ' + path);
     });
@@ -366,6 +437,7 @@ describe('My Learning dashboard', () => {
     expect(
       region('Assessment summary').getByRole('status'),
     ).toBeInTheDocument();
+    expect(region('Your Skills').getByRole('status')).toBeInTheDocument();
     expect(screen.queryByText('No quiz attempts yet')).not.toBeInTheDocument();
   });
 
@@ -380,6 +452,7 @@ describe('My Learning dashboard', () => {
       if (path === '/me/assessment-performance') return performance;
       if (path === '/me/skill-estimates')
         return { ...skillEstimates, topics: [] };
+      if (path === '/me/comprehensive-assessment') return comprehensiveSummary;
       return [recommendation];
     });
     renderPage();
@@ -417,6 +490,12 @@ describe('My Learning dashboard', () => {
     renderPage();
     await screen.findByText('No enrolled courses yet');
     expect(await screen.findByText('No quiz attempts yet')).toBeInTheDocument();
+    expect(
+      await region('Your Skills').findByText('No skill estimates yet'),
+    ).toBeInTheDocument();
+    expect(
+      region('Your Skills').queryByRole('button', { name: 'View All Skills' }),
+    ).not.toBeInTheDocument();
     expect(
       region('Assessment summary').getByText('No score yet'),
     ).toBeInTheDocument();
@@ -501,34 +580,274 @@ describe('My Learning dashboard', () => {
     );
   });
 
-  it('shows estimates, confidence, the disclaimer, and only the available practice action', async () => {
+  it('reveals the estimate policy on demand', async () => {
+    estimatesData = skillEstimates;
+    renderPage();
+    const estimates = region('Your Skills');
+    expect(
+      estimates.getByRole('heading', { name: 'Your Skills' }),
+    ).toBeInTheDocument();
+    expect(
+      estimates.getByText(
+        'Practice-based estimates, not verified skill levels.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      estimates.queryByText(/first eligible answer/i),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      estimates.getByRole('button', { name: 'How it works' }),
+    );
+    const policy = within(
+      await screen.findByRole('dialog', { name: 'How it works' }),
+    );
+    expect(policy.getByText(/practice quizzes/i)).toBeVisible();
+    expect(policy.getByText(/first eligible answer/i)).toBeVisible();
+    expect(policy.getByText(/retake/i)).toBeVisible();
+    expect(
+      policy.getByText(/advanced estimates are unavailable/i),
+    ).toBeVisible();
+    expect(policy.getByText(/self-reported/i)).toBeVisible();
+    await userEvent.click(policy.getByRole('button', { name: 'Close dialog' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('presents a compact estimate and keeps the cached evidence and Phase 3 guidance in Details', async () => {
+    estimatesData = skillEstimates;
+    const user = userEvent.setup();
+    renderPage();
+    const estimates = region('Your Skills');
+    const article = await estimates.findByRole('article', {
+      name: 'JavaScript',
+    });
+    const javascript = within(article);
+    expect(javascript.getByText('Estimated Beginner')).toBeVisible();
+    expect(article).toHaveTextContent(/3\/5 correct.*Low confidence/i);
+    expect(
+      javascript.queryByText(/latest evidence|distinct questions|best case/i),
+    ).not.toBeInTheDocument();
+    expect(
+      javascript.queryByRole('heading', { name: /what's next/i }),
+    ).not.toBeInTheDocument();
+    const trigger = javascript.getByRole('button', {
+      name: 'View Details for JavaScript',
+    });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const details = within(
+      await screen.findByRole('dialog', { name: /JavaScript/ }),
+    );
+    expect(
+      details.getByText('3 of 5 correct · 5 distinct questions'),
+    ).toBeVisible();
+    expect(details.getByText(/Low confidence/i)).toBeVisible();
+    expect(details.getByText('Beginner', { exact: true })).toBeVisible();
+    expect(details.getByText('Intermediate', { exact: true })).toBeVisible();
+    expect(details.getByText('2/3', { exact: true })).toBeVisible();
+    expect(details.getByText('1/2', { exact: true })).toBeVisible();
+    expect(details.getByText(/Latest evidence/i)).toBeVisible();
+    expect(
+      details.getByRole('heading', { name: /what's next/i }),
+    ).toBeVisible();
+    expect(
+      details.getByText('Working toward Estimated Intermediate'),
+    ).toBeVisible();
+    expect(details.getByText('At least 80% correct overall')).toBeVisible();
+    expect(
+      details.getByText(
+        'At least 2 Intermediate questions and 75% correct at that difficulty',
+      ),
+    ).toBeVisible();
+    expect(
+      details.getByText(
+        /5 new questions answered correctly, including at least 2 Intermediate questions/,
+      ),
+    ).toBeVisible();
+    expect(
+      details.getByText(/No new independent questions are available yet/),
+    ).toBeVisible();
+    expect(details.queryByRole('link')).not.toBeInTheDocument();
+    await user.click(details.getByRole('button', { name: 'Close dialog' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(trigger);
+    expect(
+      within(screen.getByRole('dialog', { name: /JavaScript/ })).getByText(
+        '3 of 5 correct · 5 distinct questions',
+      ),
+    ).toBeVisible();
+    expect(
+      mocks.request.mock.calls.filter(
+        ([path]) => path === '/me/skill-estimates',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('shows the first three skills in stable estimate-first order and expands the same list', async () => {
+    estimatesData = skillEstimates;
+    const user = userEvent.setup();
+    renderPage();
+    const estimates = region('Your Skills');
+    await estimates.findByText('Estimated Intermediate');
+    const topicNames = () =>
+      estimates
+        .getAllByRole('article')
+        .map((article) => within(article).getByRole('heading').textContent);
+    expect(topicNames()).toEqual(['JavaScript', 'TypeScript', 'Node.js']);
+    const summary = within(
+      estimates.getByRole('list', { name: 'Skill summary' }),
+    );
+    expect(summary.getByText('Estimated')).toHaveTextContent('2 Estimated');
+    expect(summary.getByText('Need More Data')).toHaveTextContent(
+      '2 Need More Data',
+    );
+    const node = within(estimates.getByRole('article', { name: 'Node.js' }));
+    expect(node.getByText('Not enough data')).toBeVisible();
+    expect(node.queryByRole('link')).not.toBeInTheDocument();
+    const expand = estimates.getByRole('button', { name: 'View All Skills' });
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    await user.click(expand);
+    expect(topicNames()).toEqual([
+      'JavaScript',
+      'TypeScript',
+      'Node.js',
+      'React',
+    ]);
+    const react = within(estimates.getByRole('article', { name: 'React' }));
+    expect(react.getByText('Not enough data')).toBeVisible();
+    expect(react.queryByText(/0 of 0 correct/)).not.toBeInTheDocument();
+    expect(
+      react.getByRole('link', { name: 'Practice Quiz for React' }),
+    ).toHaveAttribute('href', '/quizzes/222222222222222222222222');
+    await user.click(
+      react.getByRole('button', { name: 'View Details for React' }),
+    );
+    const reactDetails = within(
+      await screen.findByRole('dialog', { name: 'React' }),
+    );
+    expect(
+      reactDetails.getByText(
+        'Take a practice quiz to see your estimated level.',
+      ),
+    ).toBeVisible();
+    await user.click(
+      reactDetails.getByRole('button', { name: 'Close dialog' }),
+    );
+    const collapse = estimates.getByRole('button', { name: 'Show Less' });
+    expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    await user.click(collapse);
+    expect(topicNames()).toEqual(['JavaScript', 'TypeScript', 'Node.js']);
+    expect(summary.getByText('Need More Data')).toHaveTextContent(
+      '2 Need More Data',
+    );
+    await user.click(
+      estimates.getByRole('button', { name: 'View Details for TypeScript' }),
+    );
+    const details = within(
+      await screen.findByRole('dialog', { name: /TypeScript/ }),
+    );
+    expect(
+      details.getByText('Advanced estimates are unavailable in this MVP.'),
+    ).toBeVisible();
+    expect(details.queryByText('Estimated Advanced')).not.toBeInTheDocument();
+  });
+
+  it('offers available evidence for a short bank and withholds guidance when the history is uncertain', async () => {
     const fallback = mocks.request.getMockImplementation()!;
     mocks.request.mockImplementation((path: string) =>
       path === '/me/skill-estimates'
-        ? Promise.resolve(skillEstimates)
+        ? Promise.resolve({
+            ...skillEstimates,
+            topics: [
+              {
+                ...beginnerEstimate,
+                progressGuidance: {
+                  ...intermediateGuidance,
+                  requirements: {
+                    ...intermediateGuidance.requirements!,
+                    minimumDistinctQuestions: 8,
+                    minimumOverallAccuracyPercent: 83,
+                  },
+                  bestCaseNewCorrectQuestionsNeeded: 7,
+                  availableUnseenEligibleQuestions: 1,
+                  suggestedPracticeQuizId: 'new-js-quiz',
+                },
+              },
+              {
+                ...noEstimate,
+                sampleSize: 1,
+                total: 1,
+                byDifficulty: { beginner: { correct: 0, total: 1 } },
+                reasonCodes: ['EVIDENCE_SCAN_LIMIT'],
+                progressGuidance: {
+                  ...noEstimate.progressGuidance!,
+                  availableUnseenEligibleQuestions: null,
+                  availableUnseenTargetDifficultyQuestions: null,
+                  bestCaseNewCorrectQuestionsNeeded: null,
+                  bestCaseNewTargetDifficultyQuestionsNeeded: null,
+                  canMeetTargetWithCurrentBank: false,
+                  reasonCodes: ['EVIDENCE_SCAN_LIMIT'],
+                  suggestedPracticeQuizId: null,
+                },
+              },
+            ],
+          })
         : fallback(path),
     );
     renderPage();
-    const estimates = region('Skill Estimate by Topic');
-    expect(
-      await estimates.findByText('Estimated Intermediate'),
-    ).toBeInTheDocument();
-    expect(estimates.getByText('Estimated Beginner')).toBeInTheDocument();
-    expect(estimates.getAllByText('Low confidence')).toHaveLength(2);
-    expect(estimates.getAllByText('Not enough evidence yet')).toHaveLength(2);
-    expect(estimates.queryByText('Estimated Advanced')).not.toBeInTheDocument();
-    expect(
-      estimates.getByText(
-        'This is an estimate based on practice quizzes, not a verified skill level.',
-      ),
-    ).toBeInTheDocument();
-    const practice = estimates.getByRole('link', {
-      name: /Practice this topic/,
+    const estimates = region('Your Skills');
+    const javascript = await estimates.findByRole('article', {
+      name: 'JavaScript',
     });
-    expect(practice).toHaveAttribute(
-      'href',
-      '/quizzes/222222222222222222222222',
+    expect(
+      estimates.queryByRole('button', { name: 'View All Skills' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      within(javascript).getByRole('button', {
+        name: 'View Details for JavaScript',
+      }),
     );
+    const javascriptDetails = within(
+      await screen.findByRole('dialog', { name: /JavaScript/ }),
+    );
+    expect(
+      javascriptDetails.getByText('At least 8 distinct questions'),
+    ).toBeVisible();
+    expect(
+      javascriptDetails.getByText('At least 83% correct overall'),
+    ).toBeVisible();
+    expect(
+      javascriptDetails.getByText(/7 new questions answered correctly/),
+    ).toBeVisible();
+    expect(
+      javascriptDetails.getByText(/too few new Intermediate questions/),
+    ).toBeVisible();
+    expect(
+      javascriptDetails.getByRole('link', {
+        name: 'Practice new questions for JavaScript',
+      }),
+    ).toHaveAttribute('href', '/quizzes/new-js-quiz');
+    await userEvent.click(
+      javascriptDetails.getByRole('button', { name: 'Close dialog' }),
+    );
+    const react = within(estimates.getByRole('article', { name: 'React' }));
+    expect(react.getByText('Not enough data')).toBeVisible();
+    expect(react.queryByRole('link')).not.toBeInTheDocument();
+    await userEvent.click(
+      react.getByRole('button', { name: 'View Details for React' }),
+    );
+    const reactDetails = within(
+      await screen.findByRole('dialog', { name: /React/ }),
+    );
+    expect(
+      reactDetails.getByText(/could not reliably check for new questions/),
+    ).toBeVisible();
+    expect(
+      reactDetails.getByText('0 of 1 correct · 1 distinct question'),
+    ).toBeVisible();
+    expect(
+      reactDetails.queryByText(/No new independent questions/),
+    ).not.toBeInTheDocument();
+    expect(reactDetails.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('retries a failed estimate request without refetching recommendations or quizzes', async () => {
@@ -539,13 +858,11 @@ describe('My Learning dashboard', () => {
         : fallback(path),
     );
     renderPage();
-    const estimates = region('Skill Estimate by Topic');
+    const estimates = region('Your Skills');
     expect(await estimates.findByRole('alert')).toHaveTextContent(
       'Estimates unavailable',
     );
-    expect(
-      estimates.queryByText('Not enough evidence yet'),
-    ).not.toBeInTheDocument();
+    expect(estimates.queryByText('Not enough data')).not.toBeInTheDocument();
     await screen.findByText('Recommended algorithms');
     mocks.request.mockClear();
     mocks.request.mockImplementation((path: string) =>
@@ -578,16 +895,30 @@ describe('My Learning dashboard', () => {
           previousSignal = options?.signal;
           return pending;
         }
-        return Promise.resolve({ ...skillEstimates, topics: [noEstimate] });
+        return Promise.resolve({
+          ...skillEstimates,
+          topics: [
+            noEstimate,
+            { ...noEstimate, topicId: 'ts', topicName: 'TypeScript' },
+          ],
+        });
       },
     );
     const view = renderPage();
     view.client.setQueryData(['skill-estimates', 'student-1'], skillEstimates);
-    const estimates = region('Skill Estimate by Topic');
+    let estimates = region('Your Skills');
     expect(
       await estimates.findByText('Estimated Intermediate'),
     ).toBeInTheDocument();
     expect(previousSignal?.aborted).toBe(false);
+    await userEvent.click(
+      estimates.getByRole('button', {
+        name: 'View Details for TypeScript',
+      }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: /TypeScript/ }),
+    ).toBeVisible();
     mocks.auth.user.id = 'student-2';
     mocks.auth.token = 'second-token';
     view.rerender(
@@ -597,10 +928,22 @@ describe('My Learning dashboard', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
+    estimates = region('Your Skills');
     expect(
-      await estimates.findByText('Not enough evidence yet'),
+      await estimates.findByRole('article', { name: 'React' }),
     ).toBeInTheDocument();
+    const summary = within(
+      estimates.getByRole('list', { name: 'Skill summary' }),
+    );
+    expect(summary.getByText('Estimated')).toHaveTextContent('0 Estimated');
+    expect(summary.getByText('Need More Data')).toHaveTextContent(
+      '2 Need More Data',
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(estimates.queryByText('JavaScript')).not.toBeInTheDocument();
+    expect(
+      estimates.queryByText('Working toward Estimated Intermediate'),
+    ).not.toBeInTheDocument();
     expect(previousSignal?.aborted).toBe(true);
     await act(async () => {
       completePrevious(skillEstimates);

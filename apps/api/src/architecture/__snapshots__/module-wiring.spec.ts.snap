@@ -1,9 +1,10 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`Nest feature/provider wiring compiles and initializes the real module graph with unchanged model tokens, without connecting to a database: model collection mapping 1`] = `
+exports[`Nest feature/provider wiring compiles and initializes the real module graph without connecting to a database: model collection mapping 1`] = `
 {
   "Answer": "answers",
   "Comment": "comments",
+  "ComprehensiveAssessmentAttempt": "comprehensiveassessmentattempts",
   "Course": "courses",
   "CourseKnowledge": "courseknowledges",
   "CourseProgress": "courseprogresses",

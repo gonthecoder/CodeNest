@@ -10,6 +10,7 @@ import { AdminUsersService } from '../admin/services/admin-users.service';
 import { AppModule } from '../app.module';
 import { AssessmentService } from '../assessment/services/assessment.service';
 import { AssessmentAnalyticsService } from '../assessment/services/assessment-analytics.service';
+import { ComprehensiveAssessmentService } from '../assessment/services/comprehensive-assessment.service';
 import { AuthService } from '../auth/auth.service';
 import { ProfileOverviewService } from '../auth/services/profile-overview.service';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
@@ -53,6 +54,7 @@ import { LessonProgressSchema } from '../courses/schemas/lesson-progress.schema'
 import { QuestionBankItemSchema } from '../assessment/schemas/question-bank-item.schema';
 import { QuizSchema } from '../assessment/schemas/quiz.schema';
 import { QuizAttemptSchema } from '../assessment/schemas/quiz-attempt.schema';
+import { ComprehensiveAssessmentAttemptSchema } from '../assessment/schemas/comprehensive-assessment-attempt.schema';
 import { NotificationSchema } from '../notifications/schemas/notification.schema';
 import { ObjectStorageService } from '../storage/object-storage.service';
 
@@ -78,11 +80,12 @@ const registeredSchemas = {
   QuestionBankItemSchema,
   QuizSchema,
   QuizAttemptSchema,
+  ComprehensiveAssessmentAttemptSchema,
   NotificationSchema,
 };
 
 describe('Nest feature/provider wiring', () => {
-  it('compiles and initializes the real module graph with unchanged model tokens, without connecting to a database', async () => {
+  it('compiles and initializes the real module graph without connecting to a database', async () => {
     const connection = createConnection();
     const app = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(getConnectionToken())
@@ -109,6 +112,7 @@ describe('Nest feature/provider wiring', () => {
         'QuestionBankItem',
         'Quiz',
         'QuizAttempt',
+        'ComprehensiveAssessmentAttempt',
         'Notification',
         'CourseKnowledge',
         'LearningRoadmap',
@@ -138,6 +142,7 @@ describe('Nest feature/provider wiring', () => {
         ProfileOverviewService,
         AssessmentService,
         AssessmentAnalyticsService,
+        ComprehensiveAssessmentService,
         RecommendationService,
         LearningContextService,
         CourseCatalogService,
