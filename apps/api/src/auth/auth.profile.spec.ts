@@ -2,6 +2,7 @@ import { AuthService } from './auth.service';
 import { ProfileOverviewService } from './services/profile-overview.service';
 
 const query = <T>(value: T) => ({
+  select: jest.fn().mockReturnThis(),
   populate: jest.fn().mockReturnThis(),
   sort: jest.fn().mockResolvedValue(value),
 });
@@ -268,7 +269,8 @@ describe('AuthService profile data', () => {
       areasOfExpertise: ['Testing'],
       avatarPath: '',
     });
-    courses.find.mockReturnValue(query([]));
+    const courseQuery = query([]);
+    courses.find.mockReturnValue(courseQuery);
     jest
       .spyOn(
         (service as unknown as { profileOverviewData: ProfileOverviewService })
@@ -291,6 +293,9 @@ describe('AuthService profile data', () => {
       fieldOfStudy: 'Computer Science',
     });
     expect(result).not.toHaveProperty('email');
+    expect(courseQuery.select).toHaveBeenCalledWith(
+      '-modules.lessons.transcript -modules.lessons.storagePath',
+    );
   });
 
   it.each(['student', 'admin'] as const)(

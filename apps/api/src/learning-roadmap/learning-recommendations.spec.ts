@@ -39,6 +39,8 @@ function fixture() {
   };
   const store = {
     read: jest.fn().mockResolvedValue({ active }),
+    begin: jest.fn(),
+    recent: jest.fn(),
     finish: jest.fn(),
   };
   const generate = jest
@@ -46,6 +48,7 @@ function fixture() {
     .mockResolvedValue({ courses: [{ courseId, sourceId }] });
   const catalog = { approvedSources: jest.fn().mockResolvedValue([source]) };
   const learner = { forUser: jest.fn().mockResolvedValue(context) };
+  const retrieval = { forContext: jest.fn(), ruleBased: jest.fn() };
   const prices = {
     find: jest.fn().mockReturnValue({
       select: () => ({
@@ -62,12 +65,89 @@ function fixture() {
     store as never,
     learner as never,
     catalog as never,
-    {} as never,
+    retrieval as never,
     new LearningAssistantAi({ generate } as never),
     prices as never,
   );
-  return { service, active, store, generate, catalog, learner };
+  return { service, active, store, generate, catalog, learner, retrieval };
 }
+
+describe('roadmap proposal failure boundaries', () => {
+  function proposalFixture() {
+    const fixtureState = fixture();
+    const { store, active, retrieval } = fixtureState;
+    const state = {
+      revision: 3,
+      conversationId: 'learner-conversation',
+      active: { ...active, evidence: context },
+    };
+    const turn = {
+      state,
+      userMessage: {
+        _id: 'incoming',
+        content: 'Create a roadmap',
+        role: 'user',
+      },
+    };
+    store.begin.mockResolvedValue(turn);
+    store.recent.mockResolvedValue([]);
+    store.read.mockResolvedValue(state);
+    store.finish.mockImplementation(async (_turn, _goal, reply) => ({
+      message: { _id: 'outgoing', role: 'assistant', reply },
+    }));
+    retrieval.ruleBased.mockResolvedValue([stage]);
+    return { ...fixtureState, state, turn };
+  }
+
+  it.each(['UNAVAILABLE', 'INVALID_RESPONSE'] as const)(
+    'preserves the accepted roadmap when the provider returns %s',
+    async (code) => {
+      const f = proposalFixture();
+      f.retrieval.forContext.mockResolvedValue({
+        mode: 'RULE_BASED',
+        sources: [
+          { ...stage, ...source.metadata, excerpt: 'REST API metadata' },
+        ],
+      });
+      f.generate.mockRejectedValue(new RagProviderError(code));
+
+      const result = await f.service.propose(user, f.state.revision);
+
+      expect(result.active?.id).toBe(f.active.id);
+      expect(result.pending).toBeNull();
+      expect(f.store.finish).toHaveBeenCalledWith(
+        f.turn,
+        context.goal,
+        expect.objectContaining({
+          mode: 'RULE_BASED',
+          fallbackReason: `PROVIDER_${code}`,
+        }),
+        {},
+      );
+      expect(f.generate).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('preserves the accepted roadmap and skips generation with no matching source', async () => {
+    const f = proposalFixture();
+    f.retrieval.forContext.mockResolvedValue({
+      mode: 'RULE_BASED',
+      sources: [],
+    });
+
+    const result = await f.service.propose(user, f.state.revision);
+
+    expect(result.active?.id).toBe(f.active.id);
+    expect(result.pending).toBeNull();
+    expect(f.store.finish).toHaveBeenCalledWith(
+      f.turn,
+      context.goal,
+      expect.objectContaining({ mode: 'SYSTEM', fallbackReason: 'NO_MATCH' }),
+      {},
+    );
+    expect(f.generate).not.toHaveBeenCalled();
+  });
+});
 
 describe('accepted-roadmap recommendations', () => {
   it('ignores pending plans and avoids model work without eligible courses', async () => {

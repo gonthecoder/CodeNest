@@ -422,6 +422,7 @@ describe('CourseStudentReviewsService', () => {
       toObject: () => ({ _id: courseId, title: 'Course' }),
     };
     const query = {
+      select: jest.fn().mockReturnThis(),
       populate: jest.fn().mockReturnThis(),
       sort: jest.fn().mockResolvedValue([course]),
       then: (resolve: (value: unknown) => unknown) =>

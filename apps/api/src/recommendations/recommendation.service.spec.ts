@@ -18,6 +18,38 @@ describe('My Learning recommendations', () => {
     expect(forUser).toHaveBeenCalledWith(user);
   });
 
+  it('describes a published candidate without claiming it matches an unrelated level', async () => {
+    const course = {
+      _id: new Types.ObjectId(),
+      title: 'Advanced JavaScript',
+      summary: 'Advanced JavaScript topics',
+      difficulty: 'advanced',
+      priceVnd: 0,
+      currency: 'VND',
+      tagIds: [tagId],
+    };
+    const service = new RecommendationService(
+      {
+        findById: async () => ({
+          _id: userId,
+          followedTags: [],
+          skillLevel: 'beginner',
+        }),
+      } as never,
+      { find: () => ({ populate: async () => [course] }) } as never,
+      { find: async () => [] } as never,
+      { find: () => ({ sort: () => ({ limit: async () => [] }) }) } as never,
+      { find: async () => [] } as never,
+    );
+
+    const [recommendation] = await service.forUser(user);
+    expect(recommendation.breakdown.difficultyFit).toBe(0);
+    expect(recommendation.evidence).toEqual([]);
+    expect(recommendation.explanation).toContain(
+      'published course in the catalogue',
+    );
+  });
+
   it('returns ranked, bounded suggestions and explanations without an AI request', async () => {
     const fetch = jest
       .spyOn(globalThis, 'fetch')

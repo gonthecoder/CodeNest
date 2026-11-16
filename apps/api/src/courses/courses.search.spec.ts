@@ -8,12 +8,19 @@ function setup(titles: string[] = []) {
     toObject: () => ({ title }),
   }));
   const sorted = jest.fn().mockResolvedValue([...records]);
+  const catalogue = {
+    select: jest.fn().mockReturnThis(),
+    populate: jest.fn().mockReturnThis(),
+    sort: sorted,
+  };
+  const detail = Object.assign(Promise.resolve(records[0]), {
+    select: jest.fn().mockReturnThis(),
+    populate: jest.fn().mockReturnThis(),
+  });
   const courses = {
     distinct: jest.fn().mockResolvedValue(records.map(({ _id }) => _id)),
-    find: jest.fn().mockReturnValue({
-      populate: jest.fn().mockReturnThis(),
-      sort: sorted,
-    }),
+    find: jest.fn().mockReturnValue(catalogue),
+    findOne: jest.fn().mockReturnValue(detail),
   };
   const tags = { distinct: jest.fn().mockResolvedValue([]) };
   const users = { distinct: jest.fn().mockResolvedValue([]) };
@@ -28,8 +35,30 @@ function setup(titles: string[] = []) {
     { summaries } as never,
     users as never,
   );
-  return { service, courses, tags, users, summaries, records, sorted };
+  return {
+    service,
+    courses,
+    tags,
+    users,
+    summaries,
+    records,
+    sorted,
+    catalogue,
+    detail,
+  };
 }
+
+it('limits public course queries to an outline without transcripts or media object paths', async () => {
+  const { service, records, catalogue, detail } = setup(['Paid course']);
+
+  await service.list({ price: 'paid' });
+  await service.detail(String(records[0]._id));
+
+  for (const query of [catalogue, detail])
+    expect(query.select).toHaveBeenCalledWith(
+      '-modules.lessons.transcript -modules.lessons.storagePath',
+    );
+});
 
 it('searches published courses by literal title or topic and ranks title matches first', async () => {
   const topicId = new Types.ObjectId();

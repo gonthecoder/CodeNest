@@ -15,6 +15,7 @@ import { ObjectStorageService } from '../../storage/object-storage.service';
 import { CourseDto } from '../dto/course.dto';
 import { ListCoursesQueryDto } from '../dto/course-query.dto';
 import { Course } from '../schemas/course.schema';
+import { PUBLIC_COURSE_PROJECTION } from '../utils/public-course.projection';
 import { CourseStudentReviewsService } from './course-student-reviews.service';
 import { EnrolmentService } from './enrolment.service';
 import { LearningProgressService } from './learning-progress.service';
@@ -94,6 +95,7 @@ export class LearningService {
     }
     const courses = await this.courses
       .find(filter)
+      .select(PUBLIC_COURSE_PROJECTION)
       .populate('tutorId', 'displayName')
       .populate('tagIds', 'name slug')
       .sort({ createdAt: -1 });
@@ -115,6 +117,7 @@ export class LearningService {
   async detail(id: string) {
     const course = await this.courses
       .findOne({ _id: id, status: 'published' })
+      .select(PUBLIC_COURSE_PROJECTION)
       .populate('tutorId', 'displayName')
       .populate('tagIds', 'name slug description');
     if (!course) throw new CourseNotFoundException(id);

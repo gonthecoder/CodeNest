@@ -57,7 +57,7 @@ export class RecommendationService {
   ) {
     const reason = evidence.length
       ? evidence.slice(0, 2).join(' ')
-      : 'It is a published course that fits your selected level.';
+      : 'It is a published course in the catalogue.';
     return `${course.title} is recommended with a suitability score of ${breakdown.total}/100. ${reason}`;
   }
 

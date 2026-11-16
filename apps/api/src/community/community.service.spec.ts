@@ -397,43 +397,86 @@ describe('CommunityService vote state', () => {
   });
 });
 
-describe('CommunityService answer notifications', () => {
-  it('notifies the question author after an answer is saved', async () => {
+describe('CommunityService notifications after saving contributions', () => {
+  function setup() {
     const authorId = new Types.ObjectId();
     const actorId = new Types.ObjectId().toString();
     const questionId = new Types.ObjectId().toString();
     const answerId = new Types.ObjectId();
+    const answer = { _id: answerId };
+    const comment = { _id: new Types.ObjectId() };
     const questions = {
       findOne: jest.fn().mockResolvedValue({ authorId }),
       findByIdAndUpdate: jest.fn().mockResolvedValue(undefined),
     };
     const answers = {
-      create: jest.fn().mockResolvedValue({ _id: answerId }),
+      create: jest.fn().mockResolvedValue(answer),
+      findOne: jest.fn().mockResolvedValue({ authorId, questionId }),
     };
-    const notifications = { createNotification: jest.fn() };
+    const comments = { create: jest.fn().mockResolvedValue(comment) };
+    const notifications = {
+      createNotification: jest.fn().mockResolvedValue(null),
+    };
     const service = new CommunityService(
       questions as never,
       answers as never,
-      {} as never,
+      comments as never,
       {} as never,
       {} as never,
       {} as never,
       notifications as never,
       {} as never,
     );
-
-    await service.answer(
+    const actor = {
+      id: actorId,
+      role: 'student' as const,
+      email: 'actor@example.test',
+    };
+    return {
+      authorId,
+      actor,
       questionId,
-      { id: actorId, role: 'student', email: 'actor@example.com' },
-      { body: 'A useful answer.' },
-    );
+      answer,
+      comment,
+      service,
+      notifications,
+    };
+  }
+
+  it('notifies the question author after an answer is saved', async () => {
+    const { authorId, actor, questionId, service, notifications } = setup();
+    await service.answer(questionId, actor, { body: 'A useful answer.' });
 
     expect(notifications.createNotification).toHaveBeenCalledWith(
       expect.objectContaining({
         recipientId: authorId.toString(),
-        actorId,
+        actorId: actor.id,
         entityId: questionId,
       }),
     );
+  });
+
+  it('returns the saved answer even when its notification is unavailable', async () => {
+    const { actor, questionId, service, notifications, answer } = setup();
+    notifications.createNotification.mockRejectedValue(
+      new Error('Notification unavailable'),
+    );
+    await expect(
+      service.answer(questionId, actor, { body: 'A useful answer.' }),
+    ).resolves.toBe(answer);
+    expect(notifications.createNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns the saved reply even when its notification is unavailable', async () => {
+    const { actor, service, notifications, answer, comment } = setup();
+    notifications.createNotification.mockRejectedValue(
+      new Error('Notification unavailable'),
+    );
+    await expect(
+      service.comment('answer', String(answer._id), actor, {
+        body: 'A useful reply.',
+      }),
+    ).resolves.toBe(comment);
+    expect(notifications.createNotification).toHaveBeenCalledTimes(1);
   });
 });

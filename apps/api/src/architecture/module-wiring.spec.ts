@@ -202,6 +202,7 @@ describe('Nest feature/provider wiring', () => {
       updatedAt: new Date('2026-01-01T00:00:00Z'),
     });
     const query = {
+      select: jest.fn().mockReturnThis(),
       populate: jest.fn().mockReturnThis(),
       sort: jest.fn().mockResolvedValue([course]),
     };
@@ -212,6 +213,7 @@ describe('Nest feature/provider wiring', () => {
       .spyOn(connection.models.CourseStudentReview, 'aggregate')
       .mockResolvedValue([]);
     const missing = Object.assign(Promise.resolve(null), {
+      select: jest.fn().mockReturnThis(),
       populate: jest.fn().mockReturnThis(),
     });
     jest

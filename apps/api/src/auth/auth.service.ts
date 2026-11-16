@@ -31,6 +31,7 @@ import { googleAuthConfigured, sepayConfigured } from '../config';
 import { CourseProgress } from '../courses/schemas/course-progress.schema';
 import { Course } from '../courses/schemas/course.schema';
 import { LessonProgress } from '../courses/schemas/lesson-progress.schema';
+import { PUBLIC_COURSE_PROJECTION } from '../courses/utils/public-course.projection';
 import { Tag } from '../database/schemas/tag.schema';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -603,6 +604,7 @@ export class AuthService {
       user.role === 'tutor'
         ? this.courses
             .find({ tutorId: userId, status: 'published' })
+            .select(PUBLIC_COURSE_PROJECTION)
             .populate('tagIds', 'name slug description')
             .sort({ createdAt: -1 })
         : Promise.resolve([]),

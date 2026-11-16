@@ -304,7 +304,12 @@ export class AssessmentService {
     return {
       attempt: { id: attempt._id.toString(), score, tagScores },
       feedback,
-      recommendations: await this.recommendations.forUser(user),
+      recommendations: await this.recommendations.forUser(user).catch(() => {
+        this.logger.warn(
+          'Quiz recommendations unavailable after saving the result.',
+        );
+        return [];
+      }),
     };
   }
 

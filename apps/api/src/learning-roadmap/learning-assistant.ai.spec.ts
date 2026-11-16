@@ -411,6 +411,39 @@ describe('learning assistant output boundary', () => {
     ).rejects.toThrow('INVALID_AI_RESPONSE');
     expect(generate).toHaveBeenCalledTimes(2);
   });
+  it.each([0, 1])(
+    'rejects an invented variation across attempts when the learner has %i attempts',
+    async (attemptCount) => {
+      const context: LearnerContext = {
+        ...fixtureContext,
+        assessment: {
+          ...fixtureContext.assessment,
+          attemptCount,
+          averageScore: attemptCount ? 0 : null,
+        },
+      };
+      const generate = jest
+        .fn()
+        .mockResolvedValueOnce({
+          ...answer,
+          answer: 'Your assessment results vary across attempts.',
+        })
+        .mockResolvedValueOnce(answer);
+      const ai = new LearningAssistantAi({ generate } as unknown as RagProvider);
+
+      await expect(
+        ai.compose(context, [source], [], 'What should I practice?', false),
+      ).resolves.toEqual(answer);
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(generate.mock.calls[0][0][0].content).toContain(
+        'With zero or one attempt',
+      );
+      expect(generate.mock.calls[1][0].at(-1).content).toContain(
+        'With zero or one attempt',
+      );
+    },
+  );
+
   it('repairs an unsupported ability diagnosis while preserving factual quiz advice', async () => {
     const safe = {
       ...answer,
@@ -428,7 +461,27 @@ describe('learning assistant output boundary', () => {
     const ai = new LearningAssistantAi({ generate } as unknown as RagProvider);
     expect(
       await ai.compose(
-        fixtureContext,
+        {
+          ...fixtureContext,
+          assessment: {
+            ...fixtureContext.assessment,
+            attemptCount: 2,
+            averageScore: 50,
+          },
+          topics: [
+            {
+              tag: { _id: '2'.repeat(24), name: 'React', slug: 'react' },
+              followed: true,
+              performance: {
+                attemptCount: 2,
+                averageScore: 50,
+                latestScore: 0,
+                bestScore: 100,
+                trend: 'INSUFFICIENT_DATA',
+              },
+            },
+          ],
+        },
         [source],
         [],
         'What should I practice?',
@@ -436,6 +489,12 @@ describe('learning assistant output boundary', () => {
       ),
     ).toEqual(safe);
     expect(generate).toHaveBeenCalledTimes(2);
+    expect(generate.mock.calls[0][0][0].content).toContain(
+      'For mixed attempts, use a factual sentence',
+    );
+    expect(generate.mock.calls[1][0].at(-1).content).toContain(
+      'For mixed attempts, say results vary across attempts',
+    );
   });
   it.each(['UNAVAILABLE', 'BUSY', 'INVALID_RESPONSE'] as const)(
     'does not retry a provider failure: %s',

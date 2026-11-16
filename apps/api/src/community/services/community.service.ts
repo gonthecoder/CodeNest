@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -11,6 +12,7 @@ import { PROGRAMMING_LANGUAGE_SLUGS } from '../../database/programming-languages
 import { Tag } from '../../database/schemas/tag.schema';
 import { NotificationsGateway } from '../../notifications/notifications.gateway';
 import { NotificationsService } from '../../notifications/notifications.service';
+import type { CreateNotificationInput } from '../../notifications/types/notification-input';
 import { NotificationType } from '../../notifications/types/notification.types';
 import {
   AnswerDto,
@@ -34,6 +36,8 @@ const newestFirst = { createdAt: -1, _id: -1 } as const;
 
 @Injectable()
 export class CommunityService {
+  private readonly logger = new Logger(CommunityService.name);
+
   constructor(
     @InjectModel(Question.name) private readonly questions: Model<Question>,
     @InjectModel(Answer.name) private readonly answers: Model<Answer>,
@@ -243,7 +247,7 @@ export class CommunityService {
     await this.questions.findByIdAndUpdate(questionId, {
       $inc: { answerCount: 1 },
     });
-    await this.notifications.createNotification({
+    await this.notifyAfterContribution({
       recipientId: question.authorId.toString(),
       actorId: user.id,
       type: NotificationType.QUESTION_ANSWERED,
@@ -319,7 +323,7 @@ export class CommunityService {
     });
     if (parentType === 'answer') {
       const answer = parent as Answer & { questionId: Types.ObjectId };
-      await this.notifications.createNotification({
+      await this.notifyAfterContribution({
         recipientId: answer.authorId.toString(),
         actorId: user.id,
         type: NotificationType.ANSWER_REPLIED,
@@ -330,6 +334,14 @@ export class CommunityService {
       });
     }
     return comment;
+  }
+
+  private async notifyAfterContribution(input: CreateNotificationInput) {
+    try {
+      await this.notifications.createNotification(input);
+    } catch {
+      this.logger.warn('Saved a community contribution without its notification.');
+    }
   }
 
   async updateComment(id: string, user: AuthUser, dto: CommentDto) {

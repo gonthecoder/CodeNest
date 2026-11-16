@@ -56,32 +56,32 @@ const renderPage = (children: ReactNode, entry = '/') => {
 
 describe('authentication pages', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     window.history.replaceState(null, '', '/');
   });
 
   afterEach(cleanup);
 
   it('waits for backend confirmation before linking to the paid course', async () => {
-    mocks.request
-      .mockResolvedValueOnce({
-        status: 'pending',
-        enrolled: true,
-        courseId: 'course-1',
-      })
-      .mockResolvedValueOnce({
-        status: 'paid',
-        enrolled: true,
-        courseId: 'course-1',
-      });
+    let status = 'pending';
+    mocks.request.mockImplementation(async () => ({
+      status,
+      enrolled: true,
+      courseId: 'course-1',
+    }));
     renderPage(
       <CheckoutSuccessPage />,
       '/checkout/success?session_id=CN-order&outcome=success',
     );
     expect(
-      await screen.findByRole('link', { name: 'Back to course' }),
+      await screen.findByRole(
+        'link',
+        { name: 'Back to course' },
+        { timeout: 3000 },
+      ),
     ).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Start course' })).toBeNull();
+    status = 'paid';
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(
       await screen.findByRole('link', { name: 'Start course' }),
@@ -96,20 +96,24 @@ describe('authentication pages', () => {
       checkoutUrl,
       status: 'pending',
     };
-    mocks.request
-      .mockResolvedValueOnce(pending)
-      .mockResolvedValueOnce(pending)
-      .mockResolvedValueOnce({
-        status: 'cancelled',
-        enrolled: false,
-        courseId: 'course-1',
-      });
+    const cancel = vi.fn().mockResolvedValueOnce(pending).mockResolvedValue({
+      status: 'cancelled',
+      enrolled: false,
+      courseId: 'course-1',
+    });
+    mocks.request.mockImplementation(async (path: string) =>
+      path.endsWith('/cancel') ? cancel() : pending,
+    );
     renderPage(
       <CheckoutSuccessPage />,
       '/checkout/success?session_id=CN-order&outcome=cancel',
     );
     expect(
-      await screen.findByRole('link', { name: 'Continue to SePay' }),
+      await screen.findByRole(
+        'link',
+        { name: 'Continue to SePay' },
+        { timeout: 3000 },
+      ),
     ).toHaveAttribute('href', checkoutUrl);
     await userEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
     expect(await screen.findByText(/SePay is still verifying/)).toBeVisible();

@@ -616,13 +616,24 @@ describe('Assessment contracts', () => {
     );
   });
 
-  it('propagates recommendation failure after the stored attempt and notification', async () => {
-    const f = fixture(),
-      failure = new Error('recommendation failed');
-    f.dependencies.recommendations.forUser.mockRejectedValue(failure);
+  it('returns the saved quiz score and feedback when recommendations fail', async () => {
+    const f = fixture();
+    f.dependencies.recommendations.forUser.mockRejectedValue(
+      new Error('recommendation failed'),
+    );
     await expect(
-      f.service.submit(id(40).toString(), f.user, { answers: f.answers }),
-    ).rejects.toBe(failure);
+      f.service.submit(id(40).toString(), { ...f.user, role: 'student' }, {
+        answers: f.answers,
+      }),
+    ).resolves.toMatchObject({
+      attempt: { score: 67 },
+      feedback: [
+        { questionId: id(30).toString(), correct: true },
+        { questionId: id(31).toString(), correct: false },
+        { questionId: id(32).toString(), correct: true },
+      ],
+      recommendations: [],
+    });
     expect(f.dependencies.attempts.create).toHaveBeenCalledTimes(1);
     expect(
       f.dependencies.notifications.storeNotifications,
