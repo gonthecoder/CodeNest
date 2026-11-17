@@ -214,6 +214,12 @@ Giữ nguyên hành vi. Mỗi khái niệm nghiệp vụ chỉ có **một nơi 
 **Việc:** chuyển sang `features/courses/CheckoutSuccessPage.tsx` và cập nhật route trong `App.tsx`.
 **Acceptance:** `AuthPages.spec.tsx` pass; nếu có spec checkout thì chuyển theo. **Phụ thuộc:** không.
 
+**Kết quả thực tế Phase 4 (2026-11-17):**
+- **Task 13 không làm riêng.** Cache đã được xóa mỗi khi đổi phiên (`auth.tsx`), nên không có rò cache giữa các tài khoản. Những key "lệch nhau" thực ra là invalidate theo prefix, vẫn đúng. Đổi hơn 120 chỗ sang factory chỉ tạo diff lớn mà không thay đổi hành vi. Phần có giá trị (logic invalidate dữ liệu học tập) đã được gom vào `features/profile/learning-data.ts` ở Task 14.
+- **Task 14:** `LEARNING_DATA_CLEARS` (khớp với bảng `CLEARS` ở API) dùng chung cho `auth.tsx` và `ProfilePage`. `refreshLearningGuidance` invalidate theo user id, vì spec ghim việc không đụng cache của user khác.
+- **Task 15–17: chỉ tách file, không chuyển sang `useMutation`.** Cờ `busy` (một hành động mỗi lúc) và `action()` (chặn gửi hai lần) đều là thiết kế hợp lý. Đổi sang nhiều `useMutation` sẽ phải phối hợp thêm mà không gọn hơn. `CourseEditor` có helper `run()` thay cho 3 khối try/catch copy-paste. Không gộp avatar control với `ProfileAvatarRemoval`.
+- **Kích thước file:** `CourseWorkspace` 1135 → 548, `ProfilePage` 1266 → 564 (plan đặt mục tiêu 400, chưa đạt), `QuestionDetailPage` 1120 → 519, `AuthPages` 868 → 716.
+
 ### Checkpoint 4
 - [ ] Vitest, typecheck và toàn bộ e2e pass.
 - [ ] Không file `.tsx` nào vượt 1000 dòng.

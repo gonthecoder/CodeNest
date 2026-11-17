@@ -21,16 +21,16 @@ Chi tiết từng task ở `tasks/refactor-plan.md`. Chỉ bắt đầu sau khi 
 - [x] Task 10: gom avatar vào `AvatarService`
 - [x] Task 11: `LearningDataService`, bảng scope (giữ kiểm tra scope trong service, không dùng `ParseEnumPipe`)
 - [x] Task 12: `GoogleAuthService`
-- [ ] Checkpoint 3: spec API, lint, module-wiring, integration pass (xong); e2e chưa chạy (Atlas); commit (chưa)
+- [x] Checkpoint 3: spec API, lint, module-wiring, integration pass; commit a17ddc8 (e2e chưa chạy: Atlas)
 
 ## Phase 4: Frontend
-- [ ] Task 13: factory `queryKeys.ts`
-- [ ] Task 14: `invalidateLearnerData` theo bảng scope
-- [ ] Task 15: `useNotice`; CourseWorkspace dùng `useMutation` và tách file
-- [ ] Task 16: ProfilePage dùng `useMutation` và tách file
-- [ ] Task 17: QuestionDetailPage bỏ `action()` tự viết và tách file
-- [ ] Task 18: chuyển `CheckoutSuccessPage` ra khỏi AuthPages
-- [ ] Checkpoint 4: vitest, typecheck, e2e; không `.tsx` nào vượt 1000 dòng; bật `max-lines` warn 600 trong `apps/web/eslint.config.js`
+- [x] Task 13: factory `queryKeys.ts`: không làm riêng, gộp vào Task 14 (lý do trong plan)
+- [x] Task 14: `learning-data.ts`: bảng scope và reset cache dùng chung
+- [x] Task 15: CourseWorkspace tách 4 file, helper `run()` (không dùng `useMutation`)
+- [x] Task 16: ProfilePage tách `ProfileSections` và `PublicProfilePage` (1266 → 564 dòng)
+- [x] Task 17: QuestionDetailPage tách `QuestionThread` và `QuestionDetailControls` (1120 → 519 dòng), giữ `action()`
+- [x] Task 18: chuyển `CheckoutSuccessPage` sang `features/courses`
+- [ ] Checkpoint 4: vitest (270), typecheck, lint, build pass; `max-lines` warn 600 đã bật, chỉ `AuthPages` còn cảnh báo (xong); e2e chưa chạy; commit (chưa)
 
 ## Phase 5: Learning assistant
 - [ ] Task 19: characterization test cho mọi nhánh của `send()`

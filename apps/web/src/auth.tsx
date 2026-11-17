@@ -14,6 +14,10 @@ import {
   discardComprehensiveDraft,
   discardComprehensiveDraftForOtherOwner,
 } from './features/assessment/comprehensive-draft';
+import {
+  LEARNING_DATA_CLEARS,
+  type ClearLearningScope,
+} from './features/profile/learning-data';
 
 export type User = {
   id: string;
@@ -38,8 +42,6 @@ export type RegistrationResult = {
   verificationDelivery?: 'sent' | 'failed';
   verificationUrl?: string;
 };
-export type ClearLearningScope =
-  'progress' | 'assessments' | 'subjects' | 'all';
 type AuthState = {
   user: User | null;
   token: string | null;
@@ -209,7 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 ? {
                     ...current,
                     learningGoal: '',
-                    ...(scope === 'subjects' || scope === 'all'
+                    ...(LEARNING_DATA_CLEARS[scope].subjects
                       ? { followedTags: [] }
                       : {}),
                   }

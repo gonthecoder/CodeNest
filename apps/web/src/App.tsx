@@ -91,7 +91,7 @@ const ProfilePage = lazy(() =>
   })),
 );
 const PublicProfilePage = lazy(() =>
-  import('./features/profile/ProfilePage').then((module) => ({
+  import('./features/profile/PublicProfilePage').then((module) => ({
     default: module.PublicProfilePage,
   })),
 );
@@ -126,7 +126,7 @@ const GoogleCallbackPage = lazy(() =>
   })),
 );
 const CheckoutSuccessPage = lazy(() =>
-  import('./features/auth/AuthPages').then((module) => ({
+  import('./features/courses/CheckoutSuccessPage').then((module) => ({
     default: module.CheckoutSuccessPage,
   })),
 );
