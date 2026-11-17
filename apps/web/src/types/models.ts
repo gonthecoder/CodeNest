@@ -122,6 +122,7 @@ export type Course = {
       transcript: string;
       durationSeconds: number;
       storagePath?: string;
+      hasVideo?: boolean;
     }[];
   }[];
 };

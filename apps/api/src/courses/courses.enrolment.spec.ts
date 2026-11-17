@@ -121,13 +121,11 @@ describe('LearningService free enrolment notifications', () => {
   });
 
   it('serves the tutor’s own course as a read-only preview', async () => {
+    const course = { _id: courseId, tutorId, status: 'draft', modules: [] };
     courses.findById.mockReturnValue({
-      populate: jest.fn().mockResolvedValue({
-        _id: courseId,
-        tutorId,
-        status: 'draft',
-        modules: [],
-      }),
+      populate: jest
+        .fn()
+        .mockResolvedValue({ ...course, toObject: () => course }),
     });
 
     await expect(
@@ -142,13 +140,11 @@ describe('LearningService free enrolment notifications', () => {
   });
 
   it('serves another tutor’s enrolled course in learning mode', async () => {
+    const course = { _id: courseId, tutorId, status: 'published', modules: [] };
     courses.findById.mockReturnValue({
-      populate: jest.fn().mockResolvedValue({
-        _id: courseId,
-        tutorId,
-        status: 'published',
-        modules: [],
-      }),
+      populate: jest
+        .fn()
+        .mockResolvedValue({ ...course, toObject: () => course }),
     });
     enrolments.exists.mockResolvedValue(true);
 

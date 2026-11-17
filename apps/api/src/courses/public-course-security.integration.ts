@@ -23,6 +23,7 @@ const privateFields = new Set([
   'reviewedAt',
   'platformFeePercent',
   'priceCents',
+  'accessRevoked',
 ]);
 
 function record(value: unknown): Record<string, unknown> {
@@ -126,6 +127,7 @@ async function verify() {
       priceCents: 500,
       currency: 'VND',
       platformFeePercent: 8,
+      accessRevoked: false,
       submittedAt: now,
       publishedAt: now,
       reviewedAt: now,
@@ -242,6 +244,8 @@ async function verify() {
     const lessons = rows(rows(record(learning.course).modules)[0].lessons);
     assert.equal(lessons[0].transcript, transcript);
     assert.equal(lessons[0].description, lessonDescription);
+    assert.equal(lessons[0].hasVideo, true);
+    assert(!JSON.stringify(learning).includes(storagePath));
     assert.equal(
       hasPrivateCourseData(
         await get(`/courses/${hidden._id}/learn`, 404, learner),

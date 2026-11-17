@@ -4532,6 +4532,15 @@ exports[`Architecture contracts captured before file movement preserves all sche
         },
         "validators": [],
       },
+      "accessRevoked": {
+        "instance": "Boolean",
+        "nested": undefined,
+        "options": {
+          "default": false,
+          "type": "[Function Boolean]",
+        },
+        "validators": [],
+      },
       "createdAt": {
         "instance": "Date",
         "nested": undefined,
@@ -9310,6 +9319,7 @@ exports[`Architecture contracts captured before file movement preserves every DT
     "defaults": {
       "action": undefined,
       "note": undefined,
+      "revokeAccess": undefined,
     },
     "name": "CourseModerationDto",
     "validations": [
@@ -9350,6 +9360,22 @@ exports[`Architecture contracts captured before file movement preserves every DT
         "each": false,
         "name": "isOptional",
         "property": "note",
+        "type": "conditionalValidation",
+      },
+      {
+        "constraints": undefined,
+        "each": false,
+        "name": "isBoolean",
+        "property": "revokeAccess",
+        "type": "customValidation",
+      },
+      {
+        "constraints": [
+          "[Function (object, value) => { return object[propertyName] !== null && object[propertyName] !== undefined; }]",
+        ],
+        "each": false,
+        "name": "isOptional",
+        "property": "revokeAccess",
         "type": "conditionalValidation",
       },
     ],

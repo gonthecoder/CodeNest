@@ -297,15 +297,28 @@ export class LearningService {
     const course = await this.courses
       .findById(id)
       .populate('tagIds', 'name slug');
-    if (
-      !course ||
-      (course.status !== 'published' && course.tutorId.toString() !== user.id)
-    )
-      throw new CourseNotFoundException(id);
+    if (!course) throw new CourseNotFoundException(id);
+    // Enrolled learners keep access while a course is hidden or in re-review; only accessRevoked ends it.
     if (!(await this.courseEnrolments.hasCourseAccess(course, user)))
-      throw new CourseAccessDeniedException(id);
+      throw course.status === 'published'
+        ? new CourseAccessDeniedException(id)
+        : new CourseNotFoundException(id);
     const preview =
       user.role === 'tutor' && course.tutorId.toString() === user.id;
-    return { course, preview };
+    // The storage key stays on the server; clients ask /video-url for a signed link.
+    const data = course.toObject();
+    return {
+      course: {
+        ...data,
+        modules: data.modules.map((module) => ({
+          ...module,
+          lessons: module.lessons.map(({ storagePath, ...lesson }) => ({
+            ...lesson,
+            hasVideo: Boolean(storagePath),
+          })),
+        })),
+      },
+      preview,
+    };
   }
 }

@@ -54,6 +54,8 @@ export class Course {
   })
   status!: CourseStatus;
   @Prop({ default: '', trim: true, maxlength: 500 }) reviewNote!: string;
+  // Set when an admin removes a course for abuse or security; enrolled learners lose access.
+  @Prop({ default: false }) accessRevoked?: boolean;
   @Prop() submittedAt?: Date;
   @Prop() publishedAt?: Date;
   @Prop() reviewedAt?: Date;

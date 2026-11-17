@@ -28,6 +28,7 @@ export class EnrolmentService {
     user: AuthUser,
   ) {
     if (course.tutorId.toString() === user.id) return true;
+    if (course.accessRevoked) return false;
     return Boolean(
       await this.enrolments.exists({ userId: user.id, courseId: course._id }),
     );

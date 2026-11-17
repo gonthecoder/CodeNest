@@ -61,6 +61,7 @@ describe('AdminCoursesService', () => {
     tagIds: [new Types.ObjectId()],
     status: 'pending_review',
     reviewNote: '',
+    accessRevoked: undefined as boolean | undefined,
     reviewedAt: undefined as Date | undefined,
     reviewedBy: undefined as Types.ObjectId | undefined,
     save: jest.fn().mockImplementation(function (this: unknown) {
@@ -296,5 +297,42 @@ describe('AdminCoursesService', () => {
       }),
     );
     expect(notifications.createManyNotifications).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { revokeAccess: undefined, revoked: false },
+    { revokeAccess: false, revoked: false },
+    { revokeAccess: true, revoked: true },
+  ])(
+    'sets accessRevoked=$revoked when hiding with revokeAccess=$revokeAccess',
+    async ({ revokeAccess, revoked }) => {
+      const course = { ...pendingCourse(), status: 'published' };
+      courses.findById.mockResolvedValue(course);
+
+      await service.moderate(
+        courseId.toString(),
+        'hide',
+        'Content policy issue',
+        adminId.toString(),
+        revokeAccess,
+      );
+
+      expect(course.accessRevoked).toBe(revoked);
+    },
+  );
+
+  it('restores access when a revoked course is approved again', async () => {
+    const course = { ...pendingCourse(), accessRevoked: true };
+    courses.findById.mockResolvedValue(course);
+
+    await service.moderate(
+      courseId.toString(),
+      'approve',
+      undefined,
+      adminId.toString(),
+      true,
+    );
+
+    expect(course.accessRevoked).toBe(false);
   });
 });

@@ -83,6 +83,7 @@ exports[`Nest feature/provider wiring preserves course JSON serialization and th
 [
   {
     "_id": "111111111111111111111111",
+    "accessRevoked": false,
     "averageRating": null,
     "createdAt": "2026-01-01T00:00:00.000Z",
     "currency": "VND",

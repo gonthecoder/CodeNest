@@ -74,7 +74,13 @@ export class AdminController {
     @Body() dto: CourseModerationDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.adminCourses.moderate(id, dto.action, dto.note, user.id);
+    return this.adminCourses.moderate(
+      id,
+      dto.action,
+      dto.note,
+      user.id,
+      dto.revokeAccess,
+    );
   }
   @Patch('courses/:id/platform-fee')
   updateCoursePlatformFee(

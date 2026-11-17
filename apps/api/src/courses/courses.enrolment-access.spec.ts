@@ -46,6 +46,12 @@ describe('Course enrolment and access contracts', () => {
           ],
         },
       ],
+      // Stands in for a Mongoose document, which learningCourse converts to a plain object.
+      toObject(): Record<string, unknown> {
+        return Object.fromEntries(
+          Object.entries(this).filter(([key]) => key !== 'toObject'),
+        );
+      },
     };
     const courses = {
       findOne: jest.fn().mockResolvedValue(course),
@@ -189,7 +195,7 @@ describe('Course enrolment and access contracts', () => {
       }
 
       const learning = f.service.learningCourse(courseId.toString(), actor);
-      if (status !== 'published' && !own)
+      if (status !== 'published' && !own && !enrolled)
         await expect(learning).rejects.toMatchObject({
           code: 'COURSE_NOT_FOUND',
         });
@@ -200,7 +206,7 @@ describe('Course enrolment and access contracts', () => {
       else {
         const preview = role === 'tutor' && own;
         await expect(learning).resolves.toEqual({
-          course: f.course,
+          course: expect.objectContaining({ _id: courseId, status }),
           preview,
         });
       }
@@ -275,7 +281,7 @@ describe('Course enrolment and access contracts', () => {
     { source: 'free', priceVnd: 0 },
     { source: 'paid', priceVnd: 2500 },
   ])(
-    'keeps video playback for an existing $source enrolment when the course is hidden',
+    'keeps learning and video access for an existing $source enrolment when the course is hidden',
     async ({ source, priceVnd }) => {
       const f = fixture();
       Object.assign(f.course, { status: 'hidden', priceVnd });
@@ -287,7 +293,7 @@ describe('Course enrolment and access contracts', () => {
 
       await expect(
         f.service.learningCourse(courseId.toString(), user),
-      ).rejects.toMatchObject({ code: 'COURSE_NOT_FOUND' });
+      ).resolves.toMatchObject({ course: { status: 'hidden' } });
       await expect(
         f.uploadService.videoUrl(
           courseId.toString(),
@@ -301,6 +307,41 @@ describe('Course enrolment and access contracts', () => {
       expect(f.storage.signedGet).toHaveBeenCalledWith('video.mp4');
     },
   );
+
+  it('ends learning and video access for enrolled learners once access is revoked', async () => {
+    const f = fixture();
+    Object.assign(f.course, { status: 'hidden', accessRevoked: true });
+    f.enrolments.exists.mockResolvedValue(true);
+
+    await expect(
+      f.service.learningCourse(courseId.toString(), user),
+    ).rejects.toMatchObject({ code: 'COURSE_NOT_FOUND' });
+    await expect(
+      f.uploadService.videoUrl(courseId.toString(), lessonId.toString(), user),
+    ).rejects.toMatchObject({ code: 'LESSON_NOT_FOUND' });
+    expect(f.storage.signedGet).not.toHaveBeenCalled();
+
+    const owner = { ...user, id: tutorId.toString(), role: 'tutor' as const };
+    await expect(
+      f.service.learningCourse(courseId.toString(), owner),
+    ).resolves.toMatchObject({ preview: true });
+  });
+
+  it('keeps lesson storage keys out of the learning course and flags which lessons have video', async () => {
+    const f = fixture();
+    f.enrolments.exists.mockResolvedValue(true);
+
+    const { course } = await f.service.learningCourse(
+      courseId.toString(),
+      user,
+    );
+
+    expect(JSON.stringify(course)).not.toMatch(/storagePath|video\.mp4/);
+    expect(course.modules[0].lessons.map((lesson) => lesson.hasVideo)).toEqual([
+      true,
+      false,
+    ]);
+  });
 
   it.each(['published', 'draft', 'pending_review', 'hidden'])(
     'lists existing %s enrolments as outlines with current-curriculum progress',
@@ -385,7 +426,7 @@ describe('Course enrolment and access contracts', () => {
       await expect(
         f.service.learningCourse(courseId.toString(), user),
       ).resolves.toEqual({
-        course: f.course,
+        course: expect.objectContaining({ _id: courseId }),
         preview: false,
       });
       await expect(

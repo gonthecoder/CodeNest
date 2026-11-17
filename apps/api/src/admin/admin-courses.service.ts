@@ -114,6 +114,7 @@ export class AdminCoursesService {
     action: 'approve' | 'reject' | 'hide',
     note: string | undefined,
     adminId: string,
+    revokeAccess = false,
   ) {
     const course = await this.courses.findById(id);
     if (!course) throw new CourseNotFoundException(id);
@@ -132,6 +133,7 @@ export class AdminCoursesService {
         : action === 'reject'
           ? 'rejected'
           : 'hidden';
+    course.accessRevoked = action === 'hide' && revokeAccess;
     course.reviewNote = reviewNote;
     course.reviewedAt = new Date();
     course.reviewedBy = new Types.ObjectId(adminId);

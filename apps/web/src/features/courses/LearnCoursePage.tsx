@@ -147,7 +147,7 @@ export function LearnCoursePage() {
         `/courses/${id}/lessons/${selected?._id}/video-url`,
         token,
       ),
-    enabled: Boolean(token && selected?.storagePath),
+    enabled: Boolean(token && selected?.hasVideo),
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
@@ -479,7 +479,7 @@ export function LearnCoursePage() {
                   Your browser does not support HTML video.
                 </video>
               )}
-              {!selected.storagePath && (
+              {!selected.hasVideo && (
                 <div className="video-placeholder">
                   <BookOpen size={40} aria-hidden="true" />
                   <strong>Video is being prepared</strong>

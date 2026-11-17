@@ -323,7 +323,7 @@ describe('LearnCoursePage progress controls', () => {
                 ...module,
                 lessons: module.lessons.map((lesson) => ({
                   ...lesson,
-                  storagePath: 'fixture-video',
+                  hasVideo: true,
                 })),
               })),
             },

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsMongoId,
@@ -25,6 +26,8 @@ export class CourseModerationDto {
   @IsIn(['approve', 'reject', 'hide'])
   action!: 'approve' | 'reject' | 'hide';
   @IsOptional() @IsString() @Length(3, 500) note?: string;
+  // Only meaningful with 'hide': also ends access for already enrolled learners.
+  @IsOptional() @IsBoolean() revokeAccess?: boolean;
 }
 
 export class UpdateCoursePlatformFeeDto {
