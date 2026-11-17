@@ -3,6 +3,7 @@ import { Types } from 'mongoose';
 import { CourseUploadService } from './services/course-upload.service';
 import { LearningService } from './services/courses.service';
 import { EnrolmentService } from './services/enrolment.service';
+import { PUBLIC_COURSE_PROJECTION } from './utils/public-course.projection';
 
 describe('Course enrolment and access contracts', () => {
   const courseId = new Types.ObjectId();
@@ -207,14 +208,112 @@ describe('Course enrolment and access contracts', () => {
     },
   );
 
-  it.each(['published', 'draft', 'pending_review'])(
-    'lists existing %s enrolments with current-curriculum progress, without a status filter',
+  it('signs a video only for a lesson in the course that grants access', async () => {
+    const f = fixture();
+    const otherCourseId = new Types.ObjectId();
+    const otherLessonId = new Types.ObjectId();
+    const otherCourse = {
+      ...f.course,
+      _id: otherCourseId,
+      modules: [
+        {
+          lessons: [
+            {
+              _id: otherLessonId,
+              storagePath: 'private-other-course-fixture.mp4',
+            },
+          ],
+        },
+      ],
+    };
+    f.courses.findById.mockImplementation((id: string) =>
+      Promise.resolve(id === courseId.toString() ? f.course : otherCourse),
+    );
+    f.enrolments.exists.mockImplementation(
+      async (filter: { userId: string; courseId: Types.ObjectId }) =>
+        filter.userId === user.id && filter.courseId.equals(courseId),
+    );
+
+    await expect(
+      f.uploadService.videoUrl(
+        courseId.toString(),
+        otherLessonId.toString(),
+        user,
+      ),
+    ).rejects.toHaveProperty(
+      'message',
+      'This lesson has no uploaded video yet.',
+    );
+    await expect(
+      f.uploadService.videoUrl(
+        otherCourseId.toString(),
+        otherLessonId.toString(),
+        user,
+      ),
+    ).rejects.toMatchObject({
+      code: 'LESSON_NOT_FOUND',
+      message: 'Lesson not found.',
+    });
+    expect(f.storage.signedGet).not.toHaveBeenCalled();
+
+    await expect(
+      f.uploadService.videoUrl(courseId.toString(), lessonId.toString(), user),
+    ).resolves.toStrictEqual({
+      videoUrl: f.signed.url,
+      expiresAt: f.signed.expiresAt,
+    });
+    expect(f.courses.findById.mock.calls).toEqual([
+      [courseId.toString()],
+      [otherCourseId.toString()],
+      [courseId.toString()],
+    ]);
+    expect(f.storage.signedGet).toHaveBeenCalledTimes(1);
+    expect(f.storage.signedGet).toHaveBeenCalledWith('video.mp4');
+  });
+
+  it.each([
+    { source: 'free', priceVnd: 0 },
+    { source: 'paid', priceVnd: 2500 },
+  ])(
+    'keeps video playback for an existing $source enrolment when the course is hidden',
+    async ({ source, priceVnd }) => {
+      const f = fixture();
+      Object.assign(f.course, { status: 'hidden', priceVnd });
+      f.enrolments.exists.mockResolvedValue({
+        userId: learnerId,
+        courseId,
+        source,
+      });
+
+      await expect(
+        f.service.learningCourse(courseId.toString(), user),
+      ).rejects.toMatchObject({ code: 'COURSE_NOT_FOUND' });
+      await expect(
+        f.uploadService.videoUrl(
+          courseId.toString(),
+          lessonId.toString(),
+          user,
+        ),
+      ).resolves.toStrictEqual({
+        videoUrl: f.signed.url,
+        expiresAt: f.signed.expiresAt,
+      });
+      expect(f.storage.signedGet).toHaveBeenCalledWith('video.mp4');
+    },
+  );
+
+  it.each(['published', 'draft', 'pending_review', 'hidden'])(
+    'lists existing %s enrolments as outlines with current-curriculum progress',
     async (status) => {
       const f = fixture();
-      f.course.status = status;
+      const outline = {
+        ...f.course,
+        status,
+        modules: [{ lessons: [{ _id: lessonId }, { _id: secondLessonId }] }],
+      };
       const id = new Types.ObjectId();
       const items = [
-        { _id: id, courseId: f.course, source: 'free' },
+        { _id: id, courseId: outline, source: 'free' },
         { _id: new Types.ObjectId(), courseId: null, source: 'paid' },
       ];
       const query = {
@@ -246,7 +345,7 @@ describe('Course enrolment and access contracts', () => {
         {
           id: id.toString(),
           source: 'free',
-          course: f.course,
+          course: outline,
           completedLessons: 1,
           lessonCount: 2,
           progressPercent: 50,
@@ -256,6 +355,7 @@ describe('Course enrolment and access contracts', () => {
       expect(f.progress.find).toHaveBeenCalledWith({ userId: user.id });
       expect(query.populate).toHaveBeenCalledWith({
         path: 'courseId',
+        select: PUBLIC_COURSE_PROJECTION,
         populate: [
           { path: 'tutorId', select: 'displayName' },
           { path: 'tagIds', select: 'name slug description' },

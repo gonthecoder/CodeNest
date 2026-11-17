@@ -8,6 +8,7 @@
     "lint": "eslint \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
     "test": "jest --passWithNoTests",
+    "test:course-security": "ts-node src/courses/public-course-security.integration.ts",
     "migrate": "ts-node -r tsconfig-paths/register src/database/migrate.ts",
     "seed": "ts-node -r tsconfig-paths/register src/seed.ts",
     "rag:index": "ts-node src/learning-roadmap/reindex.ts"

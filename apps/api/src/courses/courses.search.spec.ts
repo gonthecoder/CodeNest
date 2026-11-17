@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { LearningService } from './services/courses.service';
+import { PUBLIC_COURSE_PROJECTION } from './utils/public-course.projection';
 
 function setup(titles: string[] = []) {
   const records = titles.map((title) => ({
@@ -48,16 +49,14 @@ function setup(titles: string[] = []) {
   };
 }
 
-it('limits public course queries to an outline without transcripts or media object paths', async () => {
+it('allows public metadata and the course outline in catalogue and detail queries', async () => {
   const { service, records, catalogue, detail } = setup(['Paid course']);
 
   await service.list({ price: 'paid' });
   await service.detail(String(records[0]._id));
 
   for (const query of [catalogue, detail])
-    expect(query.select).toHaveBeenCalledWith(
-      '-modules.lessons.transcript -modules.lessons.storagePath',
-    );
+    expect(query.select).toHaveBeenCalledWith(PUBLIC_COURSE_PROJECTION);
 });
 
 it('searches published courses by literal title or topic and ranks title matches first', async () => {

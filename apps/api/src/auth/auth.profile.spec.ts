@@ -1,3 +1,4 @@
+import { PUBLIC_COURSE_PROJECTION } from '../courses/utils/public-course.projection';
 import { AuthService } from './auth.service';
 import { ProfileOverviewService } from './services/profile-overview.service';
 
@@ -293,9 +294,7 @@ describe('AuthService profile data', () => {
       fieldOfStudy: 'Computer Science',
     });
     expect(result).not.toHaveProperty('email');
-    expect(courseQuery.select).toHaveBeenCalledWith(
-      '-modules.lessons.transcript -modules.lessons.storagePath',
-    );
+    expect(courseQuery.select).toHaveBeenCalledWith(PUBLIC_COURSE_PROJECTION);
   });
 
   it.each(['student', 'admin'] as const)(

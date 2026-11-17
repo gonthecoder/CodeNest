@@ -9,6 +9,7 @@ import { Course } from '../schemas/course.schema';
 import { Enrolment } from '../schemas/enrolment.schema';
 import { LessonProgress } from '../schemas/lesson-progress.schema';
 import { summarizeLessonProgress } from '../utils/learning-progress';
+import { PUBLIC_COURSE_PROJECTION } from '../utils/public-course.projection';
 
 @Injectable()
 export class EnrolmentService {
@@ -38,6 +39,7 @@ export class EnrolmentService {
         .find({ userId: user.id })
         .populate({
           path: 'courseId',
+          select: PUBLIC_COURSE_PROJECTION,
           populate: [
             { path: 'tutorId', select: 'displayName' },
             { path: 'tagIds', select: 'name slug description' },
