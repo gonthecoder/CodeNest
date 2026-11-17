@@ -50,9 +50,10 @@ export class LearningProgressService {
   ) {}
 
   private async accessibleCourse(courseId: string, user: AuthUser) {
+    // Same rule as hasCourseAccess: enrolled learners keep access until an admin revokes it.
     const course = await this.courses.findOne({
       _id: courseId,
-      status: 'published',
+      accessRevoked: { $ne: true },
     });
     if (!course) throw new CourseNotFoundException(courseId);
     const enrolled = await this.enrolments.exists({
@@ -311,7 +312,7 @@ export class LearningProgressService {
     const [items, lessonEntries, sessions] = await Promise.all([
       this.enrolments
         .find({ userId: user.id })
-        .populate({ path: 'courseId', match: { status: 'published' } })
+        .populate({ path: 'courseId', match: { accessRevoked: { $ne: true } } })
         .sort({ createdAt: -1 }),
       this.lessonProgress.find({ userId: user.id }),
       this.courseProgress.find({ userId: user.id }),

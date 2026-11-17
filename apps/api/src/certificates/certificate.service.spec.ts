@@ -119,7 +119,7 @@ describe('course completion certificates', () => {
     });
     expect(f.courses.findOne).toHaveBeenCalledWith({
       _id: String(courseId),
-      status: 'published',
+      accessRevoked: { $ne: true },
     });
     expect(f.enrolments.exists).toHaveBeenCalledWith({
       userId,

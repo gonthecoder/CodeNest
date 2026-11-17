@@ -67,7 +67,7 @@ export class CertificateService {
     await this.connection.transaction(async (session) => {
       if (await this.certificates.exists(key).session(session)) return;
       const course = await this.courses
-        .findOne({ _id: courseId, status: 'published' })
+        .findOne({ _id: courseId, accessRevoked: { $ne: true } })
         .select('title tutorId modules.lessons._id')
         .session(session)
         .lean();

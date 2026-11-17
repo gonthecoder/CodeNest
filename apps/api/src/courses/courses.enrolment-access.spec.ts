@@ -396,6 +396,7 @@ describe('Course enrolment and access contracts', () => {
       expect(f.progress.find).toHaveBeenCalledWith({ userId: user.id });
       expect(query.populate).toHaveBeenCalledWith({
         path: 'courseId',
+        match: { accessRevoked: { $ne: true } },
         select: PUBLIC_COURSE_PROJECTION,
         populate: [
           { path: 'tutorId', select: 'displayName' },

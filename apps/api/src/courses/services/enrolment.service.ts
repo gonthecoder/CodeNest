@@ -40,6 +40,8 @@ export class EnrolmentService {
         .find({ userId: user.id })
         .populate({
           path: 'courseId',
+          // A revoked course populates as null and is skipped below.
+          match: { accessRevoked: { $ne: true } },
           select: PUBLIC_COURSE_PROJECTION,
           populate: [
             { path: 'tutorId', select: 'displayName' },

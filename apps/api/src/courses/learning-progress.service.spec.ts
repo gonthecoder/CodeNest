@@ -183,6 +183,29 @@ describe('LearningProgressService', () => {
     });
   });
 
+  it.each(['hidden', 'pending_review'])(
+    'keeps progress available for an enrolled learner while the course is %s',
+    async (status) => {
+      courses.findOne.mockResolvedValue({ ...course, status });
+
+      await expect(
+        service.getCourseProgress(courseId.toString(), student),
+      ).resolves.toMatchObject({ totalLessons: 2 });
+      expect(courses.findOne).toHaveBeenCalledWith({
+        _id: courseId.toString(),
+        accessRevoked: { $ne: true },
+      });
+    },
+  );
+
+  it('treats a revoked course as not found', async () => {
+    courses.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.getCourseProgress(courseId.toString(), student),
+    ).rejects.toMatchObject({ code: 'COURSE_NOT_FOUND' });
+  });
+
   it('creates a course session when the first lesson is opened', async () => {
     const result = await service.updateCurrentLesson(
       courseId.toString(),
@@ -539,7 +562,7 @@ describe('LearningProgressService', () => {
       expect(courseProgress.find).toHaveBeenCalledWith({ userId: learner.id });
       expect(enrolmentQuery.populate).toHaveBeenCalledWith({
         path: 'courseId',
-        match: { status: 'published' },
+        match: { accessRevoked: { $ne: true } },
       });
     },
   );
