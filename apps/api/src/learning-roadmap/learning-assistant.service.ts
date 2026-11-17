@@ -25,6 +25,7 @@ import {
 } from './learning-assistant.types';
 import {
   AssistantState,
+  AssistantTurn,
   LearningAssistantStore,
   learningConflict,
   StoredMessage,
@@ -32,7 +33,7 @@ import {
 import { LearningContextService } from './learning-context.service';
 import { CatalogSources, learningFingerprint } from './learning-roadmap.logic';
 import { LearningSourcesService } from './learning-sources.service';
-import { RagProviderError } from './rag-provider';
+import { RagMessage, RagProviderError } from './rag-provider';
 
 type Resources = {
   context: LearnerContext;
@@ -55,6 +56,52 @@ const systemReply = (
   fallbackReason,
   sources: [],
 });
+
+type Outcome = {
+  reply: AssistantReply;
+  changes: { pendingGoal?: GoalProposal; pending?: StoredRoadmap };
+};
+const only = (reply: AssistantReply): Outcome => ({ reply, changes: {} });
+
+type TurnRequest = {
+  /** The message saved as the learner's turn. */
+  content: string;
+  route: (
+    context: LearnerContext,
+    history: RagMessage[],
+  ) => Promise<LearningIntent>;
+  /** What tag matching searches for when the AI path is unavailable. */
+  fallbackQuery: (context: LearnerContext) => string;
+};
+
+/** The AI path failed in an expected way: answer with tag matching instead of an error. */
+const aiFailureReason = (error: unknown) => {
+  if (error instanceof RagProviderError) return `PROVIDER_${error.code}`;
+  if (
+    error instanceof z.ZodError ||
+    (error instanceof Error &&
+      ['INVALID_AI_RESPONSE', 'CONTEXT_TOO_LARGE'].includes(error.message))
+  )
+    return 'INVALID_AI_RESPONSE';
+  return null;
+};
+
+const retrievalUnavailable = (reason?: string | null): reason is string =>
+  Boolean(reason?.startsWith('PROVIDER_') || reason === 'INVALID_EMBEDDING');
+
+/** Pairs each course the AI chose with its retrieved source. */
+const cite = (
+  courses: { courseId: string; reason: string }[],
+  sources: LearningSource[],
+) => {
+  const byCourse = new Map(sources.map((source) => [source.courseId, source]));
+  return courses.map((course) => {
+    const source = byCourse.get(course.courseId);
+    // compose() already validates references; this keeps the invariant without a non-null assertion.
+    if (!source) throw new Error('INVALID_AI_RESPONSE');
+    return { source, reason: course.reason };
+  });
+};
 
 @Injectable()
 export class LearningAssistantService {
@@ -381,16 +428,31 @@ export class LearningAssistantService {
     };
   }
 
-  async send(
-    user: AuthUser,
-    dto: SendLearningMessageDto,
-    forceRoadmap = false,
-  ) {
-    const turn = await this.store.begin(
-      user.id,
-      dto.expectedRevision,
-      dto.content,
-    );
+  send(user: AuthUser, dto: SendLearningMessageDto) {
+    return this.turn(user, dto.expectedRevision, {
+      content: dto.content,
+      route: (context, history) => this.ai.route(context, history, dto.content),
+      fallbackQuery: () => dto.content,
+    });
+  }
+
+  propose(user: AuthUser, revision: number) {
+    const content = 'Create a learning roadmap for my confirmed learning goal.';
+    return this.turn(user, revision, {
+      content,
+      // An explicit roadmap request needs no routing: it always targets the saved goal.
+      route: async (context) => ({
+        intent: 'ROADMAP',
+        query: context.goal ?? '',
+        goal: null,
+      }),
+      fallbackQuery: (context) => context.goal ?? content,
+    });
+  }
+
+  /** One chat turn: decide a reply, keep it only if the learner data did not change meanwhile, then save. */
+  private async turn(user: AuthUser, revision: number, request: TurnRequest) {
+    const turn = await this.store.begin(user.id, revision, request.content);
     try {
       const [context, catalog, recent] = await Promise.all([
         this.context.forUser(user),
@@ -398,159 +460,37 @@ export class LearningAssistantService {
         this.store.recent(turn),
       ]);
       const fingerprint = learningFingerprint(context, catalog);
-      const history = boundedHistory(recent);
-      let reply: AssistantReply;
-      let changes: { pendingGoal?: GoalProposal; pending?: StoredRoadmap } = {};
-      try {
-        const route: LearningIntent = forceRoadmap
-          ? { intent: 'ROADMAP', query: context.goal ?? '', goal: null }
-          : await this.ai.route(context, history, dto.content);
-        const newGoal =
-          route.goal && route.goal.toLowerCase() !== context.goal?.toLowerCase()
-            ? route.goal
-            : null;
-        if (route.intent === 'OUT_OF_SCOPE') {
-          reply = systemReply(
-            'OUT_OF_SCOPE',
-            'I can help with your CodeNest learning goals, assessment evidence, internal courses and learning roadmap. I cannot write/debug code, provide general programming lessons or search external sources.',
-          );
-        } else if (newGoal) {
-          const goal: GoalProposal = {
-            id: String(new Types.ObjectId()),
-            goal: newGoal,
-            baseGoal: context.goal,
-            createdAt: new Date().toISOString(),
-          };
-          changes.pendingGoal = goal;
-          reply = {
-            ...systemReply(
-              'GOAL',
-              `Would you like to save "${goal.goal}" as your learning goal? Please confirm the goal proposal to save it. Your current goal and roadmap have not changed.`,
-            ),
-            goalProposalId: goal.id,
-          };
-        } else if (route.intent === 'GOAL') {
-          reply = systemReply(
-            'GOAL',
-            'That is already your confirmed learning goal. You can ask me to create or review a roadmap for it.',
-          );
-        } else if (route.intent === 'ROADMAP' && !context.goal) {
-          reply = systemReply(
-            'GOAL',
-            'Please tell me your learning goal first. I will ask you to confirm it before saving the goal or creating a roadmap proposal.',
-            'GOAL_REQUIRED',
-          );
-        } else {
-          const result = await this.retrieval.forContext(
-            context,
-            route.intent === 'ROADMAP'
-              ? context.goal!
-              : route.query || context.goal || dto.content,
-          );
-          if (
-            result.fallbackReason?.startsWith('PROVIDER_') ||
-            result.fallbackReason === 'INVALID_EMBEDDING'
-          ) {
-            reply = await this.fallback(
-              context,
-              forceRoadmap ? (context.goal ?? dto.content) : dto.content,
-              result.fallbackReason,
-            );
-          } else if (route.intent === 'ROADMAP' && !result.sources.length) {
-            reply = systemReply(
-              'ROADMAP',
-              'No reviewed published CodeNest courses currently match your confirmed goal. I could not create a roadmap proposal. Your current roadmap is unchanged; I will not invent courses to fill the gap.',
-              'NO_MATCH',
-            );
-          } else {
-            const answer = await this.ai.compose(
-              context,
-              result.sources,
-              history,
-              dto.content,
-              route.intent === 'ROADMAP',
-            );
-            const chosen = answer.courses.map((course) => {
-              const source = result.sources.find(
-                (s) => s.courseId === course.courseId,
-              )!;
-              return { ...sourceRef(source), reason: course.reason };
-            });
-            reply = {
-              mode: 'AI',
-              intent: route.intent,
-              content: answer.answer,
-              sources: chosen,
-              fallbackReason: null,
-            };
-            if (route.intent === 'ROADMAP') {
-              const proposal: StoredRoadmap = {
-                id: String(new Types.ObjectId()),
-                version: 0,
-                baseActiveVersion: turn.state.activeVersion,
-                goal: context.goal!,
-                fingerprint,
-                evidence: context,
-                createdAt: new Date().toISOString(),
-                retrievalMode: result.mode,
-                stages: chosen.map((choice) => {
-                  const source = result.sources.find(
-                    (s) => s.courseId === choice.courseId,
-                  )!;
-                  return {
-                    ...choice,
-                    id: `course:${source.courseId}`,
-                    title: source.title,
-                    objective: source.summary,
-                    completion: {
-                      type: 'COURSE_COMPLETED',
-                      courseId: source.courseId,
-                    },
-                  };
-                }),
-              };
-              changes.pending = proposal;
-              reply.proposalId = proposal.id;
-            }
-          }
-        }
-      } catch (error) {
-        const invalid =
-          error instanceof z.ZodError ||
-          (error instanceof Error &&
-            ['INVALID_AI_RESPONSE', 'CONTEXT_TOO_LARGE'].includes(
-              error.message,
-            ));
-        if (!(error instanceof RagProviderError) && !invalid) throw error;
-        const reason =
-          error instanceof RagProviderError
-            ? `PROVIDER_${error.code}`
-            : 'INVALID_AI_RESPONSE';
+      let outcome = await this.decide(
+        turn,
+        context,
+        fingerprint,
+        boundedHistory(recent),
+        request,
+      ).catch(async (error: unknown) => {
+        const reason = aiFailureReason(error);
+        if (!reason) throw error;
         this.logger.warn(`learning.generation.fallback reason=${reason}`);
-        changes = {};
-        reply = await this.fallback(
-          context,
-          forceRoadmap ? (context.goal ?? dto.content) : dto.content,
-          reason,
+        return only(
+          await this.fallback(context, request.fallbackQuery(context), reason),
         );
-      }
+      });
       const [currentContext, currentCatalog] = await Promise.all([
         this.context.forUser(user),
         this.catalog.approvedSources(),
       ]);
-      if (fingerprint !== learningFingerprint(currentContext, currentCatalog)) {
-        changes = {};
-        reply = systemReply(
-          'ADVICE',
-          'Your learning data changed while I was preparing this reply. I have not saved a proposal. Please try again using the latest data.',
-          'CONTEXT_CHANGED',
+      if (fingerprint !== learningFingerprint(currentContext, currentCatalog))
+        outcome = only(
+          systemReply(
+            'ADVICE',
+            'Your learning data changed while I was preparing this reply. I have not saved a proposal. Please try again using the latest data.',
+            'CONTEXT_CHANGED',
+          ),
         );
-      }
       const saved = await this.store.finish(
         turn,
         currentContext.goal,
-        reply,
-        changes,
+        outcome.reply,
+        outcome.changes,
       );
       const resources = await this.resources(user);
       const state = await this.store.read(user.id);
@@ -570,14 +510,172 @@ export class LearningAssistantService {
     }
   }
 
-  propose(user: AuthUser, revision: number) {
-    return this.send(
-      user,
-      {
-        expectedRevision: revision,
-        content: 'Create a learning roadmap for my confirmed learning goal.',
+  private async decide(
+    turn: AssistantTurn,
+    context: LearnerContext,
+    fingerprint: string,
+    history: RagMessage[],
+    request: TurnRequest,
+  ): Promise<Outcome> {
+    const route = await request.route(context, history);
+    if (route.intent === 'OUT_OF_SCOPE')
+      return only(
+        systemReply(
+          'OUT_OF_SCOPE',
+          'I can help with your CodeNest learning goals, assessment evidence, internal courses and learning roadmap. I cannot write/debug code, provide general programming lessons or search external sources.',
+        ),
+      );
+    // A newly stated goal always needs the learner's confirmation first, whatever the intent.
+    if (route.goal && route.goal.toLowerCase() !== context.goal?.toLowerCase())
+      return this.goalProposal(context, route.goal);
+    if (route.intent === 'GOAL')
+      return only(
+        systemReply(
+          'GOAL',
+          'That is already your confirmed learning goal. You can ask me to create or review a roadmap for it.',
+        ),
+      );
+    if (route.intent === 'ROADMAP')
+      return context.goal
+        ? this.roadmap(
+            turn,
+            context,
+            context.goal,
+            fingerprint,
+            history,
+            request,
+          )
+        : only(
+            systemReply(
+              'GOAL',
+              'Please tell me your learning goal first. I will ask you to confirm it before saving the goal or creating a roadmap proposal.',
+              'GOAL_REQUIRED',
+            ),
+          );
+    return this.advice(
+      context,
+      route.query || context.goal || request.content,
+      history,
+      request,
+    );
+  }
+
+  private goalProposal(context: LearnerContext, goal: string): Outcome {
+    const pendingGoal: GoalProposal = {
+      id: String(new Types.ObjectId()),
+      goal,
+      baseGoal: context.goal,
+      createdAt: new Date().toISOString(),
+    };
+    return {
+      reply: {
+        ...systemReply(
+          'GOAL',
+          `Would you like to save "${goal}" as your learning goal? Please confirm the goal proposal to save it. Your current goal and roadmap have not changed.`,
+        ),
+        goalProposalId: pendingGoal.id,
       },
+      changes: { pendingGoal },
+    };
+  }
+
+  private async advice(
+    context: LearnerContext,
+    query: string,
+    history: RagMessage[],
+    request: TurnRequest,
+  ): Promise<Outcome> {
+    const result = await this.retrieval.forContext(context, query);
+    if (retrievalUnavailable(result.fallbackReason))
+      return only(
+        await this.fallback(
+          context,
+          request.fallbackQuery(context),
+          result.fallbackReason,
+        ),
+      );
+    const answer = await this.ai.compose(
+      context,
+      result.sources,
+      history,
+      request.content,
+      false,
+    );
+    return only({
+      mode: 'AI',
+      intent: 'ADVICE',
+      content: answer.answer,
+      sources: cite(answer.courses, result.sources).map(
+        ({ source, reason }) => ({ ...sourceRef(source), reason }),
+      ),
+      fallbackReason: null,
+    });
+  }
+
+  private async roadmap(
+    turn: AssistantTurn,
+    context: LearnerContext,
+    goal: string,
+    fingerprint: string,
+    history: RagMessage[],
+    request: TurnRequest,
+  ): Promise<Outcome> {
+    const result = await this.retrieval.forContext(context, goal);
+    if (retrievalUnavailable(result.fallbackReason))
+      return only(
+        await this.fallback(
+          context,
+          request.fallbackQuery(context),
+          result.fallbackReason,
+        ),
+      );
+    if (!result.sources.length)
+      return only(
+        systemReply(
+          'ROADMAP',
+          'No reviewed published CodeNest courses currently match your confirmed goal. I could not create a roadmap proposal. Your current roadmap is unchanged; I will not invent courses to fill the gap.',
+          'NO_MATCH',
+        ),
+      );
+    const answer = await this.ai.compose(
+      context,
+      result.sources,
+      history,
+      request.content,
       true,
     );
+    const chosen = cite(answer.courses, result.sources);
+    const pending: StoredRoadmap = {
+      id: String(new Types.ObjectId()),
+      version: 0,
+      baseActiveVersion: turn.state.activeVersion,
+      goal,
+      fingerprint,
+      evidence: context,
+      createdAt: new Date().toISOString(),
+      retrievalMode: result.mode,
+      stages: chosen.map(({ source, reason }) => ({
+        ...sourceRef(source),
+        reason,
+        id: `course:${source.courseId}`,
+        title: source.title,
+        objective: source.summary,
+        completion: { type: 'COURSE_COMPLETED', courseId: source.courseId },
+      })),
+    };
+    return {
+      reply: {
+        mode: 'AI',
+        intent: 'ROADMAP',
+        content: answer.answer,
+        sources: chosen.map(({ source, reason }) => ({
+          ...sourceRef(source),
+          reason,
+        })),
+        fallbackReason: null,
+        proposalId: pending.id,
+      },
+      changes: { pending },
+    };
   }
 }

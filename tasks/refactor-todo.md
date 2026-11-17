@@ -30,12 +30,12 @@ Chi tiết từng task ở `tasks/refactor-plan.md`. Chỉ bắt đầu sau khi 
 - [x] Task 16: ProfilePage tách `ProfileSections` và `PublicProfilePage` (1266 → 564 dòng)
 - [x] Task 17: QuestionDetailPage tách `QuestionThread` và `QuestionDetailControls` (1120 → 519 dòng), giữ `action()`
 - [x] Task 18: chuyển `CheckoutSuccessPage` sang `features/courses`
-- [ ] Checkpoint 4: vitest (270), typecheck, lint, build pass; `max-lines` warn 600 đã bật, chỉ `AuthPages` còn cảnh báo (xong); e2e chưa chạy; commit (chưa)
+- [x] Checkpoint 4: vitest (270), typecheck, lint, build pass; `max-lines` warn 600 bật, chỉ `AuthPages` còn cảnh báo; commit 6c12476 (e2e chưa chạy)
 
 ## Phase 5: Learning assistant
-- [ ] Task 19: characterization test cho mọi nhánh của `send()`
-- [ ] Task 20: tách `send()` thành handler theo intent, bỏ `forceRoadmap`
-- [ ] Checkpoint 5: spec API; rag:phase5:integration nếu có Ollama
+- [x] Task 19: characterization test cho mọi nhánh của `send()`
+- [x] Task 20: tách `send()` thành handler theo intent, bỏ `forceRoadmap`
+- [x] Checkpoint 5: 940 test API, lint, typecheck pass (rag:phase5:integration chưa chạy: cần Ollama)
 
 ## Phase 6: Contract chung
 - [ ] Task 21: `packages/contracts` (type và constant)
