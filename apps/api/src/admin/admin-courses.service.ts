@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, HydratedDocument, Model, Types } from 'mongoose';
 import { User } from '../auth/schemas/user.schema';
@@ -16,8 +16,6 @@ type CourseDocument = HydratedDocument<Course>;
 
 @Injectable()
 export class AdminCoursesService {
-  private readonly logger = new Logger(AdminCoursesService.name);
-
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(Course.name) private readonly courses: Model<Course>,
@@ -141,22 +139,11 @@ export class AdminCoursesService {
       course.publishedAt = new Date();
     const saved = await course.save();
 
-    const deliveries: Promise<unknown>[] = [
-      this.notifyTutorOfDecision(id, saved, action, adminId).catch(() =>
-        this.logger.warn(
-          `notification.course-review-decision.failed courseId=${id} action=${action}`,
-        ),
-      ),
-    ];
-    if (action === 'approve')
-      deliveries.push(
-        this.notifyApproval(id, course, saved, previouslyPublished).catch(() =>
-          this.logger.warn(
-            `notification.course-approval.failed courseId=${id}`,
-          ),
-        ),
-      );
-    await Promise.all(deliveries);
+    await Promise.all([
+      this.notifyTutorOfDecision(id, saved, action, adminId),
+      action === 'approve' &&
+        this.notifyApproval(id, course, saved, previouslyPublished),
+    ]);
 
     return saved;
   }

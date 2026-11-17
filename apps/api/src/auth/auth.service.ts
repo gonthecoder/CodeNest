@@ -50,6 +50,7 @@ import { User } from './schemas/user.schema';
 import { ProfileOverviewService } from './services/profile-overview.service';
 import { LearningRoadmap } from '../learning-roadmap/schemas/learning-roadmap.schema';
 import { LearningMessage } from '../learning-roadmap/schemas/learning-message.schema';
+import { isDuplicateKeyError } from '../common/utils/mongo-errors';
 type GoogleErrorCode =
   | 'oauth_cancelled'
   | 'invalid_google_response'
@@ -134,7 +135,7 @@ export class AuthService {
         tutorApproval: dto.requestedRole === 'tutor' ? 'pending' : 'none',
       });
     } catch (error) {
-      if (this.isDuplicateKey(error)) throw new EmailAlreadyExistsException();
+      if (isDuplicateKeyError(error)) throw new EmailAlreadyExistsException();
       throw error;
     }
     const delivery = await this.sendVerificationEmail(user);
@@ -322,24 +323,18 @@ export class AuthService {
   private async notifyAdminsOfTutorApplication(
     user: User & { _id: Types.ObjectId },
   ) {
-    try {
-      const adminIds = await this.notifications.activeAdminIds();
-      await this.notifications.createManyNotifications(
-        adminIds.map((recipientId) => ({
-          recipientId,
-          actorId: user._id.toString(),
-          type: NotificationType.TUTOR_APPLICATION_PENDING,
-          title: 'Review the pending tutor application',
-          entityType: 'system' as const,
-          entityId: user._id.toString(),
-          dedupeKey: `tutor-application-pending:${user._id.toString()}`,
-        })),
-      );
-    } catch {
-      this.logger.warn(
-        `notification.tutor-application.failed applicantId=${user._id.toString()}`,
-      );
-    }
+    const adminIds = await this.notifications.activeAdminIds();
+    await this.notifications.createManyNotifications(
+      adminIds.map((recipientId) => ({
+        recipientId,
+        actorId: user._id.toString(),
+        type: NotificationType.TUTOR_APPLICATION_PENDING,
+        title: 'Review the pending tutor application',
+        entityType: 'system' as const,
+        entityId: user._id.toString(),
+        dedupeKey: `tutor-application-pending:${user._id.toString()}`,
+      })),
+    );
   }
 
   private cookieOptions() {
@@ -810,7 +805,7 @@ export class AuthService {
         skillLevel: input.skillLevel ?? 'beginner',
       });
     } catch (error) {
-      if (!this.isDuplicateKey(error)) throw error;
+      if (!isDuplicateKeyError(error)) throw error;
       const racedUser = await this.users.findOne({
         $or: [{ googleId: input.googleId }, { email: input.email }],
       });
@@ -825,15 +820,6 @@ export class AuthService {
     if (user.role === 'admin')
       throw new GoogleFlowError('account_requires_password');
     return user;
-  }
-
-  private isDuplicateKey(error: unknown) {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      (error as { code?: number }).code === 11000
-    );
   }
 
   private webOrigin() {

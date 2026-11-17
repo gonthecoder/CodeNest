@@ -3,7 +3,7 @@ import { CourseAccessDeniedException } from '../common/exceptions';
 import { AuthUser } from '../common';
 import { ListStudentReviewsQueryDto } from './dto/student-review.dto';
 import { CourseStudentReviewsService } from './services/course-student-reviews.service';
-import { LearningService } from './services/courses.service';
+import { LearningService } from './services/learning.service';
 
 describe('CourseStudentReviewsService', () => {
   const courseId = new Types.ObjectId();

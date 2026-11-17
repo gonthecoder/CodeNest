@@ -13,7 +13,7 @@ import { TutorAnalyticsController } from './controllers/tutor-analytics.controll
 import { CourseStudentReviewsService } from './services/course-student-reviews.service';
 import { CoursePaymentService } from './services/course-payment.service';
 import { CourseUploadService } from './services/course-upload.service';
-import { LearningService } from './services/courses.service';
+import { LearningService } from './services/learning.service';
 import { EnrolmentService } from './services/enrolment.service';
 import { LearningProgressService } from './services/learning-progress.service';
 import { TutorAnalyticsService } from './services/tutor-analytics.service';

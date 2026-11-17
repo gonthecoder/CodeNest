@@ -19,8 +19,9 @@ import {
   UpdateStudentReviewDto,
 } from '../dto/student-review.dto';
 import { CourseStudentReview } from '../schemas/course-student-review.schema';
-import { Course } from '../schemas/course.schema';
+import { Course, type CourseRecord } from '../schemas/course.schema';
 import { LearningProgressService } from './learning-progress.service';
+import { isDuplicateKeyError } from '../../common/utils/mongo-errors';
 
 type ReviewRecord = CourseStudentReview & { _id: Types.ObjectId };
 type RatingSummary = { averageRating: number | null; reviewCount: number };
@@ -72,7 +73,7 @@ export class CourseStudentReviewsService {
   }
 
   private async creationRestriction(
-    course: Course & { _id: Types.ObjectId },
+    course: CourseRecord,
     user: AuthUser,
   ) {
     if (course.tutorId.toString() === user.id)
@@ -283,12 +284,7 @@ export class CourseStudentReviewsService {
       });
       return this.ownReview(review);
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 11000
-      )
+      if (isDuplicateKeyError(error))
         throw new ConflictException(
           'You already reviewed this course. Edit your existing review instead.',
         );

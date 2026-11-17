@@ -71,6 +71,24 @@ Phase 7 and final verification results are recorded in [checkpoint history](REFA
 
 Most API unit tests still instantiate services using mocked models. They are supplemented, not replaced, by Nest wiring, real HTTP fixtures, actual REST/Socket.IO smoke and real MongoDB transaction checks. They do not prove every database/provider behavior.
 
+## All real MongoDB checks at once
+
+Start the one-node replica set from the "Public course security check" section below, then run all four checks (course security, payment transaction, student reviews, tutor analytics) with one URI:
+
+```bash
+INTEGRATION_TEST_MONGODB_URI='mongodb://127.0.0.1:27117/?replicaSet=rs0' pnpm --filter @codenest/api test:integration
+```
+
+The runner derives the disposable database name each check requires, so every check's own guard still applies. It runs them in order and exits non-zero if any fails.
+
+Without Docker, a locally installed MongoDB server works too. Start a separate throwaway `mongod`, on another port than the installed service and with its own empty data folder, then initiate it once (`rs.initiate(...)` as below, or the equivalent `replSetInitiate` admin command):
+
+```bash
+mongod --replSet rs0 --port 27117 --bind_ip 127.0.0.1 --dbpath <empty-temp-folder>
+```
+
+Stop it with the `shutdown` admin command and delete the folder afterwards.
+
 ## Real MongoDB payment checks
 
 ```text

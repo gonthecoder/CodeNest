@@ -3,8 +3,6 @@ import { SchemaTypes, Types } from 'mongoose';
 import { DIFFICULTIES, Level } from '../../common/types/domain.types';
 import { CourseStatus } from '../types/course-status';
 
-
-
 @Schema({ _id: true })
 export class Lesson {
   _id?: Types.ObjectId;
@@ -62,9 +60,15 @@ export class Course {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
   reviewedBy?: Types.ObjectId;
   @Prop({ type: [CourseModuleSchema], default: [] }) modules!: CourseModule[];
+  // Set by `timestamps: true`; declared for typing only, not as schema paths.
+  createdAt!: Date;
+  updatedAt!: Date;
 }
 
 export const CourseSchema = SchemaFactory.createForClass(Course);
+
+/** A stored course: hydrated document or lean object, both carry `_id`. */
+export type CourseRecord = Course & { _id: Types.ObjectId };
 
 CourseSchema.index({ title: 'text', summary: 'text', description: 'text' });
 

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { NotificationsService } from './notifications.service';
 import { NotificationPresenterService } from './services/notification-presenter.service';
@@ -6,6 +7,11 @@ import {
   NotificationEntityType,
   NotificationType,
 } from './types/notification.types';
+
+// Fan-out is best-effort: failures are logged with this prefix instead of thrown.
+const spyOnWarn = () =>
+  jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+afterEach(() => jest.restoreAllMocks());
 
 const id = (value: number) =>
   new Types.ObjectId(value.toString(16).padStart(24, '0'));
@@ -179,30 +185,37 @@ describe('Notification delivery and presentation contracts', () => {
     ['string duplicate code', { code: '11000' }],
     ['null', null],
     ['primitive', 'failure'],
-  ])('propagates %s without emitting', async (_name, failure) => {
-    const f = fixture();
-    f.notifications.create.mockRejectedValue(failure);
-    await expect(f.service.createNotification(input())).rejects.toBe(failure);
-    expect(f.gateway.emitToUser).not.toHaveBeenCalled();
-  });
+  ])(
+    'logs %s instead of throwing, without emitting',
+    async (_name, failure) => {
+      const f = fixture();
+      const warn = spyOnWarn();
+      f.notifications.create.mockRejectedValue(failure);
+      await expect(f.service.createNotification(input())).resolves.toBeNull();
+      expect(warn).toHaveBeenCalledWith(
+        'notification.delivery.failed step=create',
+      );
+      expect(f.gateway.emitToUser).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not undo persistence or emit if presentation fails', async () => {
     const f = fixture([stored({ entityType: 'question', entityId: id(3) })]);
-    const failure = new Error('entity read failed');
-    f.questionQuery.lean.mockRejectedValue(failure);
-    await expect(f.service.createNotification(input())).rejects.toBe(failure);
+    spyOnWarn();
+    f.questionQuery.lean.mockRejectedValue(new Error('entity read failed'));
+    await expect(f.service.createNotification(input())).resolves.toBeNull();
     expect(f.events).toEqual(['persist']);
     expect(f.notifications.create).toHaveBeenCalledTimes(1);
     expect(f.gateway.emitToUser).not.toHaveBeenCalled();
   });
 
-  it('keeps emit failure after the successful persistent write', async () => {
-    const f = fixture(),
-      failure = new Error('socket emit failed');
+  it('keeps the persistent write when the emit fails', async () => {
+    const f = fixture();
+    spyOnWarn();
     f.gateway.emitToUser.mockImplementation(() => {
-      throw failure;
+      throw new Error('socket emit failed');
     });
-    await expect(f.service.createNotification(input())).rejects.toBe(failure);
+    await expect(f.service.createNotification(input())).resolves.toBeNull();
     expect(f.notifications.create).toHaveBeenCalledTimes(1);
     expect(f.gateway.emitToUser).toHaveBeenCalledTimes(1);
   });
@@ -274,12 +287,15 @@ describe('Notification delivery and presentation contracts', () => {
     expect(f.gateway.emitToUser).not.toHaveBeenCalled();
   });
 
-  it('propagates bulk write failure without reads or emits', async () => {
-    const f = fixture(),
-      failure = new Error('bulk failure');
-    f.notifications.bulkWrite.mockRejectedValue(failure);
-    await expect(f.service.createManyNotifications([input()])).rejects.toBe(
-      failure,
+  it('logs a bulk write failure without reads or emits', async () => {
+    const f = fixture();
+    const warn = spyOnWarn();
+    f.notifications.bulkWrite.mockRejectedValue(new Error('bulk failure'));
+    await expect(f.service.createManyNotifications([input()])).resolves.toEqual(
+      [],
+    );
+    expect(warn).toHaveBeenCalledWith(
+      'notification.delivery.failed step=create-many',
     );
     expect(f.notifications.find).not.toHaveBeenCalled();
     expect(f.gateway.emitToUser).not.toHaveBeenCalled();
@@ -290,20 +306,44 @@ describe('Notification delivery and presentation contracts', () => {
     async (boundary) => {
       const f = fixture([stored({ entityType: 'question', entityId: id(3) })]);
       const failure = new Error(`${boundary} failure`);
+      spyOnWarn();
       f.notifications.bulkWrite.mockResolvedValue({
         upsertedIds: { 0: id(10) },
       });
       if (boundary === 'fetch')
         f.notificationQuery.lean.mockRejectedValue(failure);
       else f.questionQuery.lean.mockRejectedValue(failure);
-      await expect(f.service.createManyNotifications([input()])).rejects.toBe(
-        failure,
-      );
+      await expect(
+        f.service.createManyNotifications([input()]),
+      ).resolves.toEqual([]);
       expect(f.notifications.bulkWrite).toHaveBeenCalledTimes(1);
       expect(
         f.notifications.bulkWrite.mock.invocationCallOrder[0],
       ).toBeLessThan(f.notifications.find.mock.invocationCallOrder[0]);
       expect(f.gateway.emitToUser).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [
+      'activeAdminIds',
+      (service: NotificationsService) => service.activeAdminIds(),
+    ],
+    [
+      'recipientsFollowingTags',
+      (service: NotificationsService) =>
+        service.recipientsFollowingTags([id(7).toString()]),
+    ],
+  ])(
+    'returns no recipients and logs when %s cannot read users',
+    async (_name, lookup) => {
+      const f = fixture();
+      const warn = spyOnWarn();
+      f.users.find.mockImplementation(() => {
+        throw new Error('users unavailable');
+      });
+      await expect(lookup(f.service)).resolves.toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
     },
   );
 

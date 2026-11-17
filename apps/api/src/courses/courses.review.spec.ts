@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { LearningService } from './services/courses.service';
+import { LearningService } from './services/learning.service';
 
 describe('LearningService course review submission', () => {
   const tutorId = new Types.ObjectId();

@@ -455,28 +455,4 @@ describe('CommunityService notifications after saving contributions', () => {
       }),
     );
   });
-
-  it('returns the saved answer even when its notification is unavailable', async () => {
-    const { actor, questionId, service, notifications, answer } = setup();
-    notifications.createNotification.mockRejectedValue(
-      new Error('Notification unavailable'),
-    );
-    await expect(
-      service.answer(questionId, actor, { body: 'A useful answer.' }),
-    ).resolves.toBe(answer);
-    expect(notifications.createNotification).toHaveBeenCalledTimes(1);
-  });
-
-  it('returns the saved reply even when its notification is unavailable', async () => {
-    const { actor, service, notifications, answer, comment } = setup();
-    notifications.createNotification.mockRejectedValue(
-      new Error('Notification unavailable'),
-    );
-    await expect(
-      service.comment('answer', String(answer._id), actor, {
-        body: 'A useful reply.',
-      }),
-    ).resolves.toBe(comment);
-    expect(notifications.createNotification).toHaveBeenCalledTimes(1);
-  });
 });

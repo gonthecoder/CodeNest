@@ -19,7 +19,7 @@ import { GlobalExceptionFilter } from '../common/filters/global-exception.filter
 import { CommunityService } from '../community/services/community.service';
 import { CoursePaymentService } from '../courses/services/course-payment.service';
 import { CourseUploadService } from '../courses/services/course-upload.service';
-import { LearningService } from '../courses/services/courses.service';
+import { LearningService } from '../courses/services/learning.service';
 import { CourseStudentReviewsService } from '../courses/services/course-student-reviews.service';
 import { EnrolmentService } from '../courses/services/enrolment.service';
 import { LearningProgressService } from '../courses/services/learning-progress.service';

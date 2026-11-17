@@ -1,11 +1,11 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuthUser } from '../../common';
 import { CourseNotFoundException } from '../../common/exceptions';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/types/notification.types';
-import { Course } from '../schemas/course.schema';
+import { Course, type CourseRecord } from '../schemas/course.schema';
 import { Enrolment } from '../schemas/enrolment.schema';
 import { LessonProgress } from '../schemas/lesson-progress.schema';
 import { summarizeLessonProgress } from '../utils/learning-progress';
@@ -13,8 +13,6 @@ import { PUBLIC_COURSE_PROJECTION } from '../utils/public-course.projection';
 
 @Injectable()
 export class EnrolmentService {
-  private readonly logger = new Logger(EnrolmentService.name);
-
   constructor(
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     @InjectModel(Enrolment.name) private readonly enrolments: Model<Enrolment>,
@@ -23,10 +21,7 @@ export class EnrolmentService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async hasCourseAccess(
-    course: Course & { _id: Types.ObjectId },
-    user: AuthUser,
-  ) {
+  async hasCourseAccess(course: CourseRecord, user: AuthUser) {
     if (course.tutorId.toString() === user.id) return true;
     if (course.accessRevoked) return false;
     return Boolean(
@@ -38,7 +33,7 @@ export class EnrolmentService {
     const [items, progress] = await Promise.all([
       this.enrolments
         .find({ userId: user.id })
-        .populate({
+        .populate<{ courseId: CourseRecord | null }>({
           path: 'courseId',
           // A revoked course populates as null and is skipped below.
           match: { accessRevoked: { $ne: true } },
@@ -52,10 +47,8 @@ export class EnrolmentService {
       this.progress.find({ userId: user.id }),
     ]);
     return items.flatMap((item) => {
-      const course = item.courseId as unknown as Course & {
-        _id: Types.ObjectId;
-      };
-      if (!course?._id) return [];
+      const course = item.courseId;
+      if (!course) return [];
       const lessonIds = course.modules
         .flatMap((module) => module.lessons)
         .map((lesson) => lesson._id?.toString())
@@ -95,20 +88,13 @@ export class EnrolmentService {
       { $setOnInsert: { userId, courseId, source: 'free' } },
       { upsert: true },
     );
-    if (enrolment.upsertedCount === 1) {
-      try {
-        await this.notifyTutorOfEnrolment(
-          courseId.toString(),
-          course.tutorId.toString(),
-          user.id,
-          'free',
-        );
-      } catch {
-        this.logger.warn(
-          'Free course enrolment saved, but notifying the tutor failed.',
-        );
-      }
-    }
+    if (enrolment.upsertedCount === 1)
+      await this.notifyTutorOfEnrolment(
+        courseId.toString(),
+        course.tutorId.toString(),
+        user.id,
+        'free',
+      );
     return { message: 'You are enrolled in this free course.' };
   }
 

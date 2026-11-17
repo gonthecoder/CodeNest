@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { CourseUploadService } from './services/course-upload.service';
-import { LearningService } from './services/courses.service';
+import { LearningService } from './services/learning.service';
 import { EnrolmentService } from './services/enrolment.service';
 
 describe('LearningService course media cleanup', () => {

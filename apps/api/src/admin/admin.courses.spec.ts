@@ -252,24 +252,6 @@ describe('AdminCoursesService', () => {
     expect(notifications.recipientsFollowingTags).not.toHaveBeenCalled();
   });
 
-  it('does not report a failed moderation action after the course was saved', async () => {
-    const course = pendingCourse();
-    courses.findById.mockResolvedValue(course);
-    notifications.recipientsFollowingTags.mockRejectedValueOnce(
-      new Error('notification transport unavailable'),
-    );
-
-    await expect(
-      service.moderate(
-        courseId.toString(),
-        'approve',
-        undefined,
-        adminId.toString(),
-      ),
-    ).resolves.toBe(course);
-    expect(course.status).toBe('published');
-  });
-
   it('hides an approved course from catalogue queries', async () => {
     const course = {
       ...pendingCourse(),

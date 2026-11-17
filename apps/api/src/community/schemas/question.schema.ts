@@ -15,6 +15,7 @@ export class Question {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'Answer' })
   acceptedAnswerId?: Types.ObjectId;
   @Prop({ enum: ['visible', 'hidden'], default: 'visible' }) status!: string;
+  updatedAt!: Date;
 }
 
 export const QuestionSchema = SchemaFactory.createForClass(Question);

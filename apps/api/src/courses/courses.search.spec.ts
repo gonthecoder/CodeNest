@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { LearningService } from './services/courses.service';
+import { LearningService } from './services/learning.service';
 import { PUBLIC_COURSE_PROJECTION } from './utils/public-course.projection';
 
 function setup(titles: string[] = []) {

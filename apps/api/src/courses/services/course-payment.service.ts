@@ -5,7 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, Types, mongo } from 'mongoose';
+import { Connection, Model, Types } from 'mongoose';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { AuthUser } from '../../common';
@@ -31,12 +31,9 @@ import {
   sepayInvoicePattern,
 } from '../utils/sepay-checkout';
 import { EnrolmentService } from './enrolment.service';
+import { isDuplicateKeyError } from '../../common/utils/mongo-errors';
 
 const checkoutOutcome = z.enum(['success', 'cancel', 'error']);
-const isDuplicateIndex = (error: unknown, field: 'checkoutKey' | 'eventId') =>
-  error instanceof mongo.MongoServerError &&
-  error.code === 11000 &&
-  error.keyPattern?.[field] === 1;
 const vndAmount = z.union([
   z.number().int().positive().safe(),
   z
@@ -142,7 +139,7 @@ export class CoursePaymentService {
       )
       .orFail()
       .catch((error: unknown) => {
-        if (!isDuplicateIndex(error, 'checkoutKey')) throw error;
+        if (!isDuplicateKeyError(error, 'checkoutKey')) throw error;
         return this.payments
           .findOne(selector)
           .orFail(new ConflictException('The checkout changed. Try again.'));
@@ -347,7 +344,7 @@ export class CoursePaymentService {
       return { payment, tutorId, duplicate: false };
     });
     const fulfilled = await fulfil.catch(async (error: unknown) => {
-      if (!isDuplicateIndex(error, 'eventId')) throw error;
+      if (!isDuplicateKeyError(error, 'eventId')) throw error;
       const assigned = await this.payments.findOne({ eventId });
       if (!assigned || assigned.sessionId === sessionId) throw error;
       throw this.paymentConflict(sessionId, assigned.sessionId);

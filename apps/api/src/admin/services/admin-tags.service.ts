@@ -7,6 +7,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Tag } from '../../database/schemas/tag.schema';
 import { TagDto, UpdateTagDto } from '../dto/admin.dto';
+import { isDuplicateKeyError } from '../../common/utils/mongo-errors';
 
 @Injectable()
 export class AdminTagsService {
@@ -38,12 +39,7 @@ export class AdminTagsService {
     try {
       return await work();
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        (error as { code?: number }).code === 11000
-      )
+      if (isDuplicateKeyError(error))
         throw new BadRequestException('A tag with this slug already exists.');
       throw error;
     }
