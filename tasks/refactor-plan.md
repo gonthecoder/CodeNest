@@ -261,6 +261,8 @@ Giữ nguyên hành vi. Mỗi khái niệm nghiệp vụ chỉ có **một nơi 
 - [ ] `grep "1024 \* 1024"` không còn trong `features/`.
 **Phụ thuộc:** Task 6, câu hỏi mở 2.
 
+**Kết quả thực tế Task 21 (2026-11-18): không làm.** API build ra CommonJS và chạy bằng `node dist/main`, nên package dùng chung phải có JS khi chạy. Một package chỉ có nguồn TS sẽ không chạy được trên Node 20. Còn nếu kéo nguồn đó vào `tsc` của API thì thư mục output bị đổi thành `dist/apps/api/...`. Cách duy nhất chạy được là một package build ra cả hai định dạng: CJS cho Nest và Jest, ESM cho Vite (kèm cấu hình pre-bundle). Như vậy phải thêm một bước build và thứ tự build giữa các package, chỉ để dùng chung khoảng 5 hằng số. Cả 5 hằng số đó server đều đã validate, nên nếu hai bên lệch nhau thì người dùng chỉ thấy thông báo lỗi kém rõ hơn. Nên làm lại khi web bắt đầu dùng chung kiểu response với API (ví dụ `ProfileOverview`).
+
 ### Checkpoint cuối
 - [ ] `pnpm test`, `pnpm typecheck`, `pnpm build`, `test:integration` và e2e đều pass.
 - [ ] Chạy thử thủ công trên local: đăng nhập, mở khóa học, học một bài, vào trang profile.

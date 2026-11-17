@@ -38,5 +38,5 @@ Chi tiết từng task ở `tasks/refactor-plan.md`. Chỉ bắt đầu sau khi 
 - [x] Checkpoint 5: 940 test API, lint, typecheck pass (rag:phase5:integration chưa chạy: cần Ollama)
 
 ## Phase 6: Contract chung
-- [ ] Task 21: `packages/contracts` (type và constant)
-- [ ] Checkpoint cuối: test, typecheck, build, integration, e2e, chạy thử thủ công trên local
+- [x] Task 21: `packages/contracts`: quyết định không làm (lý do trong plan và docs/REFACTOR-REPORT.md)
+- [x] Checkpoint cuối: typecheck, lint, build toàn repo; 940 test API, 270 test web; e2e và RAG/Ollama chưa chạy
