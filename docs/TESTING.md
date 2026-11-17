@@ -79,6 +79,21 @@ pnpm --filter @codenest/api exec ts-node src/courses/courses.payment-transaction
 
 Set `REFACTOR_TEST_MONGODB_URI` to a loopback `codenest_refactor_test_*` replica-set database. The check creates and drops its own fixture database. A MongoDB validator rejects the enrolment insert to verify rollback. A second attempt verifies that both writes commit before notifications and that the fee split remains 90,000 ₫ for the tutor and 10,000 ₫ for CodeNest. Replaying the SePay IPN fixture leaves one enrolment and one persisted notification per recipient. Provider delivery is covered separately through SePay Sandbox.
 
+## Public course security check
+
+`pnpm --filter @codenest/api test:course-security` starts the real Nest app against a disposable MongoDB replica set and checks that public, profile, enrolment and learning responses never contain transcripts, storage keys or moderation fields, and that revoked courses are closed to enrolled learners.
+
+Start a one-node replica set (needs Docker), run the check, then remove it:
+
+```bash
+docker run -d --name codenest-rs -p 27117:27117 mongo:7 mongod --replSet rs0 --port 27117 --bind_ip_all
+docker exec codenest-rs mongosh --port 27117 --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27117'}]})"
+COURSE_SECURITY_TEST_MONGODB_URI='mongodb://127.0.0.1:27117/codenest_test_course_security?replicaSet=rs0' pnpm --filter @codenest/api test:course-security
+docker rm -f codenest-rs
+```
+
+The script refuses any other URI shape, creates its own random database and drops it at the end. It prints `PASS ...` on success.
+
 ## Local smoke and existing issues
 
 Actual REST API/MongoDB smoke exercised registration/development verification/login/profile/privacy/refresh/logout; catalogue/detail/tutor authoring/review/free enrolment/learning/progress/resume; Q&A/comment/vote/accept/report; quiz publish/load/submit/score; and admin taxonomy/users/tutor decisions/moderation. Actual Socket.IO smoke checked JWT-selected private rooms, delivery matching the stored REST payload, read ownership/read state and unavailable deleted entities.

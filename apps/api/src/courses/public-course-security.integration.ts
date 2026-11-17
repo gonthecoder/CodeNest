@@ -114,7 +114,7 @@ async function verify() {
       name: 'JavaScript',
       slug: 'javascript',
     };
-    const fixture = (status: 'published' | 'hidden') => ({
+    const fixture = (status: 'published' | 'hidden', revoked = false) => ({
       _id: new Types.ObjectId(),
       tutorId: tutor._id,
       title: `Synthetic Security ${status} Course`,
@@ -127,7 +127,7 @@ async function verify() {
       priceCents: 500,
       currency: 'VND',
       platformFeePercent: 8,
-      accessRevoked: false,
+      accessRevoked: revoked,
       submittedAt: now,
       publishedAt: now,
       reviewedAt: now,
@@ -148,13 +148,15 @@ async function verify() {
     });
     const published = fixture('published');
     const hidden = fixture('hidden');
+    const revoked = fixture('hidden', true);
     await Promise.all([
       db.collection('users').insertMany([tutor, learner, outsider]),
       db.collection('tags').insertOne(tag),
-      db.collection('courses').insertMany([published, hidden]),
+      db.collection('courses').insertMany([published, hidden, revoked]),
       db.collection('enrolments').insertMany([
         { userId: learner._id, courseId: published._id, source: 'free' },
         { userId: learner._id, courseId: hidden._id, source: 'paid' },
+        { userId: learner._id, courseId: revoked._id, source: 'paid' },
       ]),
     ]);
     await app.listen(0, '127.0.0.1');
@@ -217,6 +219,7 @@ async function verify() {
     }
 
     const enrollmentRows = rows(await get('/enrolments', 200, learner));
+    // The revoked course is enrolled in the database but must not be listed.
     assert.equal(enrollmentRows.length, 2);
     for (const course of [published, hidden]) {
       const entry = enrollmentRows.find(
@@ -246,12 +249,23 @@ async function verify() {
     assert.equal(lessons[0].description, lessonDescription);
     assert.equal(lessons[0].hasVideo, true);
     assert(!JSON.stringify(learning).includes(storagePath));
+    // Enrolled learners keep access to a hidden course; others get 404.
+    await get(`/courses/${hidden._id}/learn`, 200, learner);
+    await get(`/courses/${hidden._id}/progress`, 200, learner);
     assert.equal(
       hasPrivateCourseData(
-        await get(`/courses/${hidden._id}/learn`, 404, learner),
+        await get(`/courses/${hidden._id}/learn`, 404, outsider),
       ),
       false,
     );
+    // Revoked access ends learning, video and progress for enrolled learners.
+    const revokedLesson = revoked.modules[0].lessons[0]._id;
+    for (const path of [
+      `/courses/${revoked._id}/learn`,
+      `/courses/${revoked._id}/progress`,
+      `/courses/${revoked._id}/lessons/${revokedLesson}/video-url`,
+    ])
+      assert.equal(hasPrivateCourseData(await get(path, 404, learner)), false);
     assert.deepEqual(
       failures,
       [],
