@@ -10,11 +10,18 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { type CourseStatus } from '../../courses/types/course-status';
+import {
+  MODERATION_ACTIONS,
+  type ModerationAction,
+} from '../../courses/domain/course-lifecycle';
+import {
+  COURSE_STATUSES,
+  type CourseStatus,
+} from '../../courses/types/course-status';
 
 export class ListAdminCoursesQueryDto {
   @IsOptional()
-  @IsIn(['draft', 'pending_review', 'published', 'rejected', 'hidden'])
+  @IsIn(COURSE_STATUSES)
   status?: CourseStatus;
   @IsOptional() @IsString() @Length(1, 160) q?: string;
   @IsOptional() @IsMongoId() courseId?: string;
@@ -23,8 +30,8 @@ export class ListAdminCoursesQueryDto {
 }
 
 export class CourseModerationDto {
-  @IsIn(['approve', 'reject', 'hide'])
-  action!: 'approve' | 'reject' | 'hide';
+  @IsIn(MODERATION_ACTIONS)
+  action!: ModerationAction;
   @IsOptional() @IsString() @Length(3, 500) note?: string;
   // Only meaningful with 'hide': also ends access for already enrolled learners.
   @IsOptional() @IsBoolean() revokeAccess?: boolean;

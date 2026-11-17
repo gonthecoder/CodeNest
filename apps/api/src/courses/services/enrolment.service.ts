@@ -21,6 +21,7 @@ export class EnrolmentService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  /** /learn and /video-url: the owner always; an enrolled learner until an admin revokes access. */
   async hasCourseAccess(course: CourseRecord, user: AuthUser) {
     if (course.tutorId.toString() === user.id) return true;
     if (course.accessRevoked) return false;

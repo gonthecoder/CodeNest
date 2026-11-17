@@ -8,13 +8,13 @@ Chi tiết từng task ở `tasks/refactor-plan.md`. Chỉ bắt đầu sau khi 
 - [x] Task 3: type Mongoose (timestamps, `CourseRecord`, populate có type), bỏ `as unknown as`
 - [x] Task 4: đổi tên `courses.service.ts` thành `learning.service.ts`
 - [x] Task 5: notification best-effort tại service, xóa 5 wrapper catch
-- [ ] Checkpoint 1: spec API, typecheck, lint, test:integration pass (xong); commit (chưa)
+- [x] Checkpoint 1: spec API, typecheck, lint, test:integration pass; commit 729f32f
 
 ## Phase 2: Vòng đời khóa học
-- [ ] Task 6: `COURSE_STATUSES` là nguồn duy nhất
-- [ ] Task 7: bảng chuyển trạng thái `course-lifecycle.ts`
-- [ ] Task 8: quy tắc truy cập `canViewCourse` / `canTrackProgress`
-- [ ] Checkpoint 2: spec API, integration, e2e roles-and-learning; review
+- [x] Task 6: `COURSE_STATUSES` là nguồn duy nhất
+- [x] Task 7: bảng chuyển trạng thái `course-lifecycle.ts`
+- [x] Task 8: quy tắc truy cập: không tách, chỉ sửa comment sai (lý do trong plan)
+- [ ] Checkpoint 2: spec API, lint, integration pass (xong); e2e chưa chạy (API .env trỏ Atlas thật); review
 
 ## Phase 3: Tách AuthService
 - [ ] Task 9: `ProfileService`

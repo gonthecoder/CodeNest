@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 import { DIFFICULTIES, Level } from '../../common/types/domain.types';
-import { CourseStatus } from '../types/course-status';
+import { COURSE_STATUSES, type CourseStatus } from '../types/course-status';
 
 @Schema({ _id: true })
 export class Lesson {
@@ -46,7 +46,7 @@ export class Course {
   @Prop({ min: 5, max: 10, default: 10, validate: Number.isInteger })
   platformFeePercent?: number;
   @Prop({
-    enum: ['draft', 'pending_review', 'published', 'rejected', 'hidden'],
+    enum: COURSE_STATUSES,
     default: 'draft',
     index: true,
   })

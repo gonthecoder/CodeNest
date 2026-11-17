@@ -14,6 +14,7 @@ import { NotificationType } from '../../notifications/types/notification.types';
 import { ObjectStorageService } from '../../storage/object-storage.service';
 import { CourseDto } from '../dto/course.dto';
 import { ListCoursesQueryDto } from '../dto/course-query.dto';
+import { submitForReview } from '../domain/course-lifecycle';
 import { Course } from '../schemas/course.schema';
 import { PUBLIC_COURSE_PROJECTION } from '../utils/public-course.projection';
 import { CourseStudentReviewsService } from './course-student-reviews.service';
@@ -190,13 +191,8 @@ export class LearningService {
     const wasPendingReview = course.status === 'pending_review';
     Object.assign(course, dto, { modules, currency: 'VND' });
     const meaningfulUpdate = course.isModified();
-    if (wasPublished && meaningfulUpdate) {
-      course.status = 'pending_review';
-      course.submittedAt = new Date();
-      course.reviewNote = '';
-      course.reviewedAt = undefined;
-      course.reviewedBy = undefined;
-    }
+    // Editing a live course sends it back for review before learners see the change.
+    if (wasPublished && meaningfulUpdate) submitForReview(course);
     const saved = await course.save();
     const savedLessonIds = saved.modules
       .flatMap((module) => module.lessons)
@@ -257,11 +253,7 @@ export class LearningService {
       );
       return course;
     }
-    course.status = 'pending_review';
-    course.submittedAt = new Date();
-    course.reviewNote = '';
-    course.reviewedAt = undefined;
-    course.reviewedBy = undefined;
+    submitForReview(course);
     const saved = await course.save();
     await this.notifyAdminsOfCourseReview(
       id,

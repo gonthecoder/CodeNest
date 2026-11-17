@@ -39,7 +39,8 @@ export class LearningProgressService {
   ) {}
 
   private async accessibleCourse(courseId: string, user: AuthUser) {
-    // Same rule as hasCourseAccess: enrolled learners keep access until an admin revokes it.
+    // Stricter than EnrolmentService.hasCourseAccess: progress is for enrolled learners only,
+    // so an owner's preview never records progress. Revoked → 404, not enrolled → 403.
     const course = await this.courses.findOne({
       _id: courseId,
       accessRevoked: { $ne: true },

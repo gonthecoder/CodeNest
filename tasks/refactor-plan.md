@@ -107,7 +107,8 @@ Giữ nguyên hành vi. Mỗi khái niệm nghiệp vụ chỉ có **một nơi 
 **Acceptance:**
 - [ ] `courses.enrolment-access.spec.ts`, `learning-progress.rbac.spec.ts` và `test:integration` pass.
 - [ ] Spec đơn vị cho cả hai quy tắc.
-**Files:** file domain mới kèm spec, `enrolment.service.ts`, `learning-progress.service.ts`. **Phụ thuộc:** không. Chủ khóa bị 403 ở API tiến độ là cố ý: đó là chế độ preview, web không gọi API này khi `preview: true` (`LearnCoursePage.tsx:54`).
+**Files:** file domain mới kèm spec, `enrolment.service.ts`, `learning-progress.service.ts`. **Phụ thuộc:** không.
+**Kết quả thực tế (2026-11-17): không tách hàm thuần.** Hai quy tắc khác nhau có chủ đích, mỗi quy tắc chỉ 3–4 dòng. Spec đang ghim việc `hasCourseAccess` không query enrolment khi người gọi là chủ khóa, còn `accessibleCourse` cần phân biệt 404 (bị thu hồi) với 403 (chưa enrol). Một hàm trả boolean sẽ làm mất cả hai điều đó. Vì vậy chỉ thay comment "Same rule" sai bằng comment đúng ở cả hai nơi. Chủ khóa bị 403 ở API tiến độ là cố ý: đó là chế độ preview, web không gọi API này khi `preview: true` (`LearnCoursePage.tsx:54`).
 
 ### Checkpoint 2
 - [ ] Toàn bộ spec API, `test:integration` và e2e `roles-and-learning` pass.

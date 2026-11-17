@@ -1,11 +1,14 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, HydratedDocument, Model, Types } from 'mongoose';
 import { User } from '../auth/schemas/user.schema';
 import { CourseNotFoundException } from '../common/exceptions';
 import { Course } from '../courses/schemas/course.schema';
 import { Payment } from '../courses/schemas/payment.schema';
-import { type CourseStatus } from '../courses/types/course-status';
+import {
+  applyModeration,
+  type ModerationAction,
+} from '../courses/domain/course-lifecycle';
 import { confirmedSandboxPayment } from '../courses/utils/sandbox-payment-revenue';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/types/notification.types';
@@ -109,67 +112,30 @@ export class AdminCoursesService {
 
   async moderate(
     id: string,
-    action: 'approve' | 'reject' | 'hide',
+    action: ModerationAction,
     note: string | undefined,
     adminId: string,
     revokeAccess = false,
   ) {
     const course = await this.courses.findById(id);
     if (!course) throw new CourseNotFoundException(id);
-    this.assertTransition(course.status, action);
-
-    const reviewNote = note?.trim() || '';
-    if ((action === 'reject' || action === 'hide') && !reviewNote)
-      throw new BadRequestException(
-        'Explain why the course is being rejected or hidden.',
-      );
-
     const previouslyPublished = Boolean(course.publishedAt);
-    course.status =
-      action === 'approve'
-        ? 'published'
-        : action === 'reject'
-          ? 'rejected'
-          : 'hidden';
-    course.accessRevoked = action === 'hide' && revokeAccess;
-    course.reviewNote = reviewNote;
-    course.reviewedAt = new Date();
-    course.reviewedBy = new Types.ObjectId(adminId);
-    if (action === 'approve' && !course.publishedAt)
-      course.publishedAt = new Date();
+    applyModeration(course, action, { adminId, note, revokeAccess });
     const saved = await course.save();
 
     await Promise.all([
       this.notifyTutorOfDecision(id, saved, action, adminId),
       action === 'approve' &&
-        this.notifyApproval(id, course, saved, previouslyPublished),
+        this.notifyApproval(id, saved, previouslyPublished),
     ]);
 
     return saved;
   }
 
-  private assertTransition(
-    status: CourseStatus,
-    action: 'approve' | 'reject' | 'hide',
-  ) {
-    // Hiding an already hidden course lets an admin escalate to (or lift) a revocation.
-    if (action === 'hide' && status !== 'published' && status !== 'hidden')
-      throw new BadRequestException(
-        'Only a published or hidden course can be hidden.',
-      );
-    if (
-      (action === 'approve' || action === 'reject') &&
-      status !== 'pending_review'
-    )
-      throw new BadRequestException(
-        'Only a course pending review can be approved or rejected.',
-      );
-  }
-
   private notifyTutorOfDecision(
     id: string,
     course: CourseDocument,
-    action: 'approve' | 'reject' | 'hide',
+    action: ModerationAction,
     adminId: string,
   ) {
     const decisions = {
@@ -207,7 +173,6 @@ export class AdminCoursesService {
   private async notifyApproval(
     id: string,
     course: CourseDocument,
-    saved: CourseDocument,
     previouslyPublished: boolean,
   ) {
     const tutorId = course.tutorId.toString();
@@ -216,7 +181,7 @@ export class AdminCoursesService {
         id,
         tutorId,
       );
-      const version = String(saved.get('__v'));
+      const version = String(course.get('__v'));
       await this.notifications.createManyNotifications(
         recipients.map((recipientId) => ({
           recipientId,
