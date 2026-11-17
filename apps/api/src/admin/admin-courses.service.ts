@@ -165,8 +165,11 @@ export class AdminCoursesService {
     status: CourseStatus,
     action: 'approve' | 'reject' | 'hide',
   ) {
-    if (action === 'hide' && status !== 'published')
-      throw new BadRequestException('Only a published course can be hidden.');
+    // Hiding an already hidden course lets an admin escalate to (or lift) a revocation.
+    if (action === 'hide' && status !== 'published' && status !== 'hidden')
+      throw new BadRequestException(
+        'Only a published or hidden course can be hidden.',
+      );
     if (
       (action === 'approve' || action === 'reject') &&
       status !== 'pending_review'

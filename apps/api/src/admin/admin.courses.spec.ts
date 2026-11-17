@@ -321,6 +321,49 @@ describe('AdminCoursesService', () => {
     },
   );
 
+  it.each([
+    { revokeAccess: true, revoked: true },
+    { revokeAccess: undefined, revoked: false },
+  ])(
+    'updates accessRevoked to $revoked when an already hidden course is hidden again with revokeAccess=$revokeAccess',
+    async ({ revokeAccess, revoked }) => {
+      const course = {
+        ...pendingCourse(),
+        status: 'hidden',
+        accessRevoked: !revoked,
+      };
+      courses.findById.mockResolvedValue(course);
+
+      await service.moderate(
+        courseId.toString(),
+        'hide',
+        'Confirmed policy violation',
+        adminId.toString(),
+        revokeAccess,
+      );
+
+      expect(course.status).toBe('hidden');
+      expect(course.accessRevoked).toBe(revoked);
+      expect(course.reviewNote).toBe('Confirmed policy violation');
+    },
+  );
+
+  it.each(['draft', 'pending_review', 'rejected'])(
+    'refuses to hide a %s course',
+    async (status) => {
+      courses.findById.mockResolvedValue({ ...pendingCourse(), status });
+
+      await expect(
+        service.moderate(
+          courseId.toString(),
+          'hide',
+          'Not allowed here',
+          adminId.toString(),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
+
   it('restores access when a revoked course is approved again', async () => {
     const course = { ...pendingCourse(), accessRevoked: true };
     courses.findById.mockResolvedValue(course);

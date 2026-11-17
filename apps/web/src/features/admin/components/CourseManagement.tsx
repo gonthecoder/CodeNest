@@ -25,6 +25,7 @@ type ModerationAction = 'reject' | 'hide';
 type ManagedCourse = Course & {
   platformFeePercent: number;
   platformFeeVnd: number;
+  accessRevoked?: boolean;
 };
 type ManagedCoursesResponse = {
   items: ManagedCourse[];
@@ -66,6 +67,7 @@ export function CourseManagement({ token }: { token: string | null }) {
   const [actionError, setActionError] = useState('');
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [note, setNote] = useState('');
+  const [revokeAccess, setRevokeAccess] = useState(false);
   const [feeCourse, setFeeCourse] = useState<ManagedCourse | null>(null);
   const [feePercent, setFeePercent] = useState(10);
 
@@ -95,6 +97,7 @@ export function CourseManagement({ token }: { token: string | null }) {
     course: Course,
     action: 'approve' | ModerationAction,
     reason?: string,
+    revoke = false,
   ) => {
     setBusy(course._id);
     setMessage('');
@@ -102,7 +105,11 @@ export function CourseManagement({ token }: { token: string | null }) {
     try {
       await request(`/admin/courses/${course._id}`, token, {
         method: 'PATCH',
-        body: JSON.stringify({ action, note: reason }),
+        body: JSON.stringify({
+          action,
+          note: reason,
+          ...(action === 'hide' ? { revokeAccess: revoke } : {}),
+        }),
       });
       await queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
       setMessage(
@@ -110,7 +117,9 @@ export function CourseManagement({ token }: { token: string | null }) {
           ? `${course.title} is now available in the catalogue.`
           : action === 'reject'
             ? `${course.title} was returned to the tutor.`
-            : `${course.title} was hidden from the catalogue.`,
+            : revoke
+              ? `${course.title} was hidden and enrolled learners lost access.`
+              : `${course.title} was hidden from the catalogue.`,
       );
       setConfirmation(null);
       setNote('');
@@ -129,7 +138,12 @@ export function CourseManagement({ token }: { token: string | null }) {
   const submitConfirmation = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (confirmation)
-      void moderate(confirmation.course, confirmation.action, note);
+      void moderate(
+        confirmation.course,
+        confirmation.action,
+        note,
+        revokeAccess,
+      );
   };
 
   const savePlatformFee = async (event: FormEvent<HTMLFormElement>) => {
@@ -282,6 +296,11 @@ export function CourseManagement({ token }: { token: string | null }) {
                       <span className={`status-pill course-${courseStatus}`}>
                         {statusLabels[courseStatus]}
                       </span>
+                      {course.accessRevoked && (
+                        <span className="status-pill course-rejected">
+                          Learner access revoked
+                        </span>
+                      )}
                       <h3>{course.title}</h3>
                       <p>
                         By {course.tutorId.displayName}
@@ -397,10 +416,27 @@ export function CourseManagement({ token }: { token: string | null }) {
                         onClick={() => {
                           setActionError('');
                           setNote('');
+                          setRevokeAccess(false);
                           setConfirmation({ course, action: 'hide' });
                         }}
                       >
                         <EyeOff size={16} aria-hidden="true" /> Hide course
+                      </button>
+                    )}
+                    {courseStatus === 'hidden' && !course.accessRevoked && (
+                      <button
+                        className="button small danger"
+                        type="button"
+                        disabled={Boolean(busy)}
+                        onClick={() => {
+                          setActionError('');
+                          setNote('');
+                          setRevokeAccess(true);
+                          setConfirmation({ course, action: 'hide' });
+                        }}
+                      >
+                        <XCircle size={16} aria-hidden="true" /> Revoke learner
+                        access
                       </button>
                     )}
                   </div>
@@ -446,7 +482,11 @@ export function CourseManagement({ token }: { token: string | null }) {
       <Modal
         open={Boolean(confirmation)}
         title={
-          confirmation?.action === 'reject' ? 'Reject course?' : 'Hide course?'
+          confirmation?.action === 'reject'
+            ? 'Reject course?'
+            : confirmation?.course.status === 'hidden'
+              ? 'Revoke learner access?'
+              : 'Hide course?'
         }
         onClose={() => !busy && setConfirmation(null)}
       >
@@ -458,8 +498,21 @@ export function CourseManagement({ token }: { token: string | null }) {
             <p>
               {confirmation.action === 'reject'
                 ? `Return ${confirmation.course.title} to its tutor for changes.`
-                : `Remove ${confirmation.course.title} from the public catalogue.`}
+                : confirmation.course.status === 'hidden'
+                  ? `Learners who already enrolled in ${confirmation.course.title} will no longer be able to open it.`
+                  : `Remove ${confirmation.course.title} from the public catalogue.`}
             </p>
+            {confirmation.action === 'hide' &&
+              confirmation.course.status !== 'hidden' && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={revokeAccess}
+                    onChange={(event) => setRevokeAccess(event.target.checked)}
+                  />{' '}
+                  Also end access for learners who already enrolled
+                </label>
+              )}
             {actionError && <Alert>{actionError}</Alert>}
             <label>
               Reason
@@ -486,7 +539,9 @@ export function CourseManagement({ token }: { token: string | null }) {
                   ? 'Working…'
                   : confirmation.action === 'reject'
                     ? 'Reject course'
-                    : 'Hide course'}
+                    : confirmation.course.status === 'hidden'
+                      ? 'Revoke access'
+                      : 'Hide course'}
               </button>
             </div>
           </form>
