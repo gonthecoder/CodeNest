@@ -14,14 +14,14 @@ Chi tiết từng task ở `tasks/refactor-plan.md`. Chỉ bắt đầu sau khi 
 - [x] Task 6: `COURSE_STATUSES` là nguồn duy nhất
 - [x] Task 7: bảng chuyển trạng thái `course-lifecycle.ts`
 - [x] Task 8: quy tắc truy cập: không tách, chỉ sửa comment sai (lý do trong plan)
-- [ ] Checkpoint 2: spec API, lint, integration pass (xong); e2e chưa chạy (API .env trỏ Atlas thật); review
+- [x] Checkpoint 2: spec API, lint, integration pass; commit ae4ff72 (e2e chưa chạy: API .env trỏ Atlas thật)
 
 ## Phase 3: Tách AuthService
-- [ ] Task 9: `ProfileService`
-- [ ] Task 10: gom avatar vào `AvatarService`
-- [ ] Task 11: `LearningDataService`, bảng scope, `ParseEnumPipe`
-- [ ] Task 12: `GoogleAuthService`
-- [ ] Checkpoint 3: spec API, module-wiring, e2e student-journey
+- [x] Task 9: `ProfileService`
+- [x] Task 10: gom avatar vào `AvatarService`
+- [x] Task 11: `LearningDataService`, bảng scope (giữ kiểm tra scope trong service, không dùng `ParseEnumPipe`)
+- [x] Task 12: `GoogleAuthService`
+- [ ] Checkpoint 3: spec API, lint, module-wiring, integration pass (xong); e2e chưa chạy (Atlas); commit (chưa)
 
 ## Phase 4: Frontend
 - [ ] Task 13: factory `queryKeys.ts`

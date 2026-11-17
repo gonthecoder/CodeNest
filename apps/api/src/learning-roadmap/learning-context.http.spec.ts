@@ -5,9 +5,12 @@ import { Test } from '@nestjs/testing';
 import type { AddressInfo } from 'node:net';
 import { Types } from 'mongoose';
 import { AssessmentAnalyticsService } from '../assessment/services/assessment-analytics.service';
-import { AuthService } from '../auth/auth.service';
+import { AvatarService } from '../auth/avatar.service';
 import { ProfileController } from '../auth/controllers/profile.controller';
 import { ProfileDto } from '../auth/dto/profile.dto';
+import { LearningDataService } from '../auth/services/learning-data.service';
+import { ProfileOverviewService } from '../auth/services/profile-overview.service';
+import { ProfileService } from '../auth/services/profile.service';
 import { JwtAuthGuard } from '../common';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
 import { LearningProgressService } from '../courses/services/learning-progress.service';
@@ -96,7 +99,10 @@ describe('private learning context and goal HTTP boundaries', () => {
         { provide: getModelToken('Tag'), useValue: { find: jest.fn() } },
         { provide: AssessmentAnalyticsService, useValue: analytics },
         { provide: LearningProgressService, useValue: progress },
-        { provide: AuthService, useValue: auth },
+        { provide: ProfileService, useValue: auth },
+        { provide: ProfileOverviewService, useValue: {} },
+        { provide: AvatarService, useValue: {} },
+        { provide: LearningDataService, useValue: {} },
         { provide: LearningSourcesService, useValue: sources },
       ],
     }).compile();

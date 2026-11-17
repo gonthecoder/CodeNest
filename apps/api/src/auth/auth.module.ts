@@ -11,7 +11,10 @@ import { AuthController } from './controllers/auth.controller';
 import { ProfileController } from './controllers/profile.controller';
 import { TutorProfileController } from './controllers/tutor-profile.controller';
 import { UserProfileController } from './controllers/user-profile.controller';
+import { GoogleAuthService } from './services/google-auth.service';
+import { LearningDataService } from './services/learning-data.service';
 import { ProfileOverviewService } from './services/profile-overview.service';
+import { ProfileService } from './services/profile.service';
 
 @Module({
   imports: [
@@ -28,7 +31,14 @@ import { ProfileOverviewService } from './services/profile-overview.service';
     TutorProfileController,
     UserProfileController,
   ],
-  providers: [AuthService, AvatarService, ProfileOverviewService],
+  providers: [
+    AuthService,
+    GoogleAuthService,
+    ProfileService,
+    AvatarService,
+    LearningDataService,
+    ProfileOverviewService,
+  ],
   exports: [AuthService],
 })
 export class AuthModule {}

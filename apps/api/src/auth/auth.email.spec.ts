@@ -7,7 +7,6 @@ import {
 } from '../common/exceptions';
 import { DIFFICULTIES } from '../common/types/domain.types';
 import { AuthService } from './auth.service';
-import { ProfileOverviewService } from './services/profile-overview.service';
 
 const serviceWith = (overrides: Record<string, unknown> = {}) => {
   const dependencies = {
@@ -49,30 +48,10 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
     service: new AuthService(
       dependencies.users as never,
       dependencies.refreshSessions as never,
-      dependencies.tags as never,
-      dependencies.progress as never,
-      dependencies.attempts as never,
-      dependencies.courses as never,
       dependencies.jwt as never,
       dependencies.storage as never,
       dependencies.email as never,
       dependencies.notifications as never,
-      dependencies.courseProgress as never,
-      new ProfileOverviewService(
-        dependencies.users as never,
-        dependencies.tags as never,
-        dependencies.progress as never,
-        {} as never,
-        dependencies.enrolments as never,
-        dependencies.questions as never,
-        dependencies.answers as never,
-        dependencies.courseProgress as never,
-      ),
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
     ),
   };
 };

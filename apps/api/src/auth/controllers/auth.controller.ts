@@ -13,6 +13,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from '../auth.service';
+import { GoogleAuthService } from '../services/google-auth.service';
 import {
   EmailDto,
   GoogleStartDto,
@@ -22,12 +23,13 @@ import {
   VerifyEmailDto,
 } from '../dto/authentication.dto';
 
-
-
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly googleAuth: GoogleAuthService,
+  ) {}
   @Get('capabilities') capabilities() {
     return this.auth.capabilities();
   }
@@ -81,7 +83,7 @@ export class AuthController {
     @Query() query: GoogleStartDto,
     @Res() response: Response,
   ) {
-    return this.auth.googleStart(
+    return this.googleAuth.googleStart(
       response,
       query.requestedRole,
       query.skillLevel,
@@ -94,6 +96,12 @@ export class AuthController {
     @Req() request: Request,
     @Res() response: Response,
   ) {
-    return this.auth.googleCallback(code, state, error, request, response);
+    return this.googleAuth.googleCallback(
+      code,
+      state,
+      error,
+      request,
+      response,
+    );
   }
 }

@@ -152,6 +152,11 @@ Giữ nguyên hành vi. Mỗi khái niệm nghiệp vụ chỉ có **một nơi 
 - [ ] `auth.service.ts` dưới 400 dòng và inject tối đa 8 dependency.
 **Files:** service mới, `auth.service.ts`, `auth.controller.ts`, `auth.module.ts`. **Phụ thuộc:** Task 11.
 
+**Kết quả thực tế Phase 3 (2026-11-17):**
+- `auth.service.ts` giảm từ 851 xuống 363 dòng, và từ 17 dependency xuống 6. Bốn service mới: `ProfileService`, `LearningDataService` và `GoogleAuthService` (cả ba trong `auth/services/`), cùng `AvatarService` (đã gom đủ 3 thao tác avatar). `toPublicUser` nằm ở `auth/public-user.ts`; `authCookieOptions` là hàm export dùng chung với Google.
+- Task 11: vẫn giữ một dòng kiểm tra scope trong service, cùng thông báo lỗi cũ, thay vì dùng `ParseEnumPipe`. Lý do: pipe đổi thông báo lỗi, và cần một object enum giả chỉ để dựng nó.
+- Thân các method được chép nguyên văn từ file cũ. Spec chỉ phải sửa fixture và chỗ gọi method, không sửa kỳ vọng nào.
+
 ### Checkpoint 3
 - [ ] Toàn bộ spec API pass, `module-wiring.spec.ts` pass.
 - [ ] E2E `student-journey` (đăng ký, đăng nhập, profile) pass.

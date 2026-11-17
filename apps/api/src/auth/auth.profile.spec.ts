@@ -1,5 +1,6 @@
 import { PUBLIC_COURSE_PROJECTION } from '../courses/utils/public-course.projection';
-import { AuthService } from './auth.service';
+import { LearningDataService } from './services/learning-data.service';
+import { ProfileService } from './services/profile.service';
 import { ProfileOverviewService } from './services/profile-overview.service';
 
 const query = <T>(value: T) => ({
@@ -14,7 +15,6 @@ describe('AuthService profile data', () => {
     findByIdAndUpdate: jest.fn(),
     findOne: jest.fn(),
   };
-  const refreshSessions = {};
   const tags = { countDocuments: jest.fn() };
   const progress = { deleteMany: jest.fn() };
   const attempts = { deleteMany: jest.fn() };
@@ -24,9 +24,7 @@ describe('AuthService profile data', () => {
   const enrolments = {};
   const questions = {};
   const answers = {};
-  const jwt = {};
   const storage = { signedGet: jest.fn() };
-  const email = { configured: false };
   const notifications = {
     clearAssessmentResults: jest.fn().mockResolvedValue(undefined),
     notifyChanged: jest.fn(),
@@ -41,18 +39,11 @@ describe('AuthService profile data', () => {
     ),
   };
 
-  const service = new AuthService(
+  const service = new ProfileService(
     users as never,
-    refreshSessions as never,
     tags as never,
-    progress as never,
-    attempts as never,
     courses as never,
-    jwt as never,
     storage as never,
-    email as never,
-    notifications as never,
-    courseProgress as never,
     new ProfileOverviewService(
       users as never,
       tags as never,
@@ -63,11 +54,18 @@ describe('AuthService profile data', () => {
       answers as never,
       courseProgress as never,
     ),
+  );
+  const learningData = new LearningDataService(
+    users as never,
+    progress as never,
+    courseProgress as never,
+    attempts as never,
+    comprehensiveAttempts as never,
+    certificates as never,
     learningRoadmaps as never,
     learningMessages as never,
     connection as never,
-    comprehensiveAttempts as never,
-    certificates as never,
+    notifications as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -76,9 +74,7 @@ describe('AuthService profile data', () => {
     progress.deleteMany.mockResolvedValue({ deletedCount: 3 });
     courseProgress.deleteMany.mockResolvedValue({ deletedCount: 1 });
 
-    await expect(
-      service.clearLearningData('student-1', 'progress'),
-    ).resolves.toEqual({
+    await expect(learningData.clear('student-1', 'progress')).resolves.toEqual({
       message: 'Course progress reset. Your enrolments are unchanged.',
     });
 
@@ -120,7 +116,7 @@ describe('AuthService profile data', () => {
     attempts.deleteMany.mockResolvedValue({ deletedCount: 2 });
     users.findByIdAndUpdate.mockResolvedValue({});
 
-    await service.clearLearningData('student-1', 'all');
+    await learningData.clear('student-1', 'all');
 
     expect(progress.deleteMany).toHaveBeenCalled();
     expect(attempts.deleteMany).toHaveBeenCalled();
@@ -156,8 +152,10 @@ describe('AuthService profile data', () => {
       await work(session);
       order.push('commit');
     });
-    notifications.notifyChanged.mockImplementationOnce(() => order.push('hint'));
-    await service.clearLearningData('student-1', 'assessments');
+    notifications.notifyChanged.mockImplementationOnce(() =>
+      order.push('hint'),
+    );
+    await learningData.clear('student-1', 'assessments');
     expect(order).toEqual(['commit', 'hint']);
     expect(attempts.deleteMany).toHaveBeenCalledWith(
       {
@@ -192,14 +190,14 @@ describe('AuthService profile data', () => {
     async (_name, model) => {
       model.deleteMany.mockRejectedValueOnce(new Error('database unavailable'));
       await expect(
-        service.clearLearningData('student-1', 'assessments'),
+        learningData.clear('student-1', 'assessments'),
       ).rejects.toThrow('database unavailable');
       expect(notifications.notifyChanged).not.toHaveBeenCalled();
     },
   );
 
   it('clears the goal and followed subjects without removing progress or assessments', async () => {
-    await service.clearLearningData('student-1', 'subjects');
+    await learningData.clear('student-1', 'subjects');
     expect(users.findByIdAndUpdate).toHaveBeenCalledWith(
       'student-1',
       {

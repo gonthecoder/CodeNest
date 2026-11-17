@@ -8,8 +8,8 @@ import { Types } from 'mongoose';
 import type { AddressInfo } from 'node:net';
 import { InvalidRefreshSessionException } from '../common/exceptions';
 import { AuthService } from './auth.service';
+import { GoogleAuthService } from './services/google-auth.service';
 import { AuthController } from './controllers/auth.controller';
-import { ProfileOverviewService } from './services/profile-overview.service';
 
 const serviceWith = (overrides: Record<string, unknown> = {}) => {
   const dependencies = {
@@ -34,35 +34,21 @@ const serviceWith = (overrides: Record<string, unknown> = {}) => {
     courseProgress: {},
     ...overrides,
   };
+  const auth = new AuthService(
+    dependencies.users as never,
+    dependencies.refreshSessions as never,
+    dependencies.jwt as never,
+    dependencies.storage as never,
+    dependencies.email as never,
+    dependencies.notifications as never,
+  );
   return {
     dependencies,
-    service: new AuthService(
+    service: auth,
+    google: new GoogleAuthService(
       dependencies.users as never,
-      dependencies.refreshSessions as never,
-      dependencies.tags as never,
-      dependencies.progress as never,
-      dependencies.attempts as never,
-      dependencies.courses as never,
       dependencies.jwt as never,
-      dependencies.storage as never,
-      dependencies.email as never,
-      dependencies.notifications as never,
-      dependencies.courseProgress as never,
-      new ProfileOverviewService(
-        dependencies.users as never,
-        dependencies.tags as never,
-        dependencies.progress as never,
-        {} as never,
-        dependencies.enrolments as never,
-        dependencies.questions as never,
-        dependencies.answers as never,
-        dependencies.courseProgress as never,
-      ),
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
+      auth,
     ),
   };
 };
@@ -149,7 +135,7 @@ describe('AuthService security', () => {
 
   it('signs the Google role, level, state, and nonce into a short-lived transaction', async () => {
     const jwt = { sign: jest.fn().mockReturnValue('signed-transaction') };
-    const { service } = serviceWith({ jwt });
+    const { google: service } = serviceWith({ jwt });
     const response = { cookie: jest.fn(), redirect: jest.fn() };
 
     await service.googleStart(response as never, 'tutor', 'advanced');
@@ -184,7 +170,8 @@ describe('AuthService security', () => {
     const module = await Test.createTestingModule({
       controllers: [AuthController],
       providers: [
-        { provide: AuthService, useValue: { googleStart, register } },
+        { provide: AuthService, useValue: { register } },
+        { provide: GoogleAuthService, useValue: { googleStart } },
       ],
     }).compile();
     const app = module.createNestApplication();
@@ -241,7 +228,7 @@ describe('AuthService security', () => {
   });
 
   it('redirects safely when a verified Google token has the wrong nonce', async () => {
-    const { service } = serviceWith({
+    const { google: service } = serviceWith({
       jwt: {
         sign: jest.fn(),
         verify: jest.fn().mockReturnValue({
@@ -286,7 +273,7 @@ describe('AuthService security', () => {
   });
 
   it('rejects transactions with an unsupported skill level before token exchange', async () => {
-    const { service } = serviceWith({
+    const { google: service } = serviceWith({
       jwt: {
         verify: jest.fn().mockReturnValue({
           type: 'google-oauth',
@@ -315,7 +302,7 @@ describe('AuthService security', () => {
   });
 
   it('rejects a Google identity whose email is not verified', async () => {
-    const { service } = serviceWith({
+    const { google: service } = serviceWith({
       jwt: {
         verify: jest.fn().mockReturnValue({
           type: 'google-oauth',
@@ -381,12 +368,16 @@ describe('AuthService security', () => {
         sendVerification: jest.fn().mockResolvedValue({ status: 'sent' }),
       };
       const jwt = new JwtService({ secret: 'google-transaction-test-secret' });
-      const { service } = serviceWith({ users, jwt, email });
+      const { google: service, service: auth } = serviceWith({
+        users,
+        jwt,
+        email,
+      });
       const start = { cookie: jest.fn(), redirect: jest.fn() };
       await service.googleStart(start as never, 'tutor', skillLevel);
       const providerUrl = new URL(start.redirect.mock.calls[0][0]);
       const createSession = jest
-        .spyOn(service, 'createSession')
+        .spyOn(auth, 'createSession')
         .mockResolvedValue({ accessToken: 'access', user: {} as never });
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -467,7 +458,7 @@ describe('AuthService security', () => {
         findOneAndUpdate: jest.fn().mockResolvedValue(linkedTutor),
         create: jest.fn(),
       };
-      const { service } = serviceWith({
+      const { google: service, service: auth } = serviceWith({
         users,
         jwt: {
           verify: jest.fn().mockReturnValue({
@@ -480,7 +471,7 @@ describe('AuthService security', () => {
         },
       });
       const createSession = jest
-        .spyOn(service, 'createSession')
+        .spyOn(auth, 'createSession')
         .mockResolvedValue({ accessToken: 'access', user: {} as never });
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -541,7 +532,7 @@ describe('AuthService security', () => {
       configured: true,
       sendVerification: jest.fn().mockResolvedValue({ status: 'sent' }),
     };
-    const { service } = serviceWith({
+    const { google: service, service: auth } = serviceWith({
       users,
       email,
       jwt: {
@@ -554,7 +545,7 @@ describe('AuthService security', () => {
         }),
       },
     });
-    const createSession = jest.spyOn(service, 'createSession');
+    const createSession = jest.spyOn(auth, 'createSession');
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ id_token: 'signed-token' }),
@@ -609,7 +600,7 @@ describe('AuthService security', () => {
         .mockResolvedValueOnce(null),
       create: jest.fn().mockResolvedValue(user),
     };
-    const { service } = serviceWith({
+    const { google: service, service: auth } = serviceWith({
       users,
       email: {
         configured: true,
@@ -625,7 +616,7 @@ describe('AuthService security', () => {
         }),
       },
     });
-    const createSession = jest.spyOn(service, 'createSession');
+    const createSession = jest.spyOn(auth, 'createSession');
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ id_token: 'signed-token' }),
@@ -669,7 +660,7 @@ describe('AuthService security', () => {
           deactivated,
         }),
       };
-      const { service } = serviceWith({
+      const { google: service } = serviceWith({
         users,
         jwt: {
           verify: jest.fn().mockReturnValue({
@@ -709,7 +700,7 @@ describe('AuthService security', () => {
   );
 
   it('maps cancelled Google consent to a safe frontend error', async () => {
-    const { service } = serviceWith();
+    const { google: service } = serviceWith();
     const response = { clearCookie: jest.fn(), redirect: jest.fn() };
 
     await service.googleCallback(
@@ -741,7 +732,7 @@ describe('AuthService security', () => {
         .mockResolvedValueOnce(racedUser),
       create: jest.fn().mockRejectedValue({ code: 11000 }),
     };
-    const { service } = serviceWith({ users });
+    const { google: service } = serviceWith({ users });
     const resolveGoogleUser = (
       service as unknown as {
         resolveGoogleUser: (input: {
