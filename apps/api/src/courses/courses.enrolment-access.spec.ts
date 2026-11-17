@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { CourseUploadService } from './services/course-upload.service';
 import { LearningService } from './services/courses.service';
@@ -264,27 +265,53 @@ describe('Course enrolment and access contracts', () => {
     },
   );
 
-  it('preserves an enrolment when its notification fails and propagates that failure', async () => {
+  it('returns success and keeps course access when notifying the tutor fails', async () => {
     const f = fixture();
-    const error = new Error('notification failed');
-    f.notifications.createNotification.mockRejectedValue(error);
-    await expect(
-      f.enrolmentService.enrolFree(courseId.toString(), user),
-    ).rejects.toBe(error);
-    expect(f.enrolments.updateOne).toHaveBeenCalledTimes(1);
-    expect(f.enrolments.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
-      f.notifications.createNotification.mock.invocationCallOrder[0],
-    );
-    expect(f.notifications.createNotification).toHaveBeenCalledWith({
-      recipientId: tutorId.toString(),
-      actorId: learnerId.toString(),
-      type: 'COURSE_ENROLLED',
-      title: 'A learner enrolled in your course',
-      entityType: 'course',
-      entityId: courseId.toString(),
-      metadata: { source: 'free' },
-      dedupeKey: `course-enrolled:${courseId}:${learnerId}`,
+    let enrolled = false;
+    f.enrolments.updateOne.mockImplementation(async () => {
+      const upsertedCount = enrolled ? 0 : 1;
+      enrolled = true;
+      return { upsertedCount };
     });
+    f.enrolments.exists.mockImplementation(async () => enrolled);
+    f.notifications.createNotification.mockRejectedValue(
+      new Error('Private notification failure details'),
+    );
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    try {
+      await expect(
+        f.enrolmentService.enrolFree(courseId.toString(), user),
+      ).resolves.toEqual({ message: 'You are enrolled in this free course.' });
+      await expect(
+        f.service.learningCourse(courseId.toString(), user),
+      ).resolves.toEqual({
+        course: f.course,
+        preview: false,
+      });
+      await expect(
+        f.enrolmentService.enrolFree(courseId.toString(), user),
+      ).resolves.toEqual({ message: 'You are enrolled in this free course.' });
+      expect(f.enrolments.updateOne.mock.invocationCallOrder[0]).toBeLessThan(
+        f.notifications.createNotification.mock.invocationCallOrder[0],
+      );
+      expect(f.notifications.createNotification).toHaveBeenCalledTimes(1);
+      expect(f.notifications.createNotification).toHaveBeenCalledWith({
+        recipientId: tutorId.toString(),
+        actorId: learnerId.toString(),
+        type: 'COURSE_ENROLLED',
+        title: 'A learner enrolled in your course',
+        entityType: 'course',
+        entityId: courseId.toString(),
+        metadata: { source: 'free' },
+        dedupeKey: `course-enrolled:${courseId}:${learnerId}`,
+      });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        'Free course enrolment saved, but notifying the tutor failed.',
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('does not notify after a persistence failure', async () => {

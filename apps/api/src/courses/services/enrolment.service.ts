@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AuthUser } from '../../common';
@@ -12,6 +12,8 @@ import { summarizeLessonProgress } from '../utils/learning-progress';
 
 @Injectable()
 export class EnrolmentService {
+  private readonly logger = new Logger(EnrolmentService.name);
+
   constructor(
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     @InjectModel(Enrolment.name) private readonly enrolments: Model<Enrolment>,
@@ -88,13 +90,20 @@ export class EnrolmentService {
       { $setOnInsert: { userId, courseId, source: 'free' } },
       { upsert: true },
     );
-    if (enrolment.upsertedCount === 1)
-      await this.notifyTutorOfEnrolment(
-        courseId.toString(),
-        course.tutorId.toString(),
-        user.id,
-        'free',
-      );
+    if (enrolment.upsertedCount === 1) {
+      try {
+        await this.notifyTutorOfEnrolment(
+          courseId.toString(),
+          course.tutorId.toString(),
+          user.id,
+          'free',
+        );
+      } catch {
+        this.logger.warn(
+          'Free course enrolment saved, but notifying the tutor failed.',
+        );
+      }
+    }
     return { message: 'You are enrolled in this free course.' };
   }
 

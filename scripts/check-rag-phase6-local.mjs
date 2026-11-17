@@ -113,7 +113,7 @@ const cases = [
     followed: ['javascript', 'react'],
     attempts: [{ javascript: 25, react: 15 }, { javascript: 30 }],
     rationale:
-      'Beginner evidence is low across both topics. The basic JavaScript course must be retrievable.',
+      'Beginner evidence is low across both topics. The JavaScript foundation should lead the roadmap when both courses are selected.',
   },
   byId('testing-strong'),
   {
@@ -317,6 +317,12 @@ try {
               ids.includes(courseIds[testCase.primary]),
               'Primary course must be selected.',
             );
+            if (testCase.id === 'beginner-several-weak-topics')
+              assert.equal(
+                ids[0],
+                courseIds[testCase.primary],
+                'The applicable beginner foundation must lead this roadmap.',
+              );
             assert(
               row.answer.courses.every(
                 ({ courseId, reason }) =>

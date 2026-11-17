@@ -221,14 +221,19 @@ export function CourseCard({
 
 export function CourseDetailPage() {
   const { id = '' } = useParams();
-  const { token, user, loading: authLoading } = useAuth();
+  const { token, user, loading: authLoading, captureSession } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{
     message: string;
     tone: 'success' | 'error';
+    sessionCurrent: () => boolean;
   } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<{
+    sessionCurrent: () => boolean;
+  } | null>(null);
+  const busy = pending?.sessionCurrent() ?? false;
+  const visibleFeedback = feedback?.sessionCurrent() ? feedback : null;
   const {
     data: course,
     isLoading,
@@ -254,7 +259,9 @@ export function CourseDetailPage() {
       return;
     }
     if (!course) return;
-    setBusy(true);
+    const sessionCurrent =
+      course.priceVnd === 0 ? captureSession() : () => true;
+    setPending({ sessionCurrent });
     setFeedback(null);
     try {
       if (course.priceVnd === 0) {
@@ -263,13 +270,19 @@ export function CourseDetailPage() {
           token,
           { method: 'POST' },
         );
+        if (!sessionCurrent()) return;
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
           queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
           queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
           queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
         ]);
-        setFeedback({ message: result.message, tone: 'success' });
+        if (sessionCurrent())
+          setFeedback({
+            message: result.message,
+            tone: 'success',
+            sessionCurrent,
+          });
       } else {
         const result = await request<{
           sessionId?: string;
@@ -288,15 +301,21 @@ export function CourseDetailPage() {
           setFeedback({
             message: result.message,
             tone: 'success',
+            sessionCurrent,
           });
         } else {
           throw new Error('The payment gateway could not start checkout.');
         }
       }
     } catch (caught) {
-      setFeedback({ message: errorText(caught), tone: 'error' });
+      if (sessionCurrent())
+        setFeedback({
+          message: errorText(caught),
+          tone: 'error',
+          sessionCurrent,
+        });
     } finally {
-      setBusy(false);
+      if (sessionCurrent()) setPending(null);
     }
   };
 
@@ -351,8 +370,8 @@ export function CourseDetailPage() {
             )}
           </p>
           <Toast
-            message={feedback?.message || ''}
-            tone={feedback?.tone || 'success'}
+            message={visibleFeedback?.message || ''}
+            tone={visibleFeedback?.tone || 'success'}
             onDismiss={() => setFeedback(null)}
           />
           {authLoading || (user && progressLoading) ? (

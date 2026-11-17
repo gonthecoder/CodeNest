@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -9,7 +16,9 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MyLearningProgress } from '../../types/models';
 import { CourseDetailPage, CoursesPage } from './CoursePages';
+import { LearningCourses } from './LearningCourses';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -27,6 +36,11 @@ vi.mock('../../auth', () => ({
     token: 'access-token',
     user: { id: mocks.userId, displayName: 'Learner', role: mocks.role },
     loading: false,
+    captureSession: () => {
+      const owner = mocks.userId;
+      const role = mocks.role;
+      return () => mocks.userId === owner && mocks.role === role;
+    },
   }),
 }));
 vi.mock('socket.io-client', () => ({
@@ -54,16 +68,19 @@ function renderCourse() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  const page = () => (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/courses/course-1']}>
         <Routes>
           <Route path="/courses/:id" element={<CourseDetailPage />} />
+          <Route path="/learning" element={<LearningCourses />} />
           <Route path="/checkout/success" element={<CheckoutRoute />} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(page());
+  return { refresh: () => view.rerender(page()) };
 }
 
 function CatalogueHistory() {
@@ -130,7 +147,34 @@ describe('Course pages', () => {
     });
   });
 
-  it('shows successful enrolment as a green success toast', async () => {
+  it('shows a successful free enrolment on the course and in My Learning', async () => {
+    const progress: MyLearningProgress = {
+      courseId: course._id,
+      title: course.title,
+      summary: course.summary,
+      difficulty: course.difficulty,
+      source: 'free',
+      status: 'NOT_STARTED',
+      progressPercentage: 0,
+      totalLessons: 1,
+      completedLessons: [],
+      completedLessonsCount: 0,
+      currentLessonId: null,
+      currentLessonTitle: null,
+      lastAccessedAt: null,
+      startedAt: null,
+      completedAt: null,
+      enrolledAt: null,
+      thumbnail: null,
+    };
+    let enrolled = false;
+    const fallback = mocks.request.getMockImplementation();
+    mocks.request.mockImplementation((path: string, ...args: unknown[]) => {
+      if (path === '/me/learning-progress')
+        return Promise.resolve(enrolled ? [progress] : []);
+      if (path === '/courses/course-1/enrol') enrolled = true;
+      return fallback?.(path, ...args);
+    });
     const user = userEvent.setup();
     renderCourse();
 
@@ -141,7 +185,59 @@ describe('Course pages', () => {
     const toast = await screen.findByRole('status');
     expect(toast).toHaveClass('feedback-toast', 'success');
     expect(toast).toHaveTextContent('You are enrolled in this free course.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /enrol free/i })).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Start learning' }),
+    ).toHaveAttribute('href', '/courses/course-1/learn');
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/courses/course-1/enrol',
+      'access-token',
+      { method: 'POST' },
+    );
+
+    await user.click(screen.getByRole('link', { name: 'My learning' }));
+    const courses = await screen.findByRole('region', { name: 'Your courses' });
+    expect(
+      within(courses).getByRole('heading', { name: course.title }),
+    ).toBeVisible();
+    expect(within(courses).getByText('free enrolment')).toBeVisible();
   });
+
+  it.each(['pending', 'settled'] as const)(
+    'hides the previous learner’s %s free enrolment after an account switch',
+    async (state) => {
+      const result = { message: 'You are enrolled in this free course.' };
+      let resolve!: (value: typeof result) => void;
+      const enrolment = new Promise<typeof result>((finish) => {
+        resolve = finish;
+      });
+      const fallback = mocks.request.getMockImplementation();
+      mocks.request.mockImplementation((path: string, ...args: unknown[]) =>
+        path === '/courses/course-1/enrol'
+          ? enrolment
+          : fallback?.(path, ...args),
+      );
+      const view = renderCourse();
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Enrol free' }),
+      );
+      if (state === 'settled') {
+        resolve(result);
+        expect(await screen.findByRole('status')).toHaveTextContent(
+          result.message,
+        );
+      }
+
+      mocks.userId = 'student-2';
+      view.refresh();
+      expect(
+        await screen.findByRole('button', { name: 'Enrol free' }),
+      ).toBeEnabled();
+      if (state === 'pending') await act(async () => resolve(result));
+      expect(screen.queryByText(result.message)).not.toBeInTheDocument();
+    },
+  );
 
   it('opens the existing checkout by invoice without sending a price to CodeNest', async () => {
     const sessionId = 'CN-existing-invoice';

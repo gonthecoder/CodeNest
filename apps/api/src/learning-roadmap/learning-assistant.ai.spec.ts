@@ -357,6 +357,213 @@ describe('learning assistant output boundary', () => {
       status: 'COMPLETED',
     });
   });
+
+  describe('roadmap ordering', () => {
+    const javascript = { id: 'js', name: 'JavaScript', slug: 'javascript' };
+    const react = { id: 'react', name: 'React', slug: 'react' };
+    const testing = { id: 'testing', name: 'Testing', slug: 'testing' };
+    const approved = (
+      id: string,
+      title: string,
+      difficulty: LearningSource['difficulty'],
+      tags: LearningSource['tags'],
+      matchedQueryTagIds = tags.map(({ id }) => id),
+    ): LearningSource => {
+      const courseId = id.repeat(24);
+      return {
+        ...source,
+        courseId,
+        sourceId: `course:${courseId}:aaaaaaaaaaaa`,
+        title,
+        description: `The published course covers ${title}.`,
+        difficulty,
+        tags,
+        rankingEvidence: {
+          assessmentWindow: 'ALL_TIME',
+          assessedTopics: [],
+          followedTagIds: [],
+          difficultyFit: 0,
+          matchedQueryTagIds,
+          progress: null,
+        },
+      };
+    };
+    const foundation = approved('2', 'JavaScript Foundations', 'beginner', [
+      javascript,
+    ]);
+    const interfaces = approved('3', 'React Interfaces', 'intermediate', [
+      javascript,
+      react,
+    ]);
+    const testingCourse = approved('4', 'Testing Fundamentals', 'beginner', [
+      testing,
+    ]);
+    const topic = (
+      tag: typeof javascript,
+      averageScore: number,
+      attemptCount: number,
+    ) => ({
+      tag: { _id: tag.id, name: tag.name, slug: tag.slug },
+      followed: true,
+      performance: {
+        averageScore,
+        latestScore: averageScore,
+        bestScore: averageScore,
+        attemptCount,
+        trend: 'INSUFFICIENT_DATA' as const,
+      },
+    });
+    const beginner: LearnerContext = {
+      ...fixtureContext,
+      goal: 'Learn JavaScript and React interfaces',
+      assessment: {
+        evidenceWindow: 'ALL_TIME',
+        averageScore: 25,
+        attemptCount: 2,
+      },
+      topics: [topic(javascript, 28, 2), topic(react, 15, 1)],
+    };
+    const draft = async (
+      context: LearnerContext,
+      chosen: LearningSource[],
+      candidates = chosen,
+    ) => {
+      const generate = jest.fn().mockResolvedValue({
+        courses: chosen.map(({ courseId, sourceId }) => ({
+          courseId,
+          sourceId,
+        })),
+      });
+      const ai = new LearningAssistantAi({
+        generate,
+      } as unknown as RagProvider);
+      return ai.compose(context, candidates, [], 'Create my roadmap.', true);
+    };
+
+    it('prioritizes a goal-matched foundation for a repeatedly weak shared topic', async () => {
+      const result = await draft(beginner, [interfaces, foundation]);
+      expect(result.courses.map(({ courseId }) => courseId)).toEqual([
+        foundation.courseId,
+        interfaces.courseId,
+      ]);
+    });
+
+    it('preserves the selected order when JavaScript is strong or the only low score is from one attempt', async () => {
+      for (const javascriptEvidence of [
+        topic(javascript, 85, 3),
+        topic(javascript, 25, 1),
+      ]) {
+        const result = await draft(
+          { ...beginner, topics: [javascriptEvidence, topic(react, 16, 3)] },
+          [interfaces, foundation],
+        );
+        expect(result.courses.map(({ courseId }) => courseId)).toEqual([
+          interfaces.courseId,
+          foundation.courseId,
+        ]);
+      }
+    });
+
+    it('preserves the related Node.js choice for Intermediate evidence', async () => {
+      const result = await draft(
+        {
+          ...beginner,
+          goal: 'Build REST APIs with Node.js',
+          declaredLevel: 'intermediate',
+          topics: [
+            topic(javascript, 28, 2),
+            topic({ id: 'node', name: 'Node.js', slug: 'nodejs' }, 36, 3),
+          ],
+        },
+        [{ ...source, tags: [javascript] }, foundation],
+      );
+      expect(result.courses[0].courseId).toBe(courseId);
+    });
+
+    it('preserves the testing goal and does not promote JavaScript without a goal match', async () => {
+      const foundationWithoutGoalMatch = approved(
+        '2',
+        'JavaScript Foundations',
+        'beginner',
+        [javascript],
+        [],
+      );
+      const result = await draft(
+        {
+          ...beginner,
+          goal: 'Learn testing',
+          topics: [...beginner.topics, topic(testing, 32, 2)],
+        },
+        [testingCourse, interfaces, foundationWithoutGoalMatch],
+      );
+      expect(result.courses.map(({ courseId }) => courseId)).toEqual([
+        testingCourse.courseId,
+        interfaces.courseId,
+        foundation.courseId,
+      ]);
+    });
+
+    it('does not promote an unrelated beginner course despite low assessment evidence', async () => {
+      const result = await draft(
+        { ...beginner, topics: [...beginner.topics, topic(testing, 15, 3)] },
+        [interfaces, testingCourse],
+      );
+      expect(result.courses.map(({ courseId }) => courseId)).toEqual([
+        interfaces.courseId,
+        testingCourse.courseId,
+      ]);
+    });
+
+    it('preserves an appropriate intermediate choice when the foundation is unavailable', async () => {
+      const result = await draft(beginner, [interfaces]);
+      expect(result.courses.map(({ courseId }) => courseId)).toEqual([
+        interfaces.courseId,
+      ]);
+      expect(result.answer).toMatch(/intermediate/i);
+      expect(result.answer).toMatch(/foundation practice/i);
+    });
+
+    it('does not use a missing quiz history as a weak signal', async () => {
+      const result = await draft({ ...fixtureContext, goal: beginner.goal }, [
+        interfaces,
+        foundation,
+      ]);
+      expect(result.courses.map(({ courseId }) => courseId)).toEqual([
+        interfaces.courseId,
+        foundation.courseId,
+      ]);
+    });
+
+    it('does not advance a completed foundation as a new stage to practice', async () => {
+      const result = await draft(
+        {
+          ...beginner,
+          courses: [
+            {
+              courseId: foundation.courseId,
+              title: foundation.title,
+              difficulty: 'beginner',
+              status: 'COMPLETED',
+              progressPercentage: 100,
+              completedLessonsCount: 1,
+              totalLessons: 1,
+            },
+          ],
+        },
+        [interfaces, foundation],
+      );
+      expect(result.courses.map(({ courseId }) => courseId)).toEqual([
+        interfaces.courseId,
+        foundation.courseId,
+      ]);
+    });
+
+    it('rejects a proposed foundation outside the approved published candidates', async () => {
+      await expect(
+        draft(beginner, [interfaces, foundation], [interfaces]),
+      ).rejects.toThrow('INVALID_AI_RESPONSE');
+    });
+  });
   it('corrects a rejected reason once without elevating the rejected output to system instructions', async () => {
     const rejected = {
       ...answer,
@@ -429,7 +636,9 @@ describe('learning assistant output boundary', () => {
           answer: 'Your assessment results vary across attempts.',
         })
         .mockResolvedValueOnce(answer);
-      const ai = new LearningAssistantAi({ generate } as unknown as RagProvider);
+      const ai = new LearningAssistantAi({
+        generate,
+      } as unknown as RagProvider);
 
       await expect(
         ai.compose(context, [source], [], 'What should I practice?', false),
