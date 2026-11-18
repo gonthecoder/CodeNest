@@ -15,7 +15,9 @@ import { ObjectStorageService } from '../../storage/object-storage.service';
 import { CourseDto } from '../dto/course.dto';
 import { ListCoursesQueryDto } from '../dto/course-query.dto';
 import { submitForReview } from '../domain/course-lifecycle';
+import { mergeCurriculum, type RemovedLesson } from '../domain/curriculum';
 import { Course } from '../schemas/course.schema';
+import { courseLessonIds } from '../utils/learning-progress';
 import { PUBLIC_COURSE_PROJECTION } from '../utils/public-course.projection';
 import { CourseStudentReviewsService } from './course-student-reviews.service';
 import { EnrolmentService } from './enrolment.service';
@@ -155,90 +157,44 @@ export class LearningService {
   }
 
   async update(id: string, user: AuthUser, dto: CourseDto) {
-    const course = await this.courses.findById(id);
-    if (!course) throw new CourseNotFoundException(id);
-    assertOwner(course.tutorId, user);
+    const course = await this.ownedCourse(id, user);
     await this.validTags(dto.tagIds);
-    const storedPaths = new Map(
-      course.modules
-        .flatMap((module) => module.lessons)
-        .map((lesson) => [lesson._id?.toString(), lesson.storagePath] as const),
+    const { modules, removed, lessonsChanged } = mergeCurriculum(
+      course.modules,
+      dto.modules || [],
     );
-    const storedModuleIds = new Set(
-      course.modules.map((module) => module._id?.toString()).filter(Boolean),
-    );
-    const modules = (dto.modules || []).map(({ _id: moduleId, ...module }) => ({
-      ...module,
-      ...(moduleId && storedModuleIds.has(moduleId) ? { _id: moduleId } : {}),
-      lessons: module.lessons.map(({ _id: lessonId, ...lesson }) => ({
-        ...lesson,
-        ...(lessonId && storedPaths.has(lessonId) ? { _id: lessonId } : {}),
-        storagePath: lessonId ? storedPaths.get(lessonId) || '' : '',
-      })),
-    }));
-    const retainedLessonIds = new Set(
-      modules.flatMap((module) =>
-        module.lessons.flatMap((lesson) => (lesson._id ? [lesson._id] : [])),
-      ),
-    );
-    const removedLessons = [...storedPaths.entries()].filter(
-      ([lessonId]) => lessonId && !retainedLessonIds.has(lessonId),
-    );
-    const removedLessonIds = removedLessons
-      .map(([lessonId]) => lessonId)
-      .filter((lessonId): lessonId is string => Boolean(lessonId));
-    const wasPublished = course.status === 'published';
-    const wasPendingReview = course.status === 'pending_review';
+    const previousStatus = course.status;
     Object.assign(course, dto, { modules, currency: 'VND' });
-    const meaningfulUpdate = course.isModified();
+    const changed = course.isModified();
     // Editing a live course sends it back for review before learners see the change.
-    if (wasPublished && meaningfulUpdate) submitForReview(course);
+    if (previousStatus === 'published' && changed) submitForReview(course);
     const saved = await course.save();
-    const savedLessonIds = saved.modules
-      .flatMap((module) => module.lessons)
-      .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : []));
-    const lessonStructureChanged =
-      savedLessonIds.length !== storedPaths.size ||
-      savedLessonIds.some((lessonId) => !storedPaths.has(lessonId));
-    if (lessonStructureChanged)
+    // Only after a successful save: a failed save must not lose videos or progress.
+    if (lessonsChanged)
       await this.progressTracking.handleCurriculumChange(
         saved._id.toString(),
-        savedLessonIds,
-        removedLessonIds,
+        courseLessonIds(saved),
+        removed.map((lesson) => lesson.id),
       );
-    if (removedLessons.length) {
-      const cleanup = await Promise.allSettled(
-        removedLessons.flatMap(([, path]) =>
-          path ? [this.storage.delete(path)] : [],
-        ),
-      );
-      if (cleanup.some((result) => result.status === 'rejected'))
-        this.logger.warn(
-          `media.cleanup.incomplete courseId=${course._id.toString()}`,
-        );
-    }
-    if (wasPublished && meaningfulUpdate) {
+    await this.deleteLessonVideos(saved._id.toString(), removed);
+    const reviewTitle =
+      previousStatus === 'published' && changed
+        ? 'Course changes are waiting for review'
+        : previousStatus === 'pending_review'
+          ? 'A course is waiting for review'
+          : null;
+    if (reviewTitle)
       await this.notifyAdminsOfCourseReview(
         id,
         user.id,
         saved.submittedAt,
-        'Course changes are waiting for review',
+        reviewTitle,
       );
-    } else if (wasPendingReview) {
-      await this.notifyAdminsOfCourseReview(
-        id,
-        user.id,
-        saved.submittedAt,
-        'A course is waiting for review',
-      );
-    }
     return saved;
   }
 
   async publish(id: string, user: AuthUser) {
-    const course = await this.courses.findById(id);
-    if (!course) throw new CourseNotFoundException(id);
-    assertOwner(course.tutorId, user);
+    const course = await this.ownedCourse(id, user);
     if (!course.modules.some((module) => module.lessons.length))
       throw new BadRequestException(
         'Add at least one lesson before publishing.',
@@ -262,6 +218,26 @@ export class LearningService {
       'A course is waiting for review',
     );
     return saved;
+  }
+
+  private async ownedCourse(id: string, user: AuthUser) {
+    const course = await this.courses.findById(id);
+    if (!course) throw new CourseNotFoundException(id);
+    assertOwner(course.tutorId, user);
+    return course;
+  }
+
+  /** Best effort: the curriculum is already saved, so a storage failure is only logged. */
+  private async deleteLessonVideos(courseId: string, removed: RemovedLesson[]) {
+    const paths = removed.flatMap((lesson) =>
+      lesson.storagePath ? [lesson.storagePath] : [],
+    );
+    if (!paths.length) return;
+    const cleanup = await Promise.allSettled(
+      paths.map((path) => this.storage.delete(path)),
+    );
+    if (cleanup.some((result) => result.status === 'rejected'))
+      this.logger.warn(`media.cleanup.incomplete courseId=${courseId}`);
   }
 
   private async notifyAdminsOfCourseReview(
