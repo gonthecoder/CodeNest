@@ -5,15 +5,13 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CheckoutSuccessPage } from '../courses/CheckoutSuccessPage';
-import {
-  ForgotPasswordPage,
-  GoogleCallbackPage,
-  LoginPage,
-  RegisterPage,
-  ResetPasswordPage,
-  VerifyEmailPage,
-  googleErrorMessage,
-} from './AuthPages';
+import { googleErrorMessage } from './auth-shared';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { GoogleCallbackPage } from './pages/GoogleCallbackPage';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),

@@ -30,32 +30,19 @@ import { useSearchFilters } from '../../hooks/useSearchFilters';
 import type { Question, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { QuestionTopics } from './QuestionTopics';
-import type { QuestionFeedPage } from './question-feed';
+import {
+  feedFilters,
+  useFeedScrollRestoration,
+  type QuestionFeedPage,
+} from './question-feed';
 import { useNewQuestions } from './useNewQuestions';
-
-const feedScroll = new Map<string, number>();
 
 export function QuestionsPage() {
   const location = useLocation();
   const navigation = useNavigationType();
   const queryClient = useQueryClient();
   const { params, tags, q, search, setSearch, setFilter } = useSearchFilters();
-  const tag = params.get('tag') || '';
-  const order = params.get('sort');
-  const sort = order === 'votes' || order === 'unanswered' ? order : 'newest';
-  const requestedPage = Number(params.get('page'));
-  const page =
-    Number.isInteger(requestedPage) &&
-    requestedPage >= 1 &&
-    requestedPage <= 1000
-      ? requestedPage
-      : 1;
-  const filters = new URLSearchParams({
-    ...(q ? { q } : {}),
-    ...(tag ? { tag } : {}),
-    sort,
-  });
-  const filterKey = filters.toString();
+  const { tag, sort, page, filterKey } = feedFilters(params, q);
   const queryKey = useMemo(
     () => ['questions', 'feed', filterKey, page] as const,
     [filterKey, page],
@@ -100,7 +87,7 @@ export function QuestionsPage() {
   const loadMore = useRef<HTMLButtonElement>(null);
   const { fetchNextPage, hasNextPage, isFetching, isFetchNextPageError } = feed;
   const heading = useRef<HTMLHeadingElement>(null);
-  const restored = useRef<string | null>(null);
+
   const items = Array.from(
     new Map(
       feed.data?.pages.flatMap((result) =>
@@ -109,24 +96,7 @@ export function QuestionsPage() {
     ).values(),
   );
 
-  useLayoutEffect(() => {
-    if (!feed.data || restored.current === location.key) return;
-    restored.current = location.key;
-    window.scrollTo(
-      0,
-      navigation === 'POP' ? feedScroll.get(location.key) || 0 : 0,
-    );
-  }, [feed.data, location.key, navigation]);
-
-  useLayoutEffect(() => {
-    return () => {
-      feedScroll.set(location.key, window.scrollY);
-      if (feedScroll.size > 30) {
-        const oldest = feedScroll.keys().next().value;
-        if (oldest) feedScroll.delete(oldest);
-      }
-    };
-  }, [location.key]);
+  useFeedScrollRestoration(Boolean(feed.data), location.key, navigation);
 
   useEffect(() => {
     if (

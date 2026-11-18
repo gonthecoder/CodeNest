@@ -3,6 +3,8 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
 } from '@tanstack/react-query';
 import { Star, UserRound } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -136,72 +138,18 @@ export function CourseStudentReviews({ courseId }: { courseId: string }) {
       />
 
       <div className="student-review-own">
-        {authLoading ? (
-          <p role="status">Checking your account…</p>
-        ) : !user ? (
-          <p>
-            <Link className="inline-link" to="/login">
-              Sign in
-            </Link>{' '}
-            to check your review eligibility. Enrol and start learning to rate
-            this course.
-          </p>
-        ) : mine.isPending ? (
-          <p role="status">Checking your review…</p>
-        ) : mine.error ? (
-          <>
-            <Alert>{errorText(mine.error)}</Alert>
-            <button
-              className="button secondary"
-              onClick={() => void mine.refetch()}
-            >
-              Retry your review
-            </button>
-          </>
-        ) : ownReview && !editing ? (
-          <>
-            <h3>Your review</h3>
-            <ReviewContent review={ownReview} />
-            <div className="action-row">
-              <button
-                className="button secondary"
-                onClick={() => {
-                  save.reset();
-                  setEditing(true);
-                }}
-              >
-                Edit your review
-              </button>
-              <button
-                className="button danger"
-                onClick={() => {
-                  remove.reset();
-                  setConfirmDelete(true);
-                }}
-              >
-                Delete your review
-              </button>
-            </div>
-          </>
-        ) : mine.data?.eligible || ownReview ? (
-          <StudentReviewForm
-            key={ownReview?.id || 'new'}
-            review={ownReview || undefined}
-            pending={save.isPending}
-            error={save.error}
-            onSave={(input) => save.mutate(input)}
-            onCancel={
-              ownReview
-                ? () => {
-                    setEditing(false);
-                    save.reset();
-                  }
-                : undefined
-            }
-          />
-        ) : (
-          <p className="muted">{mine.data?.reason}</p>
-        )}
+        <OwnReviewPanel
+          authLoading={authLoading}
+          signedIn={Boolean(user)}
+          mine={mine}
+          editing={editing}
+          setEditing={setEditing}
+          save={save}
+          onDelete={() => {
+            remove.reset();
+            setConfirmDelete(true);
+          }}
+        />
       </div>
 
       <div aria-busy={reviews.isFetching}>
@@ -464,4 +412,89 @@ function StudentReviewForm({
       </div>
     </form>
   );
+}
+
+/** The signed-in learner's own review: sign-in prompt, loading, error, review, form or reason. */
+function OwnReviewPanel({
+  authLoading,
+  signedIn,
+  mine,
+  editing,
+  setEditing,
+  save,
+  onDelete,
+}: {
+  authLoading: boolean;
+  signedIn: boolean;
+  mine: UseQueryResult<MyStudentReview>;
+  editing: boolean;
+  setEditing: (value: boolean) => void;
+  save: UseMutationResult<unknown, Error, ReviewInput>;
+  onDelete: () => void;
+}) {
+  const ownReview = mine.data?.review;
+  if (authLoading) return <p role="status">Checking your account…</p>;
+  if (!signedIn)
+    return (
+      <p>
+        <Link className="inline-link" to="/login">
+          Sign in
+        </Link>{' '}
+        to check your review eligibility. Enrol and start learning to rate this
+        course.
+      </p>
+    );
+  if (mine.isPending) return <p role="status">Checking your review…</p>;
+  if (mine.error)
+    return (
+      <>
+        <Alert>{errorText(mine.error)}</Alert>
+        <button
+          className="button secondary"
+          onClick={() => void mine.refetch()}
+        >
+          Retry your review
+        </button>
+      </>
+    );
+  if (ownReview && !editing)
+    return (
+      <>
+        <h3>Your review</h3>
+        <ReviewContent review={ownReview} />
+        <div className="action-row">
+          <button
+            className="button secondary"
+            onClick={() => {
+              save.reset();
+              setEditing(true);
+            }}
+          >
+            Edit your review
+          </button>
+          <button className="button danger" onClick={onDelete}>
+            Delete your review
+          </button>
+        </div>
+      </>
+    );
+  if (mine.data?.eligible || ownReview)
+    return (
+      <StudentReviewForm
+        key={ownReview?.id || 'new'}
+        review={ownReview || undefined}
+        pending={save.isPending}
+        error={save.error}
+        onSave={(input) => save.mutate(input)}
+        onCancel={
+          ownReview
+            ? () => {
+                setEditing(false);
+                save.reset();
+              }
+            : undefined
+        }
+      />
+    );
+  return <p className="muted">{mine.data?.reason}</p>;
 }

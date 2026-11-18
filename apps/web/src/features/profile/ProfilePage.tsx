@@ -9,7 +9,6 @@ import {
   Mail,
   MessageSquareText,
   ShieldCheck,
-  Sparkles,
   Target,
   UserRoundCheck,
 } from 'lucide-react';
@@ -42,8 +41,6 @@ import {
 } from './learning-data';
 import { ProfileAvatarRemoval } from './ProfileAvatarRemoval';
 import {
-  AcademicProfileSection,
-  AccountSection,
   AssessmentSection,
   Avatar,
   ContributionSection,
@@ -51,6 +48,11 @@ import {
   ProfileStats,
   type ProfileOverview,
 } from './ProfileSections';
+import {
+  AcademicProfileSection,
+  AccountSection,
+  SubjectsSection,
+} from './ProfileEditSections';
 
 const clearCopy: Record<ClearLearningScope, { title: string; body: string }> = {
   progress: {
@@ -431,92 +433,18 @@ export function ProfilePage() {
                   saveAcademicProfile={saveAcademicProfile}
                 />
 
-                <ProfileSection
-                  id="interests"
-                  eyebrow="Learning preferences"
-                  title="Subjects you follow"
-                  icon={<Target />}
-                >
-                  <p className="section-intro">
-                    Follow subjects to shape course recommendations. These
-                    signals remain guidance, not evidence of mastery.
-                  </p>
-                  {tagsLoading && <p role="status">Loading subjects…</p>}
-                  {tagsError && (
-                    <>
-                      <Alert>
-                        Subjects could not be loaded. Your saved interests have
-                        not changed.
-                      </Alert>
-                      <button
-                        className="button secondary small"
-                        type="button"
-                        disabled={tagsFetching}
-                        onClick={() => void refetchTags()}
-                      >
-                        {tagsFetching ? 'Retrying…' : 'Retry subjects'}
-                      </button>
-                    </>
-                  )}
-                  <div className="profile-interest-list">
-                    {tags.map((tag) => (
-                      <label
-                        key={tag._id}
-                        className={
-                          followed.includes(tag._id)
-                            ? 'profile-interest selected'
-                            : 'profile-interest'
-                        }
-                      >
-                        <input
-                          type="checkbox"
-                          checked={followed.includes(tag._id)}
-                          onChange={() =>
-                            setFollowed((current) =>
-                              current.includes(tag._id)
-                                ? current.filter((id) => id !== tag._id)
-                                : [...current, tag._id],
-                            )
-                          }
-                        />
-                        <span>
-                          <strong>{tag.name}</strong>
-                          <small>{tag.description}</small>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                  {overview?.suggestedSubjects.length ? (
-                    <div className="suggested-subjects">
-                      <h3>
-                        <Sparkles /> Suggested subjects
-                      </h3>
-                      <div>
-                        {overview.suggestedSubjects.map((tag) => (
-                          <button
-                            key={tag._id}
-                            type="button"
-                            disabled={followed.includes(tag._id)}
-                            onClick={() =>
-                              setFollowed((current) => [...current, tag._id])
-                            }
-                          >
-                            <strong>{tag.name}</strong>
-                            <small>{tag.reason}</small>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                  <button
-                    className="button"
-                    type="button"
-                    disabled={saving || tagsLoading || Boolean(tagsError)}
-                    onClick={saveSubjects}
-                  >
-                    {saving ? 'Saving…' : 'Save learning interests'}
-                  </button>
-                </ProfileSection>
+                <SubjectsSection
+                  tags={tags}
+                  tagsLoading={tagsLoading}
+                  tagsError={tagsError}
+                  tagsFetching={tagsFetching}
+                  refetchTags={() => void refetchTags()}
+                  followed={followed}
+                  setFollowed={setFollowed}
+                  suggestedSubjects={overview?.suggestedSubjects}
+                  saving={saving}
+                  saveSubjects={saveSubjects}
+                />
 
                 {!overviewError && <AssessmentSection overview={overview} />}
                 {!overviewError && (

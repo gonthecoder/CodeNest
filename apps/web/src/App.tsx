@@ -96,32 +96,32 @@ const PublicProfilePage = lazy(() =>
   })),
 );
 const LoginPage = lazy(() =>
-  import('./features/auth/AuthPages').then((module) => ({
+  import('./features/auth/pages/LoginPage').then((module) => ({
     default: module.LoginPage,
   })),
 );
 const RegisterPage = lazy(() =>
-  import('./features/auth/AuthPages').then((module) => ({
+  import('./features/auth/pages/RegisterPage').then((module) => ({
     default: module.RegisterPage,
   })),
 );
 const ForgotPasswordPage = lazy(() =>
-  import('./features/auth/AuthPages').then((module) => ({
+  import('./features/auth/pages/ForgotPasswordPage').then((module) => ({
     default: module.ForgotPasswordPage,
   })),
 );
 const ResetPasswordPage = lazy(() =>
-  import('./features/auth/AuthPages').then((module) => ({
+  import('./features/auth/pages/ResetPasswordPage').then((module) => ({
     default: module.ResetPasswordPage,
   })),
 );
 const VerifyEmailPage = lazy(() =>
-  import('./features/auth/AuthPages').then((module) => ({
+  import('./features/auth/pages/VerifyEmailPage').then((module) => ({
     default: module.VerifyEmailPage,
   })),
 );
 const GoogleCallbackPage = lazy(() =>
-  import('./features/auth/AuthPages').then((module) => ({
+  import('./features/auth/pages/GoogleCallbackPage').then((module) => ({
     default: module.GoogleCallbackPage,
   })),
 );

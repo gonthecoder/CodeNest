@@ -1,10 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, BookOpen, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { ArrowRight, BookOpen, Plus, Save, Send } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import { Link } from 'react-router-dom';
 import { request } from '../../../api';
 import { EmptyState, Toast } from '../../../components/ui/Feedback';
-import { Modal } from '../../../components/ui/Modal';
 import type { Course, Tag } from '../../../types/models';
 import { errorText, formatPrice } from '../../../utils/format';
 import { uploadVideoMultipart } from '../../../utils/multipartUpload';
@@ -19,7 +18,12 @@ import {
   type DraftLesson,
 } from './course-draft';
 import { CreateCourseForm } from './CreateCourseForm';
-import { LessonEditor } from './LessonEditor';
+import {
+  CurriculumRemovalDialog,
+  VideoRemovalDialog,
+  type CurriculumRemoval,
+} from './CourseEditorDialogs';
+import { CurriculumSection } from './CurriculumSection';
 
 export function CourseWorkspace({
   courses,
@@ -194,11 +198,8 @@ function CourseEditor({
 }) {
   const [busy, setBusy] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
-  const [curriculumRemoval, setCurriculumRemoval] = useState<{
-    moduleKey: string;
-    lessonKey?: string;
-    title: string;
-  } | null>(null);
+  const [curriculumRemoval, setCurriculumRemoval] =
+    useState<CurriculumRemoval | null>(null);
   const queryClient = useQueryClient();
   const [uploadProgress, setUploadProgress] = useState(0);
   const [videoToRemove, setVideoToRemove] = useState<DraftLesson | null>(null);
@@ -381,168 +382,29 @@ function CourseEditor({
             </div>
           )}
         <CourseDetailsSection draft={draft} dispatch={dispatch} tags={tags} />
-        <section className="editor-section">
-          <div className="section-heading compact">
-            <div>
-              <p className="eyebrow">Curriculum</p>
-              <h3>Modules and lessons</h3>
-            </div>
-            <button
-              className="button secondary small"
-              type="button"
-              onClick={() => dispatch({ type: 'add-module' })}
-            >
-              <Plus size={16} aria-hidden="true" /> Add module
-            </button>
-          </div>
-          {draft.modules.map((module, moduleIndex) => (
-            <article className="module-editor" key={module.key}>
-              <div className="module-heading">
-                <label>
-                  <span>Module {moduleIndex + 1}</span>
-                  <input
-                    value={module.title}
-                    required
-                    maxLength={160}
-                    onChange={(event) =>
-                      dispatch({
-                        type: 'module-title',
-                        moduleKey: module.key,
-                        value: event.target.value,
-                      })
-                    }
-                  />
-                </label>
-                <button
-                  className="icon-button danger-icon"
-                  type="button"
-                  aria-label={`Remove module ${module.title}`}
-                  onClick={() =>
-                    setCurriculumRemoval({
-                      moduleKey: module.key,
-                      title: module.title,
-                    })
-                  }
-                >
-                  <Trash2 aria-hidden="true" />
-                </button>
-              </div>
-              <div className="lesson-editor-list">
-                {module.lessons.map((lesson, lessonIndex) => (
-                  <LessonEditor
-                    key={lesson.key}
-                    module={module}
-                    lesson={lesson}
-                    lessonIndex={lessonIndex}
-                    busy={busy}
-                    uploadProgress={uploadProgress}
-                    dispatch={dispatch}
-                    setCurriculumRemoval={setCurriculumRemoval}
-                    upload={upload}
-                    setRemovalError={setRemovalError}
-                    setVideoToRemove={setVideoToRemove}
-                  />
-                ))}
-                <button
-                  className="add-lesson-button"
-                  type="button"
-                  onClick={() =>
-                    dispatch({ type: 'add-lesson', moduleKey: module.key })
-                  }
-                >
-                  <Plus size={17} aria-hidden="true" /> Add lesson
-                </button>
-              </div>
-            </article>
-          ))}
-          {!draft.modules.length && (
-            <EmptyState icon={<BookOpen />} title="Start the curriculum">
-              Add a module, then break it into focused lessons.
-            </EmptyState>
-          )}
-        </section>
+        <CurriculumSection
+          draft={draft}
+          dispatch={dispatch}
+          busy={busy}
+          uploadProgress={uploadProgress}
+          upload={upload}
+          setCurriculumRemoval={setCurriculumRemoval}
+          setRemovalError={setRemovalError}
+          setVideoToRemove={setVideoToRemove}
+        />
       </fieldset>
-      <Modal
-        open={Boolean(curriculumRemoval)}
-        title={
-          curriculumRemoval?.lessonKey ? 'Remove lesson?' : 'Remove module?'
-        }
+      <CurriculumRemovalDialog
+        curriculumRemoval={curriculumRemoval}
+        dispatch={dispatch}
         onClose={() => setCurriculumRemoval(null)}
-      >
-        <p>
-          Remove “{curriculumRemoval?.title}”
-          {curriculumRemoval?.lessonKey ? '' : ' and all its lessons'} from the
-          curriculum? Saving or uploading afterwards permanently removes the
-          affected lesson videos and learning progress.
-        </p>
-        <div className="action-row modal-actions">
-          <button
-            className="button secondary"
-            type="button"
-            onClick={() => setCurriculumRemoval(null)}
-          >
-            Cancel
-          </button>
-          <button
-            className="button danger"
-            type="button"
-            onClick={() => {
-              if (!curriculumRemoval) return;
-              dispatch(
-                curriculumRemoval.lessonKey
-                  ? {
-                      type: 'remove-lesson',
-                      moduleKey: curriculumRemoval.moduleKey,
-                      lessonKey: curriculumRemoval.lessonKey,
-                    }
-                  : {
-                      type: 'remove-module',
-                      moduleKey: curriculumRemoval.moduleKey,
-                    },
-              );
-              setCurriculumRemoval(null);
-            }}
-          >
-            Remove {curriculumRemoval?.lessonKey ? 'lesson' : 'module'}
-          </button>
-        </div>
-      </Modal>
-      <Modal
-        open={Boolean(videoToRemove)}
-        title="Remove lesson video?"
-        onClose={() => !busy && setVideoToRemove(null)}
-      >
-        <div className="modal-form" aria-busy={Boolean(busy)}>
-          <p>
-            The video for “{videoToRemove?.title}” will be permanently deleted
-            from storage. The lesson, transcript and learning progress will be
-            kept. Your current course edits will be saved before removal.
-          </p>
-          {removalError && (
-            <p className="error-message" role="alert">
-              {removalError}
-            </p>
-          )}
-          <div className="action-row">
-            <button
-              className="button secondary"
-              type="button"
-              disabled={Boolean(busy)}
-              onClick={() => setVideoToRemove(null)}
-            >
-              Cancel
-            </button>
-            <button
-              className="button danger"
-              type="button"
-              disabled={Boolean(busy)}
-              onClick={removeVideo}
-            >
-              {busy ? 'Removing…' : 'Remove video'}
-            </button>
-          </div>
-        </div>
-      </Modal>
+      />
+      <VideoRemovalDialog
+        videoToRemove={videoToRemove}
+        busy={busy}
+        removalError={removalError}
+        onClose={() => setVideoToRemove(null)}
+        onConfirm={removeVideo}
+      />
     </form>
   );
 }
