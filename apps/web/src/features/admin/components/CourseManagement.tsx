@@ -1,12 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BookOpenCheck,
-  CheckCircle2,
-  EyeOff,
-  ReceiptText,
-  Search,
-  XCircle,
-} from 'lucide-react';
+import { BookOpenCheck, ReceiptText, Search } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { request } from '../../../api';
@@ -16,41 +9,22 @@ import {
   Loading,
   Toast,
 } from '../../../components/ui/Feedback';
-import { Modal } from '../../../components/ui/Modal';
-import type { Course, CourseStatus } from '../../../types/models';
-import { errorText, formatPrice, formatVnd } from '../../../utils/format';
-
-type CourseStatusFilter = '' | CourseStatus;
-type ModerationAction = 'reject' | 'hide';
-type ManagedCourse = Course & {
-  platformFeePercent: number;
-  platformFeeVnd: number;
-  accessRevoked?: boolean;
-};
-type ManagedCoursesResponse = {
-  items: ManagedCourse[];
-  totalPlatformFeeVnd: number;
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
-};
-type Confirmation = { course: Course; action: ModerationAction };
-
-const statusLabels: Record<CourseStatus, string> = {
-  draft: 'Draft',
-  pending_review: 'Pending review',
-  published: 'Published',
-  rejected: 'Rejected',
-  hidden: 'Hidden',
-};
-const reviewDate = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-});
+import type { Course } from '../../../types/models';
+import { errorText, formatVnd } from '../../../utils/format';
+import {
+  moderationMessage,
+  type Confirmation,
+  type CourseStatusFilter,
+  type ManagedCourse,
+  type ManagedCoursesResponse,
+  type ModerationAction,
+} from './course-management.shared';
+import {
+  CourseRow,
+  ModerationDialog,
+  PlatformFeeDialog,
+} from './CourseManagementParts';
+import { useSearchPaging } from './use-search-paging';
 
 export function CourseManagement({ token }: { token: string | null }) {
   const queryClient = useQueryClient();
@@ -59,9 +33,15 @@ export function CourseManagement({ token }: { token: string | null }) {
   const [status, setStatus] = useState<CourseStatusFilter>(
     linkedCourseId ? '' : 'pending_review',
   );
-  const [searchDraft, setSearchDraft] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const {
+    searchDraft,
+    setSearchDraft,
+    search,
+    page,
+    setPage,
+    submitSearch,
+    clearSearch,
+  } = useSearchPaging();
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
   const [actionError, setActionError] = useState('');
@@ -76,7 +56,7 @@ export function CourseManagement({ token }: { token: string | null }) {
       setStatus('');
       setPage(1);
     }
-  }, [linkedCourseId]);
+  }, [linkedCourseId, setPage]);
 
   const coursesQuery = useQuery({
     queryKey: ['admin-courses', status, search, page, linkedCourseId],
@@ -112,15 +92,7 @@ export function CourseManagement({ token }: { token: string | null }) {
         }),
       });
       await queryClient.invalidateQueries({ queryKey: ['admin-courses'] });
-      setMessage(
-        action === 'approve'
-          ? `${course.title} is now available in the catalogue.`
-          : action === 'reject'
-            ? `${course.title} was returned to the tutor.`
-            : revoke
-              ? `${course.title} was hidden and enrolled learners lost access.`
-              : `${course.title} was hidden from the catalogue.`,
-      );
+      setMessage(moderationMessage(course.title, action, revoke));
       setConfirmation(null);
       setNote('');
     } catch (caught) {
@@ -130,10 +102,20 @@ export function CourseManagement({ token }: { token: string | null }) {
     }
   };
 
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSearch(searchDraft.trim());
-    setPage(1);
+  const openModeration = (
+    course: Course,
+    action: ModerationAction,
+    revoke = false,
+  ) => {
+    setActionError('');
+    setNote('');
+    setRevokeAccess(revoke);
+    setConfirmation({ course, action });
+  };
+  const openFeeDialog = (course: ManagedCourse) => {
+    setActionError('');
+    setFeePercent(course.platformFeePercent);
+    setFeeCourse(course);
   };
   const submitConfirmation = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -244,11 +226,9 @@ export function CourseManagement({ token }: { token: string | null }) {
               className="button small ghost"
               type="button"
               onClick={() => {
-                setSearchDraft('');
-                setSearch('');
+                clearSearch();
                 setSearchParams({}, { replace: true });
                 setStatus('pending_review');
-                setPage(1);
               }}
             >
               Show queue
@@ -285,164 +265,18 @@ export function CourseManagement({ token }: { token: string | null }) {
             className="admin-course-list"
             aria-busy={coursesQuery.isFetching}
           >
-            {courses.map((course) => {
-              const courseStatus = course.status || 'draft';
-              const lessons =
-                course.modules?.flatMap((module) => module.lessons).length || 0;
-              return (
-                <article className="admin-course-card" key={course._id}>
-                  <div className="admin-course-card-heading">
-                    <div>
-                      <span className={`status-pill course-${courseStatus}`}>
-                        {statusLabels[courseStatus]}
-                      </span>
-                      {course.accessRevoked && (
-                        <span className="status-pill course-rejected">
-                          Learner access revoked
-                        </span>
-                      )}
-                      <h3>{course.title}</h3>
-                      <p>
-                        By {course.tutorId.displayName}
-                        {course.tutorId.email
-                          ? ` · ${course.tutorId.email}`
-                          : ''}
-                      </p>
-                    </div>
-                    <div className="admin-course-facts">
-                      <span>
-                        {lessons} {lessons === 1 ? 'lesson' : 'lessons'}
-                      </span>
-                      <span>
-                        {course.submittedAt
-                          ? `Submitted ${reviewDate.format(new Date(course.submittedAt))}`
-                          : 'Not submitted'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <dl
-                    className="admin-course-financials"
-                    aria-label="Course finances"
-                  >
-                    <div>
-                      <dt>Course price</dt>
-                      <dd>{formatPrice(course.priceVnd)}</dd>
-                    </div>
-                    <div>
-                      <dt>Platform fee rate</dt>
-                      <dd>{course.platformFeePercent}%</dd>
-                    </div>
-                    <div>
-                      <dt>Fees collected</dt>
-                      <dd>{formatVnd(course.platformFeeVnd)}</dd>
-                    </div>
-                  </dl>
-
-                  <p className="admin-course-summary">{course.summary}</p>
-                  <div className="admin-course-tags">
-                    {course.tagIds.map((tag) => (
-                      <span className="tag" key={tag._id}>
-                        {tag.name}
-                      </span>
-                    ))}
-                  </div>
-
-                  {course.reviewNote && (
-                    <p className="course-review-note">
-                      <strong>Latest moderation note:</strong>{' '}
-                      {course.reviewNote}
-                    </p>
-                  )}
-
-                  <details className="admin-course-details">
-                    <summary>Review course content</summary>
-                    <p>{course.description}</p>
-                    {(course.modules || []).map((module) => (
-                      <div key={module._id}>
-                        <strong>{module.title}</strong>
-                        <ul>
-                          {module.lessons.map((lesson) => (
-                            <li key={lesson._id}>{lesson.title}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </details>
-
-                  <div className="user-management-actions">
-                    <button
-                      className="button small secondary"
-                      type="button"
-                      disabled={Boolean(busy)}
-                      onClick={() => {
-                        setActionError('');
-                        setFeePercent(course.platformFeePercent);
-                        setFeeCourse(course);
-                      }}
-                    >
-                      Edit platform fee
-                    </button>
-                    {courseStatus === 'pending_review' && (
-                      <>
-                        <button
-                          className="button small"
-                          type="button"
-                          disabled={Boolean(busy)}
-                          onClick={() => void moderate(course, 'approve')}
-                        >
-                          <CheckCircle2 size={16} aria-hidden="true" />
-                          {busy === course._id ? 'Working…' : 'Approve'}
-                        </button>
-                        <button
-                          className="button small secondary"
-                          type="button"
-                          disabled={Boolean(busy)}
-                          onClick={() => {
-                            setActionError('');
-                            setNote('');
-                            setConfirmation({ course, action: 'reject' });
-                          }}
-                        >
-                          <XCircle size={16} aria-hidden="true" /> Reject
-                        </button>
-                      </>
-                    )}
-                    {courseStatus === 'published' && (
-                      <button
-                        className="button small danger"
-                        type="button"
-                        disabled={Boolean(busy)}
-                        onClick={() => {
-                          setActionError('');
-                          setNote('');
-                          setRevokeAccess(false);
-                          setConfirmation({ course, action: 'hide' });
-                        }}
-                      >
-                        <EyeOff size={16} aria-hidden="true" /> Hide course
-                      </button>
-                    )}
-                    {courseStatus === 'hidden' && !course.accessRevoked && (
-                      <button
-                        className="button small danger"
-                        type="button"
-                        disabled={Boolean(busy)}
-                        onClick={() => {
-                          setActionError('');
-                          setNote('');
-                          setRevokeAccess(true);
-                          setConfirmation({ course, action: 'hide' });
-                        }}
-                      >
-                        <XCircle size={16} aria-hidden="true" /> Revoke learner
-                        access
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
+            {courses.map((course) => (
+              <CourseRow
+                key={course._id}
+                course={course}
+                busy={busy}
+                onApprove={() => void moderate(course, 'approve')}
+                onModerate={(action, revoke) =>
+                  openModeration(course, action, revoke)
+                }
+                onEditFee={() => openFeeDialog(course)}
+              />
+            ))}
           </div>
 
           {pagination && pagination.totalPages > 1 && (
@@ -479,117 +313,27 @@ export function CourseManagement({ token }: { token: string | null }) {
         </EmptyState>
       )}
 
-      <Modal
-        open={Boolean(confirmation)}
-        title={
-          confirmation?.action === 'reject'
-            ? 'Reject course?'
-            : confirmation?.course.status === 'hidden'
-              ? 'Revoke learner access?'
-              : 'Hide course?'
-        }
-        onClose={() => !busy && setConfirmation(null)}
-      >
-        {confirmation && (
-          <form
-            className="course-moderation-form"
-            onSubmit={submitConfirmation}
-          >
-            <p>
-              {confirmation.action === 'reject'
-                ? `Return ${confirmation.course.title} to its tutor for changes.`
-                : confirmation.course.status === 'hidden'
-                  ? `Learners who already enrolled in ${confirmation.course.title} will no longer be able to open it.`
-                  : `Remove ${confirmation.course.title} from the public catalogue.`}
-            </p>
-            {confirmation.action === 'hide' &&
-              confirmation.course.status !== 'hidden' && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={revokeAccess}
-                    onChange={(event) => setRevokeAccess(event.target.checked)}
-                  />{' '}
-                  Also end access for learners who already enrolled
-                </label>
-              )}
-            {actionError && <Alert>{actionError}</Alert>}
-            <label>
-              Reason
-              <textarea
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                minLength={3}
-                maxLength={500}
-                rows={4}
-                required
-              />
-            </label>
-            <div className="action-row modal-actions">
-              <button
-                className="button small secondary"
-                type="button"
-                onClick={() => setConfirmation(null)}
-                disabled={Boolean(busy)}
-              >
-                Cancel
-              </button>
-              <button className="button small danger" disabled={Boolean(busy)}>
-                {busy
-                  ? 'Working…'
-                  : confirmation.action === 'reject'
-                    ? 'Reject course'
-                    : confirmation.course.status === 'hidden'
-                      ? 'Revoke access'
-                      : 'Hide course'}
-              </button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <ModerationDialog
+        confirmation={confirmation}
+        busy={busy}
+        note={note}
+        setNote={setNote}
+        revokeAccess={revokeAccess}
+        setRevokeAccess={setRevokeAccess}
+        actionError={actionError}
+        onClose={() => setConfirmation(null)}
+        onSubmit={submitConfirmation}
+      />
 
-      <Modal
-        open={Boolean(feeCourse)}
-        title="Edit platform fee"
-        onClose={() => !busy && setFeeCourse(null)}
-      >
-        {feeCourse && (
-          <form
-            className="course-moderation-form"
-            onSubmit={(event) => void savePlatformFee(event)}
-          >
-            <p>The new rate applies to new orders for {feeCourse.title}.</p>
-            {actionError && <Alert>{actionError}</Alert>}
-            <label>
-              Platform fee
-              <select
-                value={feePercent}
-                disabled={Boolean(busy)}
-                onChange={(event) => setFeePercent(Number(event.target.value))}
-              >
-                {[5, 6, 7, 8, 9, 10].map((percent) => (
-                  <option key={percent} value={percent}>
-                    {percent}%
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="action-row modal-actions">
-              <button
-                className="button small secondary"
-                type="button"
-                disabled={Boolean(busy)}
-                onClick={() => setFeeCourse(null)}
-              >
-                Cancel
-              </button>
-              <button className="button small" disabled={Boolean(busy)}>
-                {busy ? 'Saving…' : 'Save fee'}
-              </button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      <PlatformFeeDialog
+        feeCourse={feeCourse}
+        busy={busy}
+        feePercent={feePercent}
+        setFeePercent={setFeePercent}
+        actionError={actionError}
+        onClose={() => setFeeCourse(null)}
+        onSubmit={(event) => void savePlatformFee(event)}
+      />
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { Alert, EmptyState, Toast } from '../../../components/ui/Feedback';
 import { Modal } from '../../../components/ui/Modal';
 import type { BankItem, Course, Tag, TutorQuiz } from '../../../types/models';
 import { errorText } from '../../../utils/format';
+import { quizCopyDraft } from './quiz-draft';
 
 export function QuizBuilder({
   items,
@@ -38,10 +39,9 @@ export function QuizBuilder({
   const [error, setError] = useState('');
   const [copyNotice, setCopyNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [confirmation, setConfirmation] = useState<{
-    action: 'archive' | 'duplicate';
-    quiz: TutorQuiz;
-  } | null>(null);
+  const [confirmation, setConfirmation] = useState<QuizConfirmation | null>(
+    null,
+  );
   const [archiving, setArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState('');
   const selectedQuestions = questionIds.filter((id) => approvedIds.has(id));
@@ -104,33 +104,15 @@ export function QuizBuilder({
     }
   };
   const duplicate = (quiz: TutorQuiz) => {
-    const questions = quiz.questionIds.filter((id) => approvedIds.has(id));
-    const sourceTags = quiz.tagIds.map((tag) => tag._id);
-    const availableTags = sourceTags.filter((id) => activeTagIds.has(id));
-    const availableCourse = courses.some(
-      (course) => course._id === quiz.courseId,
-    )
-      ? quiz.courseId || ''
-      : '';
-    const skipped =
-      questions.length !== quiz.questionIds.length ||
-      availableTags.length !== sourceTags.length ||
-      Boolean(quiz.courseId && !availableCourse);
-    setTitle(`${quiz.title.slice(0, 133)} (copy)`);
-    setCourseId(availableCourse);
-    setQuestionIds(questions);
-    setTagIds([
-      ...new Set([
-        ...availableTags,
-        ...approved
-          .filter((item) => questions.includes(item._id))
-          .map((item) => item.tagId._id),
-      ]),
-    ]);
+    const copy = quizCopyDraft(quiz, { approved, activeTagIds, courses });
+    setTitle(copy.title);
+    setCourseId(copy.courseId);
+    setQuestionIds(copy.questionIds);
+    setTagIds(copy.tagIds);
     setMessage('');
     setError('');
     setCopyNotice(
-      skipped
+      copy.skipped
         ? 'Unavailable questions, topics or course links were skipped. Review the selections before publishing.'
         : 'Quiz copied to the builder. Review it before publishing a new quiz.',
     );
@@ -368,54 +350,80 @@ export function QuizBuilder({
           </EmptyState>
         )}
       </aside>
-      <Modal
-        open={Boolean(confirmation)}
-        title={
-          confirmation?.action === 'duplicate'
-            ? 'Replace the current draft?'
-            : 'Archive quiz?'
+      <QuizConfirmDialog
+        confirmation={confirmation}
+        archiving={archiving}
+        archiveError={archiveError}
+        onClose={() => setConfirmation(null)}
+        onConfirm={(confirmed) =>
+          confirmed.action === 'archive'
+            ? void archive(confirmed.quiz)
+            : duplicate(confirmed.quiz)
         }
-        onClose={() => !archiving && setConfirmation(null)}
-      >
-        {confirmation && (
-          <div className="modal-form">
-            <p>
-              {confirmation.action === 'archive'
-                ? `Students can no longer take ${confirmation.quiz.title}. Previous attempts and scores are kept.`
-                : 'Duplicating this quiz replaces your unsaved selections in the builder.'}
-            </p>
-            {confirmation.action === 'archive' && archiveError && (
-              <Alert>{archiveError}</Alert>
-            )}
-            <div className="action-row">
-              <button
-                className="button secondary"
-                type="button"
-                disabled={archiving}
-                onClick={() => setConfirmation(null)}
-              >
-                Cancel
-              </button>
-              <button
-                className="button"
-                type="button"
-                disabled={archiving}
-                onClick={() =>
-                  confirmation.action === 'archive'
-                    ? void archive(confirmation.quiz)
-                    : duplicate(confirmation.quiz)
-                }
-              >
-                {confirmation.action === 'archive'
-                  ? archiving
-                    ? 'Archiving…'
-                    : 'Archive quiz'
-                  : 'Replace draft'}
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      />
     </section>
+  );
+}
+
+type QuizConfirmation = { action: 'archive' | 'duplicate'; quiz: TutorQuiz };
+
+function QuizConfirmDialog({
+  confirmation,
+  archiving,
+  archiveError,
+  onClose,
+  onConfirm,
+}: {
+  confirmation: QuizConfirmation | null;
+  archiving: boolean;
+  archiveError: string;
+  onClose: () => void;
+  onConfirm: (confirmation: QuizConfirmation) => void;
+}) {
+  return (
+    <Modal
+      open={Boolean(confirmation)}
+      title={
+        confirmation?.action === 'duplicate'
+          ? 'Replace the current draft?'
+          : 'Archive quiz?'
+      }
+      onClose={() => !archiving && onClose()}
+    >
+      {confirmation && (
+        <div className="modal-form">
+          <p>
+            {confirmation.action === 'archive'
+              ? `Students can no longer take ${confirmation.quiz.title}. Previous attempts and scores are kept.`
+              : 'Duplicating this quiz replaces your unsaved selections in the builder.'}
+          </p>
+          {confirmation.action === 'archive' && archiveError && (
+            <Alert>{archiveError}</Alert>
+          )}
+          <div className="action-row">
+            <button
+              className="button secondary"
+              type="button"
+              disabled={archiving}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              className="button"
+              type="button"
+              disabled={archiving}
+              onClick={() => onConfirm(confirmation)}
+            >
+              {confirmation.action === 'archive'
+                ? archiving
+                  ? 'Archiving…'
+                  : 'Archive quiz'
+                : 'Replace draft'}
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
   );
 }

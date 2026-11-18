@@ -21,6 +21,11 @@ import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { Course, CourseProgress } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { certificateListQueryKey } from '../certificates/certificates';
+import {
+  lessonJustCompleted,
+  progressReport,
+  progressStatusChanged,
+} from './lesson-progress';
 
 type LearningData = {
   course: Course;
@@ -255,22 +260,13 @@ export function LearnCoursePage() {
     if (!tracksProgress) return;
     const sessionCurrent = captureSession();
     const ownerId = user?.id;
-    const videoDurationSeconds =
-      Number.isFinite(video.duration) && video.duration > 0
-        ? Math.ceil(video.duration)
-        : undefined;
-    const watchedSeconds = Math.max(
-      0,
-      video.ended && videoDurationSeconds
-        ? videoDurationSeconds
-        : Math.floor(video.currentTime),
+    const report = progressReport(
+      video,
+      lastSent.current[lessonId] || 0,
+      force,
     );
-    const lastWatched = lastSent.current[lessonId] || 0;
-    const threshold = videoDurationSeconds && videoDurationSeconds * 0.8;
-    const reachedThreshold =
-      threshold && lastWatched < threshold && watchedSeconds >= threshold;
-    if (!force && !reachedThreshold && watchedSeconds - lastWatched < 10)
-      return;
+    if (!report) return;
+    const { watchedSeconds, videoDurationSeconds } = report;
     lastSent.current[lessonId] = watchedSeconds;
     try {
       const progress = await request<CourseProgress>(
@@ -290,19 +286,9 @@ export function LearnCoursePage() {
         void queryClient.invalidateQueries({
           queryKey: certificateListQueryKey(ownerId),
         });
-      if (
-        previous &&
-        !previous.completedLessons.some(
-          (lesson) => lesson.lessonId === lessonId,
-        ) &&
-        progress.completedLessons.some((lesson) => lesson.lessonId === lessonId)
-      ) {
+      if (lessonJustCompleted(previous, progress, lessonId))
         showMessage('Lesson marked as completed.', 'success');
-      }
-      if (
-        previous?.status !== progress.status ||
-        previous?.completedLessonsCount !== progress.completedLessonsCount
-      ) {
+      if (progressStatusChanged(previous, progress)) {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
           queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
