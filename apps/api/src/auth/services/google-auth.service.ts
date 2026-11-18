@@ -24,6 +24,14 @@ type GoogleErrorCode =
   | 'email_verification_delivery_failed'
   | 'google_unavailable';
 
+type GoogleTransaction = {
+  type: string;
+  state: string;
+  nonce: string;
+  requestedRole: 'student' | 'tutor';
+  skillLevel?: Level;
+};
+
 class GoogleFlowError extends Error {
   constructor(readonly code: GoogleErrorCode) {
     super(code);
@@ -94,56 +102,9 @@ export class GoogleAuthService {
         throw new GoogleFlowError('google_unavailable');
       if (!transactionCookie || !code || !state)
         throw new GoogleFlowError('invalid_google_response');
-      const transaction = this.jwt.verify<{
-        type: string;
-        state: string;
-        nonce: string;
-        requestedRole: 'student' | 'tutor';
-        skillLevel?: Level;
-      }>(transactionCookie);
-      if (
-        transaction.type !== 'google-oauth' ||
-        transaction.state !== state ||
-        !['student', 'tutor'].includes(transaction.requestedRole) ||
-        (transaction.skillLevel !== undefined &&
-          !DIFFICULTIES.includes(transaction.skillLevel))
-      )
-        throw new GoogleFlowError('invalid_google_response');
-
-      const body = new URLSearchParams({
-        code,
-        client_id: process.env.GOOGLE_CLIENT_ID || '',
-        client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
-        redirect_uri: process.env.GOOGLE_CALLBACK_URL || '',
-        grant_type: 'authorization_code',
-      });
-      let tokenResponse: globalThis.Response;
-      try {
-        tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body,
-          signal: AbortSignal.timeout(15_000),
-        });
-      } catch {
-        throw new GoogleFlowError('google_unavailable');
-      }
-      if (!tokenResponse.ok) throw new GoogleFlowError('google_unavailable');
-      const token = (await tokenResponse.json()) as { id_token?: string };
-      if (!token.id_token) throw new GoogleFlowError('invalid_google_response');
-      const ticket = await new OAuth2Client().verifyIdToken({
-        idToken: token.id_token,
-        audience: process.env.GOOGLE_CLIENT_ID,
-      });
-      const profile = ticket.getPayload();
-      if (
-        !profile?.sub ||
-        !profile.email ||
-        !profile.email_verified ||
-        profile.nonce !== transaction.nonce
-      )
-        throw new GoogleFlowError('invalid_google_response');
-
+      const transaction = this.verifyTransaction(transactionCookie, state);
+      const idToken = await this.exchangeCode(code);
+      const profile = await this.verifiedProfile(idToken, transaction.nonce);
       const user = await this.resolveGoogleUser({
         googleId: profile.sub,
         email: profile.email.toLowerCase(),
@@ -172,6 +133,63 @@ export class GoogleAuthService {
       this.logger.warn(`auth.google.failed code=${code}`);
       return this.redirectGoogleError(response, code);
     }
+  }
+
+  /** The signed cookie googleStart set, checked against the state Google returned. */
+  private verifyTransaction(cookie: string, state: string) {
+    const transaction = this.jwt.verify<GoogleTransaction>(cookie);
+    if (
+      transaction.type !== 'google-oauth' ||
+      transaction.state !== state ||
+      !['student', 'tutor'].includes(transaction.requestedRole) ||
+      (transaction.skillLevel !== undefined &&
+        !DIFFICULTIES.includes(transaction.skillLevel))
+    )
+      throw new GoogleFlowError('invalid_google_response');
+    return transaction;
+  }
+
+  /** Exchanges the authorization code for Google's id_token. */
+  private async exchangeCode(code: string) {
+    const body = new URLSearchParams({
+      code,
+      client_id: process.env.GOOGLE_CLIENT_ID || '',
+      client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
+      redirect_uri: process.env.GOOGLE_CALLBACK_URL || '',
+      grant_type: 'authorization_code',
+    });
+    let tokenResponse: globalThis.Response;
+    try {
+      tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch {
+      throw new GoogleFlowError('google_unavailable');
+    }
+    if (!tokenResponse.ok) throw new GoogleFlowError('google_unavailable');
+    const token = (await tokenResponse.json()) as { id_token?: string };
+    if (!token.id_token) throw new GoogleFlowError('invalid_google_response');
+    return token.id_token;
+  }
+
+  /** Verifies the id_token: a verified email that belongs to this sign-in attempt (nonce). */
+  private async verifiedProfile(idToken: string, nonce: string) {
+    const ticket = await new OAuth2Client().verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const profile = ticket.getPayload();
+    if (
+      !profile?.sub ||
+      !profile.email ||
+      !profile.email_verified ||
+      profile.nonce !== nonce
+    )
+      throw new GoogleFlowError('invalid_google_response');
+    return { sub: profile.sub, email: profile.email, name: profile.name };
   }
 
   private async resolveGoogleUser(input: {

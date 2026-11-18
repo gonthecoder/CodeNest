@@ -1,5 +1,10 @@
+import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { createHmac } from 'node:crypto';
+import {
+  CourseNotFoundException,
+  SePayUnavailableException,
+} from '../common/exceptions';
 import { CoursePaymentService } from './services/course-payment.service';
 import { EnrolmentService } from './services/enrolment.service';
 
@@ -286,6 +291,104 @@ describe('SePay Sandbox course payments', () => {
     expect(f.courses.findOne).toHaveBeenCalledWith({
       _id: String(courseId),
       status: 'published',
+    });
+  });
+
+  it.each([
+    ['missing', CourseNotFoundException, undefined],
+    ['free', BadRequestException, 'This course is free.'],
+    [
+      'owner',
+      BadRequestException,
+      'Tutors already have access to their own courses.',
+    ],
+    ['legacy', BadRequestException, 'The course payment settings are invalid.'],
+    [
+      'invalid fee',
+      BadRequestException,
+      'The course payment settings are invalid.',
+    ],
+    [
+      'low fee',
+      BadRequestException,
+      'The course payment settings are invalid.',
+    ],
+    ['live key', SePayUnavailableException, undefined],
+    ['missing merchant', SePayUnavailableException, undefined],
+  ] as const)(
+    'rejects the %s case with the matching error',
+    async (state, error, message) => {
+      const f = fixture();
+      if (state === 'missing') f.courses.findOne.mockResolvedValue(null);
+      if (state === 'free') f.course.priceVnd = 0;
+      if (state === 'owner') f.course.tutorId = userId;
+      if (state === 'legacy') f.course.currency = 'USD';
+      if (state === 'invalid fee') f.course.platformFeePercent = 20;
+      if (state === 'low fee') f.course.platformFeePercent = 4;
+      if (state === 'live key')
+        process.env.SEPAY_SECRET_KEY = 'spsk_live_fixture';
+      if (state === 'missing merchant') delete process.env.SEPAY_MERCHANT_ID;
+      const checkout = f.service.checkout(String(courseId), user);
+      await expect(checkout).rejects.toBeInstanceOf(error);
+      if (message) await expect(checkout).rejects.toThrow(message);
+      expect(f.payments.findOneAndUpdate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('recovers the invoice another request created for the same checkout key', async () => {
+    const f = fixture();
+    const existing = { ...f.payment, checkoutUrl: 'https://sepay.test/saved' };
+    f.payments.findOneAndUpdate.mockReturnValueOnce(
+      Object.assign(Promise.resolve(null), {
+        orFail: () => ({
+          catch: (handler: (error: unknown) => unknown) =>
+            handler({ code: 11000, keyPattern: { checkoutKey: 1 } }),
+        }),
+      }) as never,
+    );
+    f.payments.findOne.mockImplementation(() => f.query(existing));
+    const init = sePayRedirect();
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl: 'https://sepay.test/saved',
+      resumed: true,
+    });
+    expect(f.payments.findOne).toHaveBeenCalledWith({
+      checkoutKey: `${userId}:${courseId}`,
+    });
+    expect(init).not.toHaveBeenCalled();
+  });
+
+  it('does not call SePay when another request holds the initialization claim', async () => {
+    const f = fixture();
+    f.payments.findOneAndUpdate.mockReturnValueOnce(f.query(f.payment));
+    f.payments.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    const init = sePayRedirect();
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl: undefined,
+      resumed: true,
+    });
+    expect(init).not.toHaveBeenCalled();
+  });
+
+  it('reloads the payment when saving the checkout link finds no claimed row', async () => {
+    const f = fixture();
+    const reloaded = {
+      ...f.payment,
+      checkoutUrl: 'https://sepay.test/from-reload',
+    };
+    f.payments.findOneAndUpdate
+      .mockReturnValueOnce(f.query(f.payment))
+      .mockResolvedValueOnce(null as never);
+    Object.assign(f.payments, {
+      findById: jest.fn(() => f.query(reloaded)),
+    });
+    sePayRedirect();
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl: 'https://sepay.test/from-reload',
+      resumed: true,
     });
   });
 

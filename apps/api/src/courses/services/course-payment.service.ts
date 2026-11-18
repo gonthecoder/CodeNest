@@ -5,7 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, Types } from 'mongoose';
+import { Connection, HydratedDocument, Model, Types } from 'mongoose';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { AuthUser } from '../../common';
@@ -61,6 +61,47 @@ const paidIpn = z.object({
   }),
 });
 
+type CourseDocument = HydratedDocument<Course>;
+type PaymentDocument = HydratedDocument<Payment>;
+type PaymentSplit = ReturnType<typeof paymentSplit>;
+type SePayCredentials = ReturnType<typeof sepayCredentials>;
+
+/** Validates the stored price and fee, then splits the amount with integer VND arithmetic. */
+function paymentSplit(
+  course: Pick<Course, 'currency' | 'priceVnd' | 'platformFeePercent'>,
+) {
+  const expectedAmount = course.priceVnd;
+  const platformFeePercent = course.platformFeePercent ?? 10;
+  if (
+    course.currency !== 'VND' ||
+    typeof expectedAmount !== 'number' ||
+    !Number.isSafeInteger(expectedAmount) ||
+    expectedAmount < 0 ||
+    !Number.isInteger(platformFeePercent) ||
+    platformFeePercent < 5 ||
+    platformFeePercent > 10
+  )
+    throw new BadRequestException('The course payment settings are invalid.');
+  const platformFeeVnd = Number(
+    (BigInt(expectedAmount) * BigInt(platformFeePercent)) / 100n,
+  );
+  return {
+    expectedAmount,
+    platformFeePercent,
+    platformFeeVnd,
+    tutorRevenueVnd: expectedAmount - platformFeeVnd,
+  };
+}
+
+function sepayCredentials() {
+  const merchant = process.env.SEPAY_MERCHANT_ID?.trim();
+  const secret = process.env.SEPAY_SECRET_KEY?.trim();
+  const callbackOrigin = sepayCallbackOrigin();
+  if (!merchant || !secret || !callbackOrigin || !sepayConfigured())
+    throw new SePayUnavailableException();
+  return { merchant, secret, callbackOrigin };
+}
+
 @Injectable()
 export class CoursePaymentService {
   private readonly logger = new Logger(CoursePaymentService.name);
@@ -88,48 +129,44 @@ export class CoursePaymentService {
       );
     if (await this.enrolments.exists({ userId: user.id, courseId }))
       return { message: 'You are already enrolled.' };
-
-    const expectedAmount = course.priceVnd;
-    const platformFeePercent = course.platformFeePercent ?? 10;
-    if (
-      course.currency !== 'VND' ||
-      typeof expectedAmount !== 'number' ||
-      !Number.isSafeInteger(expectedAmount) ||
-      expectedAmount < 0 ||
-      !Number.isInteger(platformFeePercent) ||
-      platformFeePercent < 5 ||
-      platformFeePercent > 10
-    )
-      throw new BadRequestException('The course payment settings are invalid.');
-
-    const merchant = process.env.SEPAY_MERCHANT_ID?.trim();
-    const secret = process.env.SEPAY_SECRET_KEY?.trim();
-    const callbackOrigin = sepayCallbackOrigin();
-    if (!merchant || !secret || !callbackOrigin || !sepayConfigured())
-      throw new SePayUnavailableException();
-
-    const id = new Types.ObjectId();
-    const userId = new Types.ObjectId(user.id);
-    const selector = { checkoutKey: courseCheckoutKey(userId, course._id) };
-    const now = new Date();
-    const platformFeeVnd = Number(
-      (BigInt(expectedAmount) * BigInt(platformFeePercent)) / 100n,
+    const split = paymentSplit(course);
+    const credentials = sepayCredentials();
+    const { payment, resumed } = await this.findOrCreatePayment(
+      course,
+      user.id,
+      split,
     );
-    let payment = await this.payments
+    const current = await this.ensureCheckoutUrl(payment, credentials);
+    return {
+      sessionId: current.sessionId,
+      checkoutUrl:
+        current.status === 'pending' ? current.checkoutUrl : undefined,
+      resumed,
+    };
+  }
+
+  /** One pending invoice per learner and course: reuse it, or create it if none exists. */
+  private async findOrCreatePayment(
+    course: CourseDocument,
+    userId: string,
+    split: PaymentSplit,
+  ) {
+    const id = new Types.ObjectId();
+    const owner = new Types.ObjectId(userId);
+    const selector = { checkoutKey: courseCheckoutKey(owner, course._id) };
+    const now = new Date();
+    const payment = await this.payments
       .findOneAndUpdate(
         selector,
         {
           $setOnInsert: {
             _id: id,
             sessionId: `CN-${id}`,
-            userId,
+            userId: owner,
             courseId: course._id,
             tutorId: course.tutorId,
             currency: 'VND',
-            expectedAmount,
-            platformFeePercent,
-            platformFeeVnd,
-            tutorRevenueVnd: expectedAmount - platformFeeVnd,
+            ...split,
             status: 'pending',
             createdAt: now,
             updatedAt: now,
@@ -144,54 +181,52 @@ export class CoursePaymentService {
           .findOne(selector)
           .orFail(new ConflictException('The checkout changed. Try again.'));
       });
+    return { payment, resumed: !payment._id.equals(id) };
+  }
 
-    const resumed = !payment._id.equals(id);
-    if (payment.status === 'pending' && !payment.checkoutUrl) {
-      const claimTime = new Date();
-      // The claim outlives the HTTP timeout and lets another request recover after a crash.
-      const initUntil = new Date(claimTime.getTime() + 15_000);
-      const pending = { _id: payment._id, status: 'pending' };
-      const claim = await this.payments.updateOne(
-        {
-          ...pending,
-          checkoutUrl: { $exists: false },
-          $or: [
-            { checkoutInitUntil: { $exists: false } },
-            { checkoutInitUntil: { $lte: claimTime } },
-          ],
-        },
-        { $set: { checkoutInitUntil: initUntil } },
+  /**
+   * Asks SePay for the checkout link once per invoice. A short claim lets only one request
+   * initialize it; it outlives the HTTP timeout so another request can recover after a crash.
+   */
+  private async ensureCheckoutUrl(
+    payment: PaymentDocument,
+    { merchant, secret, callbackOrigin }: SePayCredentials,
+  ) {
+    if (payment.status !== 'pending' || payment.checkoutUrl) return payment;
+    const claimTime = new Date();
+    const initUntil = new Date(claimTime.getTime() + 15_000);
+    const pending = { _id: payment._id, status: 'pending' };
+    const claim = await this.payments.updateOne(
+      {
+        ...pending,
+        checkoutUrl: { $exists: false },
+        $or: [
+          { checkoutInitUntil: { $exists: false } },
+          { checkoutInitUntil: { $lte: claimTime } },
+        ],
+      },
+      { $set: { checkoutInitUntil: initUntil } },
+    );
+    if (claim.modifiedCount !== 1) return payment;
+    const checkoutUrl = await initSePayCheckout(
+      payment,
+      merchant,
+      secret,
+      callbackOrigin,
+    );
+    if (!checkoutUrl) {
+      this.logger.warn(
+        `payment.sepay.init_unconfirmed sessionId=${payment.sessionId}`,
       );
-      if (claim.modifiedCount === 1) {
-        const checkoutUrl = await initSePayCheckout(
-          payment,
-          merchant,
-          secret,
-          callbackOrigin,
-        );
-        if (checkoutUrl) {
-          payment =
-            (await this.payments.findOneAndUpdate(
-              { ...pending, checkoutInitUntil: initUntil },
-              {
-                $set: { checkoutUrl },
-                $unset: { checkoutInitUntil: 1 },
-              },
-              { new: true },
-            )) ?? (await this.payments.findById(payment._id).orFail());
-        } else {
-          this.logger.warn(
-            `payment.sepay.init_unconfirmed sessionId=${payment.sessionId}`,
-          );
-        }
-      }
+      return payment;
     }
-    return {
-      sessionId: payment.sessionId,
-      checkoutUrl:
-        payment.status === 'pending' ? payment.checkoutUrl : undefined,
-      resumed,
-    };
+    return (
+      (await this.payments.findOneAndUpdate(
+        { ...pending, checkoutInitUntil: initUntil },
+        { $set: { checkoutUrl }, $unset: { checkoutInitUntil: 1 } },
+        { new: true },
+      )) ?? (await this.payments.findById(payment._id).orFail())
+    );
   }
 
   checkoutReturnUrl(sessionId: unknown, outcome: unknown) {
