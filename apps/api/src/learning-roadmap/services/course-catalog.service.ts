@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { Course } from '../courses/schemas/course.schema';
-import { Tag } from '../database/schemas/tag.schema';
-import { auditCourse, sourceText } from './catalog';
-import * as approval from './catalog-approval.json';
+import { Course } from '../../courses/schemas/course.schema';
+import { Tag } from '../../database/schemas/tag.schema';
+import { auditCourse, sourceText } from '../utils/catalog';
+import * as approval from '../catalog-approval.json';
 
 @Injectable()
 export class CourseCatalogService {

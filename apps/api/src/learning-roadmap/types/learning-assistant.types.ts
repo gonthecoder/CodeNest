@@ -1,5 +1,5 @@
-import type { LearningContextService } from './learning-context.service';
-import type { LearningSourcesService } from './learning-sources.service';
+import type { LearningContextService } from '../services/learning-context.service';
+import type { LearningSourcesService } from '../services/learning-sources.service';
 
 export type LearnerContext = Awaited<
   ReturnType<LearningContextService['forUser']>

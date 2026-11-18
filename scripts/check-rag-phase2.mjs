@@ -18,13 +18,13 @@ const { CourseKnowledgeSchema } = requireApi(
   './src/learning-roadmap/schemas/course-knowledge.schema.ts',
 );
 const { CourseCatalogService } = requireApi(
-  './src/learning-roadmap/course-catalog.service.ts',
+  './src/learning-roadmap/services/course-catalog.service.ts',
 );
 const { LearningSourcesService } = requireApi(
-  './src/learning-roadmap/learning-sources.service.ts',
+  './src/learning-roadmap/services/learning-sources.service.ts',
 );
 const { OllamaProvider } = requireApi(
-  './src/learning-roadmap/ollama.provider.ts',
+  './src/learning-roadmap/providers/ollama.provider.ts',
 );
 
 async function main() {

@@ -16,18 +16,18 @@ api('ts-node').register({
 api('reflect-metadata');
 const { ConfigService } = api('@nestjs/config');
 const { createConnection } = api('mongoose');
-const { auditCourse, sourceText } = api('./src/learning-roadmap/catalog.ts');
+const { auditCourse, sourceText } = api('./src/learning-roadmap/utils/catalog.ts');
 const { CourseIndexService } = api(
-  './src/learning-roadmap/course-index.service.ts',
+  './src/learning-roadmap/services/course-index.service.ts',
 );
 const { LearningAssistantAi } = api(
-  './src/learning-roadmap/learning-assistant.ai.ts',
+  './src/learning-roadmap/services/learning-assistant.ai.ts',
 );
 const { LearningSourcesService } = api(
-  './src/learning-roadmap/learning-sources.service.ts',
+  './src/learning-roadmap/services/learning-sources.service.ts',
 );
-const { OllamaProvider } = api('./src/learning-roadmap/ollama.provider.ts');
-const { RagProviderError } = api('./src/learning-roadmap/rag-provider.ts');
+const { OllamaProvider } = api('./src/learning-roadmap/providers/ollama.provider.ts');
+const { RagProviderError } = api('./src/learning-roadmap/providers/rag-provider.ts');
 const { CourseKnowledgeSchema } = api(
   './src/learning-roadmap/schemas/course-knowledge.schema.ts',
 );

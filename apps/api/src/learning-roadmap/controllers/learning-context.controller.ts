@@ -1,7 +1,7 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { AuthUser, CurrentUser, JwtAuthGuard } from '../common';
-import { LearningContextService } from './learning-context.service';
+import { AuthUser, CurrentUser, JwtAuthGuard } from '../../common';
+import { LearningContextService } from '../services/learning-context.service';
 
 @ApiTags('learning-roadmap')
 @ApiBearerAuth()

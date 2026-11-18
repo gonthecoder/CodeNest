@@ -3,8 +3,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { setTimeout as delay } from 'node:timers/promises';
 import { CourseCatalogService } from './course-catalog.service';
-import { EmbeddingSpace, RagProvider } from './rag-provider';
-import { CourseKnowledge } from './schemas/course-knowledge.schema';
+import { EmbeddingSpace, RagProvider } from '../providers/rag-provider';
+import { CourseKnowledge } from '../schemas/course-knowledge.schema';
 
 export const COURSE_VECTOR_INDEX = 'rag_course_metadata_v1';
 type SearchIndex = {

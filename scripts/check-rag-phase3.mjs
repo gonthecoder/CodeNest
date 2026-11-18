@@ -50,9 +50,9 @@ const { GlobalExceptionFilter } = api(
   './src/common/filters/global-exception.filter.ts',
 );
 const { RagProvider, RagProviderError } = api(
-  './src/learning-roadmap/rag-provider.ts',
+  './src/learning-roadmap/providers/rag-provider.ts',
 );
-const { OllamaProvider } = api('./src/learning-roadmap/ollama.provider.ts');
+const { OllamaProvider } = api('./src/learning-roadmap/providers/ollama.provider.ts');
 const approval = api('./src/learning-roadmap/catalog-approval.json');
 const deferred = () => {
   let resolve;

@@ -16,13 +16,13 @@ import {
   CurrentUser,
   JwtAuthGuard,
   ParseMongoIdPipe,
-} from '../common';
+} from '../../common';
 import {
   AssistantRevisionDto,
   LearningMessagesQueryDto,
   SendLearningMessageDto,
-} from './learning-assistant.dto';
-import { LearningAssistantService } from './learning-assistant.service';
+} from '../dto/learning-assistant.dto';
+import { LearningAssistantService } from '../services/learning-assistant.service';
 
 @ApiTags('learning-chat')
 @ApiBearerAuth()

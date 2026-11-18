@@ -6,16 +6,16 @@ import {
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
-import { User } from '../auth/schemas/user.schema';
-import { AccountUnavailableException } from '../common/exceptions';
+import { User } from '../../auth/schemas/user.schema';
+import { AccountUnavailableException } from '../../common/exceptions';
 import {
   AssistantReply,
   GoalProposal,
   StoredRoadmap,
-} from './learning-assistant.types';
-import { LearningMessagesQueryDto } from './learning-assistant.dto';
-import { LearningMessage } from './schemas/learning-message.schema';
-import { LearningRoadmap } from './schemas/learning-roadmap.schema';
+} from '../types/learning-assistant.types';
+import { LearningMessagesQueryDto } from '../dto/learning-assistant.dto';
+import { LearningMessage } from '../schemas/learning-message.schema';
+import { LearningRoadmap } from '../schemas/learning-roadmap.schema';
 
 export type AssistantState = LearningRoadmap & { _id: Types.ObjectId };
 export type StoredMessage = LearningMessage & {

@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { AccountUnavailableException } from '../common/exceptions';
-import { LearningContextService } from './learning-context.service';
+import { LearningContextService } from './services/learning-context.service';
 
 const id = (n: number) => new Types.ObjectId(n.toString(16).padStart(24, '0'));
 const query = (value: unknown) => ({

@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { AssessmentAnalyticsService } from '../assessment/services/assessment-analytics.service';
-import { User } from '../auth/schemas/user.schema';
-import { AuthUser } from '../common';
-import { AccountUnavailableException } from '../common/exceptions';
-import { LearningProgressService } from '../courses/services/learning-progress.service';
-import { Tag } from '../database/schemas/tag.schema';
-import { Level } from '../common/types/domain.types';
+import { AssessmentAnalyticsService } from '../../assessment/services/assessment-analytics.service';
+import { User } from '../../auth/schemas/user.schema';
+import { AuthUser } from '../../common';
+import { AccountUnavailableException } from '../../common/exceptions';
+import { LearningProgressService } from '../../courses/services/learning-progress.service';
+import { Tag } from '../../database/schemas/tag.schema';
+import { Level } from '../../common/types/domain.types';
 
 @Injectable()
 export class LearningContextService {

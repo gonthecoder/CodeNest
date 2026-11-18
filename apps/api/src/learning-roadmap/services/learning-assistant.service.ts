@@ -2,8 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { z } from 'zod';
-import { AuthUser } from '../common';
-import { Course } from '../courses/schemas/course.schema';
+import { AuthUser } from '../../common';
+import { Course } from '../../courses/schemas/course.schema';
 import { CourseCatalogService } from './course-catalog.service';
 import {
   boundedHistory,
@@ -13,7 +13,7 @@ import {
 import {
   LearningMessagesQueryDto,
   SendLearningMessageDto,
-} from './learning-assistant.dto';
+} from '../dto/learning-assistant.dto';
 import {
   AssistantReply,
   GoalProposal,
@@ -22,7 +22,7 @@ import {
   LearningSource,
   SourceRef,
   StoredRoadmap,
-} from './learning-assistant.types';
+} from '../types/learning-assistant.types';
 import {
   AssistantState,
   AssistantTurn,
@@ -31,9 +31,12 @@ import {
   StoredMessage,
 } from './learning-assistant.store';
 import { LearningContextService } from './learning-context.service';
-import { CatalogSources, learningFingerprint } from './learning-roadmap.logic';
+import {
+  CatalogSources,
+  learningFingerprint,
+} from '../utils/learning-roadmap.logic';
 import { LearningSourcesService } from './learning-sources.service';
-import { RagMessage, RagProviderError } from './rag-provider';
+import { RagMessage, RagProviderError } from '../providers/rag-provider';
 
 type Resources = {
   context: LearnerContext;

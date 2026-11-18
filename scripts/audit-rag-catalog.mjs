@@ -11,7 +11,7 @@ requireApi('ts-node').register({
   project: fileURLToPath(new URL('../apps/api/tsconfig.json', import.meta.url)),
   transpileOnly: true,
 });
-export const { auditCourse } = requireApi('./src/learning-roadmap/catalog.ts');
+export const { auditCourse } = requireApi('./src/learning-roadmap/utils/catalog.ts');
 
 async function main() {
   const require = createRequire(

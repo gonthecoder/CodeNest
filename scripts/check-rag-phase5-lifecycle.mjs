@@ -10,9 +10,9 @@ export async function checkPhase5Lifecycle({
 }) {
   assert.match(models.User.db.name, /^codenest_rag3_[a-f0-9]{16}$/);
   const { LearningAssistantStore } = api(
-    './src/learning-roadmap/learning-assistant.store.ts',
+    './src/learning-roadmap/services/learning-assistant.store.ts',
   );
-  const { RagProvider } = api('./src/learning-roadmap/rag-provider.ts');
+  const { RagProvider } = api('./src/learning-roadmap/providers/rag-provider.ts');
   const { getStorageToken, ThrottlerStorageService } = api('@nestjs/throttler');
   const store = app.get(LearningAssistantStore);
   const provider = app.get(RagProvider);

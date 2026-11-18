@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
-import type { AssistantReply } from '../learning-assistant.types';
+import type { AssistantReply } from '../types/learning-assistant.types';
 
 @Schema({ timestamps: true })
 export class LearningMessage {

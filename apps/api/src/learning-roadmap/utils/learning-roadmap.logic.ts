@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { LearnerContext } from './learning-assistant.types';
-import { CourseCatalogService } from './course-catalog.service';
+import { LearnerContext } from '../types/learning-assistant.types';
+import { CourseCatalogService } from '../services/course-catalog.service';
 
 export type CatalogSources = Awaited<
   ReturnType<CourseCatalogService['approvedSources']>

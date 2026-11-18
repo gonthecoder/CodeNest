@@ -12,7 +12,7 @@
     "test:integration": "node scripts/integration.mjs",
     "migrate": "ts-node -r tsconfig-paths/register src/database/migrate.ts",
     "seed": "ts-node -r tsconfig-paths/register src/seed.ts",
-    "rag:index": "ts-node src/learning-roadmap/reindex.ts"
+    "rag:index": "ts-node src/learning-roadmap/scripts/reindex.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.873.0",

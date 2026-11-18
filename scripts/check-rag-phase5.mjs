@@ -27,15 +27,15 @@ const { CourseKnowledgeSchema } = api(
   './src/learning-roadmap/schemas/course-knowledge.schema.ts',
 );
 const { CourseCatalogService } = api(
-  './src/learning-roadmap/course-catalog.service.ts',
+  './src/learning-roadmap/services/course-catalog.service.ts',
 );
 const { LearningSourcesService } = api(
-  './src/learning-roadmap/learning-sources.service.ts',
+  './src/learning-roadmap/services/learning-sources.service.ts',
 );
 const { LearningAssistantAi } = api(
-  './src/learning-roadmap/learning-assistant.ai.ts',
+  './src/learning-roadmap/services/learning-assistant.ai.ts',
 );
-const { OllamaProvider } = api('./src/learning-roadmap/ollama.provider.ts');
+const { OllamaProvider } = api('./src/learning-roadmap/providers/ollama.provider.ts');
 const { RecommendationService } = api(
   './src/recommendations/recommendation.service.ts',
 );

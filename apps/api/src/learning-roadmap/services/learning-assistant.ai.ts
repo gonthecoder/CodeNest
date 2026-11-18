@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { STRENGTH_SCORE } from '../assessment/utils/assessment-analytics';
-import { LearnerContext, LearningSource } from './learning-assistant.types';
-import { RagMessage, RagProvider } from './rag-provider';
+import { STRENGTH_SCORE } from '../../assessment/utils/assessment-analytics';
+import {
+  LearnerContext,
+  LearningSource,
+} from '../types/learning-assistant.types';
+import { RagMessage, RagProvider } from '../providers/rag-provider';
 
 export const routeSchema = z
   .object({

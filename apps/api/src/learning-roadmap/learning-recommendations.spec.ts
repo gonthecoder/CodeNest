@@ -1,7 +1,7 @@
-import { LearningAssistantAi } from './learning-assistant.ai';
-import { LearningAssistantService } from './learning-assistant.service';
-import type { LearnerContext } from './learning-assistant.types';
-import { RagProviderError } from './rag-provider';
+import { LearningAssistantAi } from './services/learning-assistant.ai';
+import { LearningAssistantService } from './services/learning-assistant.service';
+import type { LearnerContext } from './types/learning-assistant.types';
+import { RagProviderError } from './providers/rag-provider';
 
 const user = {
   id: '9'.repeat(24),

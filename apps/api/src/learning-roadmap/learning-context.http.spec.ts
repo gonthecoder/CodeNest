@@ -14,10 +14,10 @@ import { ProfileService } from '../auth/services/profile.service';
 import { JwtAuthGuard } from '../common';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
 import { LearningProgressService } from '../courses/services/learning-progress.service';
-import { LearningContextController } from './learning-context.controller';
-import { LearningContextService } from './learning-context.service';
-import { LearningSourcesController } from './learning-sources.controller';
-import { LearningSourcesService } from './learning-sources.service';
+import { LearningContextController } from './controllers/learning-context.controller';
+import { LearningContextService } from './services/learning-context.service';
+import { LearningSourcesController } from './controllers/learning-sources.controller';
+import { LearningSourcesService } from './services/learning-sources.service';
 
 const id = (n: number) => new Types.ObjectId(n.toString(16).padStart(24, '0'));
 const query = (value: unknown) => ({

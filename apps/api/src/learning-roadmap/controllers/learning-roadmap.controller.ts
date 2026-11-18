@@ -15,9 +15,9 @@ import {
   CurrentUser,
   JwtAuthGuard,
   ParseMongoIdPipe,
-} from '../common';
-import { AssistantRevisionDto } from './learning-assistant.dto';
-import { LearningAssistantService } from './learning-assistant.service';
+} from '../../common';
+import { AssistantRevisionDto } from '../dto/learning-assistant.dto';
+import { LearningAssistantService } from '../services/learning-assistant.service';
 
 @ApiTags('learning-roadmap')
 @ApiBearerAuth()

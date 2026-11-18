@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { AuthUser } from '../common';
+import { AuthUser } from '../../common';
 import { CourseCatalogService } from './course-catalog.service';
 import { COURSE_VECTOR_INDEX } from './course-index.service';
 import { LearningContextService } from './learning-context.service';
-import { embeddingQuery, rankSources } from './learning-sources.logic';
-import { RagProvider, RagProviderError } from './rag-provider';
-import { CourseKnowledge } from './schemas/course-knowledge.schema';
-import type { LearnerContext } from './learning-assistant.types';
+import { embeddingQuery, rankSources } from '../utils/learning-sources.logic';
+import { RagProvider, RagProviderError } from '../providers/rag-provider';
+import { CourseKnowledge } from '../schemas/course-knowledge.schema';
+import type { LearnerContext } from '../types/learning-assistant.types';
 
 type FallbackReason =
   | 'NO_QUERY'

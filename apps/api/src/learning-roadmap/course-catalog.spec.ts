@@ -1,6 +1,6 @@
-import { auditCourse } from './catalog';
+import { auditCourse } from './utils/catalog';
 import * as approval from './catalog-approval.json';
-import { CourseCatalogService } from './course-catalog.service';
+import { CourseCatalogService } from './services/course-catalog.service';
 
 it('loads only the explicitly reviewed IDs and a public projection without lesson bodies or transcript', async () => {
   const courses = {

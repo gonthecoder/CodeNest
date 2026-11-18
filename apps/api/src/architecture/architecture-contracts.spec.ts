@@ -101,19 +101,19 @@ import { NotificationQueryDto } from '../notifications/dto/notification-query.dt
 import { NotificationsController } from '../notifications/notifications.controller';
 import { NotificationSchema } from '../notifications/schemas/notification.schema';
 import { RecommendationController } from '../recommendations/recommendation.controller';
-import { LearningChatController } from '../learning-roadmap/learning-chat.controller';
-import { LearningRoadmapController } from '../learning-roadmap/learning-roadmap.controller';
+import { LearningChatController } from '../learning-roadmap/controllers/learning-chat.controller';
+import { LearningRoadmapController } from '../learning-roadmap/controllers/learning-roadmap.controller';
 import { LearningRoadmapSchema } from '../learning-roadmap/schemas/learning-roadmap.schema';
 import { LearningMessageSchema } from '../learning-roadmap/schemas/learning-message.schema';
 import {
   AssistantRevisionDto,
   SendLearningMessageDto,
   LearningMessagesQueryDto,
-} from '../learning-roadmap/learning-assistant.dto';
+} from '../learning-roadmap/dto/learning-assistant.dto';
 import { CourseKnowledgeSchema } from '../learning-roadmap/schemas/course-knowledge.schema';
-import { LearningSourcesController } from '../learning-roadmap/learning-sources.controller';
-import { LearningSourcesDto } from '../learning-roadmap/learning-sources.dto';
-import { LearningContextController } from '../learning-roadmap/learning-context.controller';
+import { LearningSourcesController } from '../learning-roadmap/controllers/learning-sources.controller';
+import { LearningSourcesDto } from '../learning-roadmap/dto/learning-sources.dto';
+import { LearningContextController } from '../learning-roadmap/controllers/learning-context.controller';
 import { MediaUploadSchema } from '../storage/schemas/media-upload.schema';
 
 function contractValue(value: unknown): unknown {

@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../app.module';
-import { CourseIndexService } from './course-index.service';
+import { AppModule } from '../../app.module';
+import { CourseIndexService } from '../services/course-index.service';
 
 async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, {

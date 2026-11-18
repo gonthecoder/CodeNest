@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
-import { OllamaProvider } from './ollama.provider';
-import { RagProviderError } from './rag-provider';
+import { OllamaProvider } from './providers/ollama.provider';
+import { RagProviderError } from './providers/rag-provider';
 
 const digest = 'a'.repeat(64);
 const tags = (extra = {}) => ({

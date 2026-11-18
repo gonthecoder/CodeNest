@@ -1,9 +1,9 @@
 import {
   levelFit,
   scoreRecommendation,
-} from '../recommendations/recommendation.logic';
-import { CourseCatalogService } from './course-catalog.service';
-import { LearningContextService } from './learning-context.service';
+} from '../../recommendations/recommendation.logic';
+import { CourseCatalogService } from '../services/course-catalog.service';
+import { LearningContextService } from '../services/learning-context.service';
 
 type Source = Awaited<
   ReturnType<CourseCatalogService['approvedSources']>

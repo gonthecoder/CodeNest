@@ -1,13 +1,13 @@
 import { ConflictException } from '@nestjs/common';
 import { z } from 'zod';
-import { LearningAssistantService } from './learning-assistant.service';
+import { LearningAssistantService } from './services/learning-assistant.service';
 import type {
   AssistantReply,
   GoalProposal,
   LearnerContext,
   StoredRoadmap,
-} from './learning-assistant.types';
-import { RagProviderError } from './rag-provider';
+} from './types/learning-assistant.types';
+import { RagProviderError } from './providers/rag-provider';
 
 // Characterizes every branch of LearningAssistantService.send()/propose() before refactoring it.
 const user = {

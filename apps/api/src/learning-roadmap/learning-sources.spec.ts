@@ -1,11 +1,11 @@
 import { Model, Types } from 'mongoose';
 import { AuthUser } from '../common';
-import { auditCourse, sourceText } from './catalog';
-import { CourseCatalogService } from './course-catalog.service';
-import { LearningContextService } from './learning-context.service';
-import { rankSources } from './learning-sources.logic';
-import { LearningSourcesService } from './learning-sources.service';
-import { RagProvider, RagProviderError } from './rag-provider';
+import { auditCourse, sourceText } from './utils/catalog';
+import { CourseCatalogService } from './services/course-catalog.service';
+import { LearningContextService } from './services/learning-context.service';
+import { rankSources } from './utils/learning-sources.logic';
+import { LearningSourcesService } from './services/learning-sources.service';
+import { RagProvider, RagProviderError } from './providers/rag-provider';
 import { CourseKnowledge } from './schemas/course-knowledge.schema';
 
 const id = (n: number) => n.toString(16).padStart(24, '0');

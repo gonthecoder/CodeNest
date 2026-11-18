@@ -3,9 +3,12 @@ import {
   boundedHistory,
   groundedAnswer,
   routeSchema,
-} from './learning-assistant.ai';
-import { LearnerContext, LearningSource } from './learning-assistant.types';
-import { RagProvider, RagProviderError } from './rag-provider';
+} from './services/learning-assistant.ai';
+import {
+  LearnerContext,
+  LearningSource,
+} from './types/learning-assistant.types';
+import { RagProvider, RagProviderError } from './providers/rag-provider';
 
 const courseId = '1'.repeat(24);
 const sourceId = `course:${courseId}:aaaaaaaaaaaa`;

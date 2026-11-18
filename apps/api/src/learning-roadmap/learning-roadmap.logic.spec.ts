@@ -1,5 +1,8 @@
-import { learningFingerprint, CatalogSources } from './learning-roadmap.logic';
-import { LearnerContext } from './learning-assistant.types';
+import {
+  learningFingerprint,
+  CatalogSources,
+} from './utils/learning-roadmap.logic';
+import { LearnerContext } from './types/learning-assistant.types';
 
 const context = (): LearnerContext => ({
   goal: 'Build APIs',

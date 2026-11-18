@@ -1,10 +1,10 @@
 import { Types } from 'mongoose';
-import { CourseCatalogService } from './course-catalog.service';
+import { CourseCatalogService } from './services/course-catalog.service';
 import {
   COURSE_VECTOR_INDEX,
   CourseIndexService,
   vectorIndexDefinition,
-} from './course-index.service';
+} from './services/course-index.service';
 
 const courseId = '1'.repeat(24);
 const source = {
