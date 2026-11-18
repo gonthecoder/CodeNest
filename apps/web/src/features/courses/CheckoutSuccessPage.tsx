@@ -7,13 +7,7 @@ import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
 import { Alert } from '../../components/ui/Feedback';
 import { errorText } from '../../utils/format';
-
-type CheckoutStatus = {
-  status: 'pending' | 'paid' | 'failed' | 'cancelled';
-  enrolled: boolean;
-  courseId: string;
-  checkoutUrl?: string;
-};
+import { checkoutView, type CheckoutStatus } from './checkout-view';
 
 export function CheckoutSuccessPage() {
   const { token, user } = useAuth();
@@ -63,76 +57,38 @@ export function CheckoutSuccessPage() {
         ? 3000
         : false,
   });
-  const paid = status?.status === 'paid' && status.enrolled;
-  const pending = status?.status === 'pending';
-  const cancelled = status?.status === 'cancelled';
-  const cancelUnconfirmed = pending && cancellation.data?.status === 'pending';
-  const checkoutUrl =
-    pending &&
-    !cancellation.isPending &&
-    !cancelUnconfirmed &&
-    outcome !== 'success'
-      ? status.checkoutUrl
-      : undefined;
-  const title = paid
-    ? 'Payment confirmed'
-    : cancelled
-      ? 'Order cancelled'
-      : checkoutUrl
-        ? 'Continue your payment'
-        : 'Verifying payment';
-  let message = 'CodeNest will open the course once SePay confirms payment.';
-  if (!sessionId) message = 'The checkout reference is missing.';
-  else if (paid) message = 'Your course is ready.';
-  else if (cancelled)
-    message =
-      'SePay confirmed cancellation. You can start a new order from the course.';
-  else if (cancellation.isPending)
-    message = 'Waiting for SePay to confirm cancellation…';
-  else if (cancelUnconfirmed)
-    message =
-      'SePay is still verifying this order. Check again before trying to cancel it.';
-  else if (isFetching && !status) message = 'Checking this payment…';
-  else if (checkoutUrl)
-    message =
-      'Continue with this order, or cancel it before starting a new one.';
-  else if (pending && outcome !== 'success')
-    message =
-      'Check again for the checkout link, or return to the course to retry this order.';
+  const view = checkoutView({
+    sessionId,
+    outcome,
+    status,
+    isFetching,
+    cancelling: cancellation.isPending,
+    cancelResult: cancellation.data,
+  });
 
   return (
     <Page>
       <div className="empty-state">
-        {paid && <CheckCircle2 size={40} aria-hidden="true" />}
-        <h1>{title}</h1>
+        {view.paid && <CheckCircle2 size={40} aria-hidden="true" />}
+        <h1>{view.title}</h1>
         <p>SePay Sandbox · Simulated payment</p>
         {(error || cancellation.error) && (
           <Alert>{errorText(error || cancellation.error)}</Alert>
         )}
-        <p role="status">{message}</p>
+        <p role="status">{view.message}</p>
         <div className="action-row">
-          {checkoutUrl && (
-            <a className="button" href={checkoutUrl}>
+          {view.checkoutUrl && (
+            <a className="button" href={view.checkoutUrl}>
               Continue to SePay
             </a>
           )}
-          {paid ? (
-            <Link className="button" to={`/courses/${status.courseId}/learn`}>
-              Start course
-            </Link>
-          ) : status?.courseId ? (
-            <Link
-              className={checkoutUrl ? 'button secondary' : 'button'}
-              to={`/courses/${status.courseId}`}
-            >
-              Back to course
-            </Link>
-          ) : (
-            <Link className="button" to="/learning">
-              Open my learning
-            </Link>
-          )}
-          {!paid && !cancelled && (
+          <Link
+            className={view.courseLink.primary ? 'button' : 'button secondary'}
+            to={view.courseLink.to}
+          >
+            {view.courseLink.label}
+          </Link>
+          {view.canCheckAgain && (
             <button
               className="button secondary"
               type="button"
@@ -144,7 +100,7 @@ export function CheckoutSuccessPage() {
               Check again
             </button>
           )}
-          {pending && (
+          {view.canCancel && (
             <button
               className="button secondary"
               type="button"

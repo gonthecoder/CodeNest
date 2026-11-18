@@ -12,25 +12,14 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import {
-  Bell,
-  BellRing,
-  BadgeCheck,
-  BookOpen,
-  CheckCheck,
-  CircleAlert,
-  CircleHelp,
-  CircleX,
-  EyeOff,
-  MessageCircleReply,
-  Sparkles,
-} from 'lucide-react';
+import { Bell, BellRing, CheckCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { request } from '../../api';
 import { useSessionSocket } from '../../socket';
 import { useAuth } from '../../auth';
 import type { Notification, NotificationType } from '../../types/models';
 import { resetAssessmentQueries } from '../assessment/assessment-queries';
+import { iconFor, routeFor } from './notification-routes';
 
 type NotificationPage = {
   items: Notification[];
@@ -60,67 +49,6 @@ const labels: Record<NotificationType, (actor?: string) => string> = {
   AI_RECOMMENDATION: () => 'A new course recommendation is ready',
   SYSTEM: () => 'CodeNest system notification',
 };
-
-function iconFor(type: NotificationType) {
-  if (type === 'QUESTION_ANSWERED' || type === 'ANSWER_REPLIED')
-    return <MessageCircleReply size={17} aria-hidden="true" />;
-  if (type === 'COURSE_APPROVED')
-    return <BadgeCheck size={17} aria-hidden="true" />;
-  if (type === 'COURSE_REJECTED')
-    return <CircleX size={17} aria-hidden="true" />;
-  if (type === 'COURSE_HIDDEN') return <EyeOff size={17} aria-hidden="true" />;
-  if (
-    type === 'COURSE_REVIEW_PENDING' ||
-    type === 'COURSE_ENROLLED' ||
-    type === 'COURSE_PUBLISHED' ||
-    type === 'COURSE_UPDATED'
-  )
-    return <BookOpen size={17} aria-hidden="true" />;
-  if (type === 'QUIZ_AVAILABLE' || type === 'QUIZ_RESULT')
-    return <CircleHelp size={17} aria-hidden="true" />;
-  if (type === 'PAYMENT_FAILED')
-    return <CircleAlert size={17} aria-hidden="true" />;
-  return <Sparkles size={17} aria-hidden="true" />;
-}
-
-function routeFor(notification: Notification) {
-  if (!notification.isAvailable) return null;
-  if (notification.type === 'TUTOR_APPLICATION_PENDING') return '/admin';
-  if (notification.type === 'COURSE_REVIEW_PENDING')
-    return notification.entityId
-      ? `/admin?course=${notification.entityId}`
-      : '/admin';
-  if (
-    notification.type === 'QUESTION_ANSWERED' ||
-    notification.type === 'ANSWER_REPLIED'
-  )
-    return notification.entityId ? `/questions/${notification.entityId}` : null;
-  if (notification.type === 'QUIZ_AVAILABLE')
-    return notification.entityId ? `/quizzes/${notification.entityId}` : null;
-  if (notification.type === 'QUIZ_RESULT') return '/learning/assessments';
-  if (notification.type === 'SKILL_ESTIMATE_IMPROVED') return '/learning';
-  if (
-    notification.type === 'COURSE_APPROVED' ||
-    notification.type === 'COURSE_REJECTED' ||
-    notification.type === 'COURSE_HIDDEN'
-  )
-    return notification.entityId
-      ? `/studio?course=${notification.entityId}`
-      : '/studio';
-  if (notification.type === 'PAYMENT_SUCCESS')
-    return notification.entityId
-      ? `/courses/${notification.entityId}/learn`
-      : null;
-  if (
-    notification.type === 'COURSE_ENROLLED' ||
-    notification.type === 'COURSE_PUBLISHED' ||
-    notification.type === 'COURSE_UPDATED' ||
-    notification.type === 'PAYMENT_FAILED'
-  )
-    return notification.entityId ? `/courses/${notification.entityId}` : null;
-  if (notification.type === 'AI_RECOMMENDATION') return '/learning';
-  return null;
-}
 
 function detailFor(notification: Notification) {
   const label = notification.entityLabel || notification.title;
