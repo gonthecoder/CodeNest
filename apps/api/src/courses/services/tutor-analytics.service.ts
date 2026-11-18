@@ -17,6 +17,19 @@ import { summarizeLessonProgress } from '../utils/learning-progress';
 import { confirmedSandboxPayment } from '../utils/sandbox-payment-revenue';
 import { CourseStudentReviewsService } from './course-student-reviews.service';
 
+/**
+ * `$expr` admitting only documents whose fields have the given BSON types
+ * (a list means any of them). Whole-field type checks also exclude arrays of otherwise valid values.
+ */
+const fieldTypes = (types: Record<string, string | string[]>) => {
+  const checks = Object.entries(types).map(([field, type]) =>
+    Array.isArray(type)
+      ? { $in: [{ $type: `$${field}` }, type] }
+      : { $eq: [{ $type: `$${field}` }, type] },
+  );
+  return checks.length === 1 ? checks[0] : { $and: checks };
+};
+
 const enrolledLearners: PipelineStage[] = [
   {
     $lookup: {
@@ -53,6 +66,63 @@ type CompletedLessons = {
   courseId: Types.ObjectId;
   lessonIds: Types.ObjectId[];
 };
+/** The latest scored attempt per learner and quiz, kept only for enrolled learners. */
+const latestAttemptsPipeline = (quizIds: Types.ObjectId[]): PipelineStage[] => [
+  {
+    $match: {
+      quizId: { $in: quizIds },
+      score: { $gte: 0, $lte: 100 },
+      // Whole-field type excludes arrays containing otherwise valid numbers.
+      $expr: fieldTypes({
+        quizId: 'objectId',
+        studentId: 'objectId',
+        score: ['double', 'int', 'long'],
+      }),
+    },
+  },
+  { $sort: { quizId: 1, studentId: 1, createdAt: -1, _id: -1 } },
+  {
+    $group: {
+      _id: { quizId: '$quizId', studentId: '$studentId' },
+      score: { $first: '$score' },
+      tagScores: { $first: '$tagScores' },
+    },
+  },
+  {
+    $lookup: {
+      from: 'quizzes',
+      localField: '_id.quizId',
+      foreignField: '_id',
+      pipeline: [{ $project: { courseId: 1 } }],
+      as: 'quiz',
+    },
+  },
+  { $unwind: '$quiz' },
+  {
+    $project: {
+      _id: 0,
+      userId: '$_id.studentId',
+      courseId: '$quiz.courseId',
+      score: 1,
+      tagScores: 1,
+    },
+  },
+  ...enrolledLearners,
+  { $project: { _id: 0, courseId: 1, score: 1, tagScores: 1 } },
+];
+
+/** Adds one score to a running sum/count bucket. */
+const addScore = (
+  buckets: Map<string, { sum: number; count: number }>,
+  key: string,
+  score: number,
+) => {
+  const bucket = buckets.get(key) || { sum: 0, count: 0 };
+  bucket.sum += score;
+  bucket.count++;
+  buckets.set(key, bucket);
+};
+
 type SelectedAttempt = {
   courseId: Types.ObjectId;
   score: unknown;
@@ -85,14 +155,12 @@ export class TutorAnalyticsService {
           $match: {
             courseId: { $in: courseIds },
             completed: true,
-            $expr: {
-              $and: [
-                { $eq: [{ $type: '$courseId' }, 'objectId'] },
-                { $eq: [{ $type: '$userId' }, 'objectId'] },
-                { $eq: [{ $type: '$lessonId' }, 'objectId'] },
-                { $eq: [{ $type: '$completed' }, 'bool'] },
-              ],
-            },
+            $expr: fieldTypes({
+              courseId: 'objectId',
+              userId: 'objectId',
+              lessonId: 'objectId',
+              completed: 'bool',
+            }),
           },
         },
         {
@@ -135,12 +203,7 @@ export class TutorAnalyticsService {
         .find({
           tutorId: user.id,
           courseId: { $in: courseIds },
-          $expr: {
-            $and: [
-              { $eq: [{ $type: '$tutorId' }, 'objectId'] },
-              { $eq: [{ $type: '$courseId' }, 'objectId'] },
-            ],
-          },
+          $expr: fieldTypes({ tutorId: 'objectId', courseId: 'objectId' }),
         })
         .select('_id courseId')
         .lean(),
@@ -153,69 +216,16 @@ export class TutorAnalyticsService {
     let quizAttemptCount = 0;
     if (quizzes.length) {
       const cursor = this.attempts
-        .aggregate([
-          {
-            $match: {
-              quizId: { $in: quizzes.map((quiz) => quiz._id) },
-              score: { $gte: 0, $lte: 100 },
-              // Whole-field type excludes arrays containing otherwise valid numbers.
-              $expr: {
-                $and: [
-                  { $eq: [{ $type: '$quizId' }, 'objectId'] },
-                  { $eq: [{ $type: '$studentId' }, 'objectId'] },
-                  { $in: [{ $type: '$score' }, ['double', 'int', 'long']] },
-                ],
-              },
-            },
-          },
-          { $sort: { quizId: 1, studentId: 1, createdAt: -1, _id: -1 } },
-          {
-            $group: {
-              _id: { quizId: '$quizId', studentId: '$studentId' },
-              score: { $first: '$score' },
-              tagScores: { $first: '$tagScores' },
-            },
-          },
-          {
-            $lookup: {
-              from: 'quizzes',
-              localField: '_id.quizId',
-              foreignField: '_id',
-              pipeline: [{ $project: { courseId: 1 } }],
-              as: 'quiz',
-            },
-          },
-          { $unwind: '$quiz' },
-          {
-            $project: {
-              _id: 0,
-              userId: '$_id.studentId',
-              courseId: '$quiz.courseId',
-              score: 1,
-              tagScores: 1,
-            },
-          },
-          ...enrolledLearners,
-          { $project: { _id: 0, courseId: 1, score: 1, tagScores: 1 } },
-        ])
+        .aggregate(latestAttemptsPipeline(quizzes.map((quiz) => quiz._id)))
         .cursor<SelectedAttempt>();
       try {
         for await (const attempt of cursor) {
           if (!isAssessmentScore(attempt.score)) continue;
           scoreSum += attempt.score;
           quizAttemptCount++;
-          const courseId = attempt.courseId.toString();
-          const course = courses.get(courseId) || { sum: 0, count: 0 };
-          course.sum += attempt.score;
-          course.count++;
-          courses.set(courseId, course);
-          for (const [tagId, score] of validTagScores(attempt.tagScores)) {
-            if (!tagById.has(tagId)) continue;
-            const topic = topics.get(tagId) || { sum: 0, count: 0 };
-            topic.sum += score;
-            topic.count++;
-            topics.set(tagId, topic);
-          }
+          addScore(courses, attempt.courseId.toString(), attempt.score);
+          for (const [tagId, score] of validTagScores(attempt.tagScores))
+            if (tagById.has(tagId)) addScore(topics, tagId, score);
         }
       } finally {
         await cursor.close();
@@ -246,7 +256,7 @@ export class TutorAnalyticsService {
     const ownedCourses = await this.courses
       .find({
         tutorId: user.id,
-        $expr: { $eq: [{ $type: '$tutorId' }, 'objectId'] },
+        $expr: fieldTypes({ tutorId: 'objectId' }),
       })
       .select('_id title status modules.lessons._id')
       .sort({ updatedAt: -1, _id: -1 })
@@ -284,12 +294,7 @@ export class TutorAnalyticsService {
         {
           $match: {
             courseId: { $in: courseIds },
-            $expr: {
-              $and: [
-                { $eq: [{ $type: '$userId' }, 'objectId'] },
-                { $eq: [{ $type: '$courseId' }, 'objectId'] },
-              ],
-            },
+            $expr: fieldTypes({ userId: 'objectId', courseId: 'objectId' }),
           },
         },
         {

@@ -203,3 +203,90 @@ export function calculateProvisionalProgressGuidance(
     reasonCodes,
   };
 }
+
+/** The evidence collected for one topic, as built by AssessmentAnalyticsService. */
+export type TopicEvidence = {
+  topicName: string;
+  practiceQuizzes: [
+    string,
+    { questions: ReadonlyMap<string, { difficulty: Level }> },
+  ][];
+  questionDifficulties: ReadonlyMap<string, Level>;
+  answers: ReadonlyMap<string, PracticeAnswer>;
+  lastEvidenceAt: Date | null;
+};
+
+/**
+ * Picks the practice quizzes to point the learner at: the one with the most unseen questions,
+ * and the one with the most unseen questions that still has some at `targetDifficulty`.
+ */
+function pickPracticeQuizzes(topic: TopicEvidence, targetDifficulty?: Level) {
+  let practiceQuizId: string | null = null;
+  let targetPracticeQuizId: string | null = null;
+  let mostUnseen = -1;
+  let mostMatchingUnseen = 0;
+  let mostMatchingAtTarget = 0;
+  for (const [quizId, quiz] of topic.practiceQuizzes) {
+    let unused = 0;
+    let unusedAtTarget = 0;
+    for (const [questionId, question] of quiz.questions) {
+      if (topic.answers.has(questionId)) continue;
+      unused++;
+      if (question.difficulty === targetDifficulty) unusedAtTarget++;
+    }
+    if (unused > mostUnseen) {
+      practiceQuizId = quizId;
+      mostUnseen = unused;
+    }
+    if (
+      unusedAtTarget > 0 &&
+      (unused > mostMatchingUnseen ||
+        (unused === mostMatchingUnseen &&
+          unusedAtTarget > mostMatchingAtTarget))
+    ) {
+      targetPracticeQuizId = quizId;
+      mostMatchingUnseen = unused;
+      mostMatchingAtTarget = unusedAtTarget;
+    }
+  }
+  return { practiceQuizId, targetPracticeQuizId, mostUnseen };
+}
+
+/** One topic of the skill-estimates response: estimate, progress guidance and suggested quiz. */
+export function presentTopicEstimate(
+  topicId: string,
+  topic: TopicEvidence,
+  scanLimited: boolean,
+) {
+  const estimate = calculateProvisionalSkillEstimate(
+    topic.answers,
+    topic.practiceQuizzes.length > 0,
+    scanLimited && topic.answers.size < topic.questionDifficulties.size,
+  );
+  const unseen = { beginner: 0, intermediate: 0, advanced: 0 };
+  for (const [questionId, difficulty] of topic.questionDifficulties)
+    if (!topic.answers.has(questionId)) unseen[difficulty]++;
+  const guidance = calculateProvisionalProgressGuidance(estimate, unseen);
+  const targetDifficulty = guidance.requirements?.targetDifficulty;
+  const { practiceQuizId, targetPracticeQuizId, mostUnseen } =
+    pickPracticeQuizzes(topic, targetDifficulty);
+  const needsTargetPractice =
+    (guidance.bestCaseNewTargetDifficultyQuestionsNeeded ?? 0) > 0;
+  return {
+    topicId,
+    topicName: topic.topicName,
+    practiceQuizId,
+    lastEvidenceAt: topic.lastEvidenceAt?.toISOString() ?? null,
+    ...estimate,
+    progressGuidance: {
+      ...guidance,
+      suggestedPracticeQuizId:
+        targetDifficulty &&
+        guidance.availableUnseenEligibleQuestions !== null &&
+        mostUnseen > 0
+          ? ((needsTargetPractice ? targetPracticeQuizId : null) ??
+            practiceQuizId)
+          : null,
+    },
+  };
+}

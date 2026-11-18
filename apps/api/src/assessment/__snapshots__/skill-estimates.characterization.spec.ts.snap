@@ -1,0 +1,383 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`AssessmentAnalyticsService.skillEstimates (characterization) keeps the per-topic estimates for a declared level, full scan 1`] = `
+{
+  "policyVersion": "provisional-mvp-v1",
+  "selfReportedLevel": "intermediate",
+  "topics": [
+    {
+      "byDifficulty": {},
+      "confidence": null,
+      "correct": 0,
+      "lastEvidenceAt": null,
+      "practiceQuizId": null,
+      "progressGuidance": {
+        "availableUnseenEligibleQuestions": 0,
+        "availableUnseenTargetDifficultyQuestions": 0,
+        "bestCaseNewCorrectQuestionsNeeded": 5,
+        "bestCaseNewTargetDifficultyQuestionsNeeded": 1,
+        "canMeetTargetWithCurrentBank": false,
+        "reasonCodes": [
+          "NOT_ENOUGH_NEW_QUESTIONS",
+          "INSUFFICIENT_NEW_DIFFICULTY_COVERAGE",
+        ],
+        "requirements": {
+          "minimumDistinctQuestions": 5,
+          "minimumOverallAccuracyPercent": 60,
+          "minimumTargetDifficultyAccuracyPercent": 50,
+          "minimumTargetDifficultyQuestions": 1,
+          "targetDifficulty": "beginner",
+        },
+        "suggestedPracticeQuizId": null,
+        "targetLevel": "beginner",
+      },
+      "provisionalLevel": null,
+      "reasonCodes": [
+        "NO_ELIGIBLE_PRACTICE",
+      ],
+      "sampleSize": 0,
+      "status": "INSUFFICIENT_DATA",
+      "topicId": "html",
+      "topicName": "HTML",
+      "total": 0,
+    },
+    {
+      "byDifficulty": {
+        "advanced": {
+          "correct": 3,
+          "total": 4,
+        },
+        "beginner": {
+          "correct": 2,
+          "total": 3,
+        },
+        "intermediate": {
+          "correct": 2,
+          "total": 4,
+        },
+      },
+      "confidence": "low",
+      "correct": 7,
+      "lastEvidenceAt": "2026-01-02T03:04:05.000Z",
+      "practiceQuizId": "quiz-js-b",
+      "progressGuidance": {
+        "availableUnseenEligibleQuestions": 4,
+        "availableUnseenTargetDifficultyQuestions": 1,
+        "bestCaseNewCorrectQuestionsNeeded": 9,
+        "bestCaseNewTargetDifficultyQuestionsNeeded": 4,
+        "canMeetTargetWithCurrentBank": false,
+        "reasonCodes": [
+          "NOT_ENOUGH_NEW_QUESTIONS",
+          "INSUFFICIENT_NEW_DIFFICULTY_COVERAGE",
+        ],
+        "requirements": {
+          "minimumDistinctQuestions": 5,
+          "minimumOverallAccuracyPercent": 80,
+          "minimumTargetDifficultyAccuracyPercent": 75,
+          "minimumTargetDifficultyQuestions": 2,
+          "targetDifficulty": "intermediate",
+        },
+        "suggestedPracticeQuizId": "quiz-js-b",
+        "targetLevel": "intermediate",
+      },
+      "provisionalLevel": "beginner",
+      "reasonCodes": [
+        "ADVANCED_NOT_SUPPORTED",
+      ],
+      "sampleSize": 11,
+      "status": "PROVISIONAL",
+      "topicId": "js",
+      "topicName": "JavaScript",
+      "total": 11,
+    },
+    {
+      "byDifficulty": {
+        "advanced": {
+          "correct": 2,
+          "total": 2,
+        },
+        "beginner": {
+          "correct": 0,
+          "total": 3,
+        },
+        "intermediate": {
+          "correct": 2,
+          "total": 2,
+        },
+      },
+      "confidence": null,
+      "correct": 4,
+      "lastEvidenceAt": "2026-01-02T03:04:05.000Z",
+      "practiceQuizId": "quiz-node",
+      "progressGuidance": {
+        "availableUnseenEligibleQuestions": 5,
+        "availableUnseenTargetDifficultyQuestions": 1,
+        "bestCaseNewCorrectQuestionsNeeded": 3,
+        "bestCaseNewTargetDifficultyQuestionsNeeded": 3,
+        "canMeetTargetWithCurrentBank": false,
+        "reasonCodes": [
+          "INSUFFICIENT_NEW_DIFFICULTY_COVERAGE",
+        ],
+        "requirements": {
+          "minimumDistinctQuestions": 5,
+          "minimumOverallAccuracyPercent": 60,
+          "minimumTargetDifficultyAccuracyPercent": 50,
+          "minimumTargetDifficultyQuestions": 1,
+          "targetDifficulty": "beginner",
+        },
+        "suggestedPracticeQuizId": "quiz-node",
+        "targetLevel": "beginner",
+      },
+      "provisionalLevel": null,
+      "reasonCodes": [
+        "LOW_SCORE",
+        "ADVANCED_NOT_SUPPORTED",
+      ],
+      "sampleSize": 7,
+      "status": "INSUFFICIENT_DATA",
+      "topicId": "node",
+      "topicName": "Node.js",
+      "total": 7,
+    },
+    {
+      "byDifficulty": {
+        "advanced": {
+          "correct": 0,
+          "total": 1,
+        },
+        "beginner": {
+          "correct": 1,
+          "total": 1,
+        },
+        "intermediate": {
+          "correct": 0,
+          "total": 1,
+        },
+      },
+      "confidence": null,
+      "correct": 1,
+      "lastEvidenceAt": "2026-01-02T03:04:05.000Z",
+      "practiceQuizId": "quiz-react",
+      "progressGuidance": {
+        "availableUnseenEligibleQuestions": 6,
+        "availableUnseenTargetDifficultyQuestions": 2,
+        "bestCaseNewCorrectQuestionsNeeded": 2,
+        "bestCaseNewTargetDifficultyQuestionsNeeded": 0,
+        "canMeetTargetWithCurrentBank": true,
+        "reasonCodes": [],
+        "requirements": {
+          "minimumDistinctQuestions": 5,
+          "minimumOverallAccuracyPercent": 60,
+          "minimumTargetDifficultyAccuracyPercent": 50,
+          "minimumTargetDifficultyQuestions": 1,
+          "targetDifficulty": "beginner",
+        },
+        "suggestedPracticeQuizId": "quiz-react",
+        "targetLevel": "beginner",
+      },
+      "provisionalLevel": null,
+      "reasonCodes": [
+        "NOT_ENOUGH_DISTINCT_QUESTIONS",
+        "ADVANCED_NOT_SUPPORTED",
+      ],
+      "sampleSize": 3,
+      "status": "INSUFFICIENT_DATA",
+      "topicId": "react",
+      "topicName": "React",
+      "total": 3,
+    },
+  ],
+}
+`;
+
+exports[`AssessmentAnalyticsService.skillEstimates (characterization) keeps the per-topic estimates for an unknown declared level, limited scan 1`] = `
+{
+  "policyVersion": "provisional-mvp-v1",
+  "selfReportedLevel": null,
+  "topics": [
+    {
+      "byDifficulty": {},
+      "confidence": null,
+      "correct": 0,
+      "lastEvidenceAt": null,
+      "practiceQuizId": null,
+      "progressGuidance": {
+        "availableUnseenEligibleQuestions": 0,
+        "availableUnseenTargetDifficultyQuestions": 0,
+        "bestCaseNewCorrectQuestionsNeeded": 5,
+        "bestCaseNewTargetDifficultyQuestionsNeeded": 1,
+        "canMeetTargetWithCurrentBank": false,
+        "reasonCodes": [
+          "NOT_ENOUGH_NEW_QUESTIONS",
+          "INSUFFICIENT_NEW_DIFFICULTY_COVERAGE",
+        ],
+        "requirements": {
+          "minimumDistinctQuestions": 5,
+          "minimumOverallAccuracyPercent": 60,
+          "minimumTargetDifficultyAccuracyPercent": 50,
+          "minimumTargetDifficultyQuestions": 1,
+          "targetDifficulty": "beginner",
+        },
+        "suggestedPracticeQuizId": null,
+        "targetLevel": "beginner",
+      },
+      "provisionalLevel": null,
+      "reasonCodes": [
+        "NO_ELIGIBLE_PRACTICE",
+      ],
+      "sampleSize": 0,
+      "status": "INSUFFICIENT_DATA",
+      "topicId": "html",
+      "topicName": "HTML",
+      "total": 0,
+    },
+    {
+      "byDifficulty": {
+        "advanced": {
+          "correct": 3,
+          "total": 4,
+        },
+        "beginner": {
+          "correct": 2,
+          "total": 3,
+        },
+        "intermediate": {
+          "correct": 2,
+          "total": 4,
+        },
+      },
+      "confidence": null,
+      "correct": 7,
+      "lastEvidenceAt": "2026-01-02T03:04:05.000Z",
+      "practiceQuizId": "quiz-js-b",
+      "progressGuidance": {
+        "availableUnseenEligibleQuestions": null,
+        "availableUnseenTargetDifficultyQuestions": null,
+        "bestCaseNewCorrectQuestionsNeeded": null,
+        "bestCaseNewTargetDifficultyQuestionsNeeded": null,
+        "canMeetTargetWithCurrentBank": false,
+        "reasonCodes": [
+          "EVIDENCE_SCAN_LIMIT",
+        ],
+        "requirements": {
+          "minimumDistinctQuestions": 5,
+          "minimumOverallAccuracyPercent": 60,
+          "minimumTargetDifficultyAccuracyPercent": 50,
+          "minimumTargetDifficultyQuestions": 1,
+          "targetDifficulty": "beginner",
+        },
+        "suggestedPracticeQuizId": null,
+        "targetLevel": "beginner",
+      },
+      "provisionalLevel": null,
+      "reasonCodes": [
+        "EVIDENCE_SCAN_LIMIT",
+        "ADVANCED_NOT_SUPPORTED",
+      ],
+      "sampleSize": 11,
+      "status": "INSUFFICIENT_DATA",
+      "topicId": "js",
+      "topicName": "JavaScript",
+      "total": 11,
+    },
+    {
+      "byDifficulty": {
+        "advanced": {
+          "correct": 2,
+          "total": 2,
+        },
+        "beginner": {
+          "correct": 0,
+          "total": 3,
+        },
+        "intermediate": {
+          "correct": 2,
+          "total": 2,
+        },
+      },
+      "confidence": null,
+      "correct": 4,
+      "lastEvidenceAt": "2026-01-02T03:04:05.000Z",
+      "practiceQuizId": "quiz-node",
+      "progressGuidance": {
+        "availableUnseenEligibleQuestions": null,
+        "availableUnseenTargetDifficultyQuestions": null,
+        "bestCaseNewCorrectQuestionsNeeded": null,
+        "bestCaseNewTargetDifficultyQuestionsNeeded": null,
+        "canMeetTargetWithCurrentBank": false,
+        "reasonCodes": [
+          "EVIDENCE_SCAN_LIMIT",
+        ],
+        "requirements": {
+          "minimumDistinctQuestions": 5,
+          "minimumOverallAccuracyPercent": 60,
+          "minimumTargetDifficultyAccuracyPercent": 50,
+          "minimumTargetDifficultyQuestions": 1,
+          "targetDifficulty": "beginner",
+        },
+        "suggestedPracticeQuizId": null,
+        "targetLevel": "beginner",
+      },
+      "provisionalLevel": null,
+      "reasonCodes": [
+        "EVIDENCE_SCAN_LIMIT",
+        "ADVANCED_NOT_SUPPORTED",
+      ],
+      "sampleSize": 7,
+      "status": "INSUFFICIENT_DATA",
+      "topicId": "node",
+      "topicName": "Node.js",
+      "total": 7,
+    },
+    {
+      "byDifficulty": {
+        "advanced": {
+          "correct": 0,
+          "total": 1,
+        },
+        "beginner": {
+          "correct": 1,
+          "total": 1,
+        },
+        "intermediate": {
+          "correct": 0,
+          "total": 1,
+        },
+      },
+      "confidence": null,
+      "correct": 1,
+      "lastEvidenceAt": "2026-01-02T03:04:05.000Z",
+      "practiceQuizId": "quiz-react",
+      "progressGuidance": {
+        "availableUnseenEligibleQuestions": null,
+        "availableUnseenTargetDifficultyQuestions": null,
+        "bestCaseNewCorrectQuestionsNeeded": null,
+        "bestCaseNewTargetDifficultyQuestionsNeeded": null,
+        "canMeetTargetWithCurrentBank": false,
+        "reasonCodes": [
+          "EVIDENCE_SCAN_LIMIT",
+        ],
+        "requirements": {
+          "minimumDistinctQuestions": 5,
+          "minimumOverallAccuracyPercent": 60,
+          "minimumTargetDifficultyAccuracyPercent": 50,
+          "minimumTargetDifficultyQuestions": 1,
+          "targetDifficulty": "beginner",
+        },
+        "suggestedPracticeQuizId": null,
+        "targetLevel": "beginner",
+      },
+      "provisionalLevel": null,
+      "reasonCodes": [
+        "EVIDENCE_SCAN_LIMIT",
+        "ADVANCED_NOT_SUPPORTED",
+      ],
+      "sampleSize": 3,
+      "status": "INSUFFICIENT_DATA",
+      "topicId": "react",
+      "topicName": "React",
+      "total": 3,
+    },
+  ],
+}
+`;

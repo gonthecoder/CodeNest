@@ -16,8 +16,8 @@ import {
   validTagScores,
 } from '../utils/assessment-analytics';
 import {
-  calculateProvisionalProgressGuidance,
   calculateProvisionalSkillEstimate,
+  presentTopicEstimate,
   MIN_DISTINCT_QUESTIONS,
   PracticeAnswer,
   SKILL_ESTIMATE_POLICY_VERSION,
@@ -203,80 +203,24 @@ export class AssessmentAnalyticsService {
     ]);
     if (!user) throw new AccountUnavailableException();
 
-    const practiceQuizzes = await this.practiceQuizzes(tags.map((tag) => tag._id));
+    const practiceQuizzes = await this.practiceQuizzes(
+      tags.map((tag) => tag._id),
+    );
     const topics = this.practiceEvidenceByTopic(tags, practiceQuizzes);
-    const scanLimited = await this.scanEvidence(userId, practiceQuizzes, topics);
+    const scanLimited = await this.scanEvidence(
+      userId,
+      practiceQuizzes,
+      topics,
+    );
     return {
       selfReportedLevel: DIFFICULTIES.includes(user.skillLevel)
         ? user.skillLevel
         : null,
       policyVersion: SKILL_ESTIMATE_POLICY_VERSION,
       topics: [...topics.entries()]
-        .map(([topicId, topic]) => {
-          const estimate = calculateProvisionalSkillEstimate(
-            topic.answers,
-            topic.practiceQuizzes.length > 0,
-            scanLimited && topic.answers.size < topic.questionDifficulties.size,
-          );
-          const unseen = { beginner: 0, intermediate: 0, advanced: 0 };
-          for (const [questionId, difficulty] of topic.questionDifficulties) {
-            if (!topic.answers.has(questionId)) unseen[difficulty]++;
-          }
-          const guidance = calculateProvisionalProgressGuidance(
-            estimate,
-            unseen,
-          );
-          const targetDifficulty = guidance.requirements?.targetDifficulty;
-
-          let practiceQuizId: string | null = null;
-          let targetPracticeQuizId: string | null = null;
-          let mostUnseen = -1;
-          let mostMatchingUnseen = 0;
-          let mostMatchingAtTarget = 0;
-          for (const [quizId, quiz] of topic.practiceQuizzes) {
-            let unused = 0;
-            let unusedAtTarget = 0;
-            for (const [questionId, question] of quiz.questions) {
-              if (topic.answers.has(questionId)) continue;
-              unused++;
-              if (question.difficulty === targetDifficulty) unusedAtTarget++;
-            }
-            if (unused > mostUnseen) {
-              practiceQuizId = quizId;
-              mostUnseen = unused;
-            }
-            if (
-              unusedAtTarget > 0 &&
-              (unused > mostMatchingUnseen ||
-                (unused === mostMatchingUnseen &&
-                  unusedAtTarget > mostMatchingAtTarget))
-            ) {
-              targetPracticeQuizId = quizId;
-              mostMatchingUnseen = unused;
-              mostMatchingAtTarget = unusedAtTarget;
-            }
-          }
-
-          const needsTargetPractice =
-            (guidance.bestCaseNewTargetDifficultyQuestionsNeeded ?? 0) > 0;
-          return {
-            topicId,
-            topicName: topic.topicName,
-            practiceQuizId,
-            lastEvidenceAt: topic.lastEvidenceAt?.toISOString() ?? null,
-            ...estimate,
-            progressGuidance: {
-              ...guidance,
-              suggestedPracticeQuizId:
-                targetDifficulty &&
-                guidance.availableUnseenEligibleQuestions !== null &&
-                mostUnseen > 0
-                  ? ((needsTargetPractice ? targetPracticeQuizId : null) ??
-                    practiceQuizId)
-                  : null,
-            },
-          };
-        })
+        .map(([topicId, topic]) =>
+          presentTopicEstimate(topicId, topic, scanLimited),
+        )
         .sort(
           (a, b) =>
             a.topicName.localeCompare(b.topicName) ||
@@ -292,7 +236,10 @@ export class AssessmentAnalyticsService {
     session: ClientSession,
   ) {
     const tags = await this.activeTags(session);
-    const quizzes = await this.practiceQuizzes(tags.map((tag) => tag._id), session);
+    const quizzes = await this.practiceQuizzes(
+      tags.map((tag) => tag._id),
+      session,
+    );
     const quiz = quizzes.get(quizId);
     if (!quiz) return null;
     const { topicId } = quiz;
@@ -301,7 +248,12 @@ export class AssessmentAnalyticsService {
       quizzes,
     );
     const next = topics.get(topicId)!;
-    const limitedAfter = await this.scanEvidence(userId, quizzes, topics, session);
+    const limitedAfter = await this.scanEvidence(
+      userId,
+      quizzes,
+      topics,
+      session,
+    );
     const nextLevel = calculateProvisionalSkillEstimate(
       next.answers,
       true,
@@ -309,8 +261,11 @@ export class AssessmentAnalyticsService {
     ).provisionalLevel;
     if (
       !nextLevel ||
-      ![...next.answers.values()].some((answer) => answer.attemptId === String(attemptId))
-    ) return null;
+      ![...next.answers.values()].some(
+        (answer) => answer.attemptId === String(attemptId),
+      )
+    )
+      return null;
 
     const before: TopicPracticeEvidence = {
       ...next,
@@ -318,16 +273,28 @@ export class AssessmentAnalyticsService {
       lastEvidenceAt: null,
     };
     topics.set(topicId, before);
-    const limitedBefore = await this.scanEvidence(userId, quizzes, topics, session, attemptId);
+    const limitedBefore = await this.scanEvidence(
+      userId,
+      quizzes,
+      topics,
+      session,
+      attemptId,
+    );
     if (
-      (limitedBefore && before.answers.size < before.questionDifficulties.size) ||
+      (limitedBefore &&
+        before.answers.size < before.questionDifficulties.size) ||
       next.answers.size <= before.answers.size
-    ) return null;
+    )
+      return null;
     // A backdated submission can replace an earlier answer without adding trustworthy evidence.
     for (const [questionId, answer] of before.answers)
-      if (next.answers.get(questionId)?.attemptId !== answer.attemptId) return null;
+      if (next.answers.get(questionId)?.attemptId !== answer.attemptId)
+        return null;
 
-    const previousLevel = calculateProvisionalSkillEstimate(before.answers, true).provisionalLevel;
+    const previousLevel = calculateProvisionalSkillEstimate(
+      before.answers,
+      true,
+    ).provisionalLevel;
     if (previousLevel !== (nextLevel === 'beginner' ? null : 'beginner'))
       return null;
     return { topicId, topicName: next.topicName, previousLevel, nextLevel };
@@ -388,7 +355,8 @@ export class AssessmentAnalyticsService {
         const quiz = practiceQuizzes.get(String(attempt.quizId));
         if (!quiz || !validDate(attempt.createdAt)) continue;
         const topic = topics.get(quiz.topicId);
-        if (!topic || topic.answers.size === topic.questionDifficulties.size) continue;
+        if (!topic || topic.answers.size === topic.questionDifficulties.size)
+          continue;
         const answers = this.practiceAnswers(attempt, quiz);
         if (!answers) continue;
         const attemptId = String(attempt._id);

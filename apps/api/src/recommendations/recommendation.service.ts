@@ -7,12 +7,7 @@ import { AuthUser } from '../common';
 import { Course } from '../courses/schemas/course.schema';
 import { Enrolment } from '../courses/schemas/enrolment.schema';
 import { LessonProgress } from '../courses/schemas/lesson-progress.schema';
-import {
-  assessmentGapFromAttempts,
-  levelFit,
-  normaliseEngagement,
-  scoreRecommendation,
-} from './recommendation.logic';
+import { refId, scoreCandidate } from './recommendation.logic';
 
 type ScoreBreakdown = {
   assessmentGap: number;
@@ -33,22 +28,6 @@ export class RecommendationService {
     @InjectModel(LessonProgress.name)
     private readonly progress: Model<LessonProgress>,
   ) {}
-
-  private mapEntries(value: unknown): [string, number][] {
-    if (value instanceof Map)
-      return [...value.entries()].map(([key, score]) => [key, Number(score)]);
-    if (value && typeof value === 'object')
-      return Object.entries(value as Record<string, number>).map(
-        ([key, score]) => [key, Number(score)],
-      );
-    return [];
-  }
-
-  private objectId(value: unknown) {
-    if (value && typeof value === 'object' && '_id' in value)
-      return String((value as { _id: unknown })._id);
-    return String(value);
-  }
 
   private explanation(
     course: Course,
@@ -91,79 +70,22 @@ export class RecommendationService {
     const watchedTagByCourse = new Map(
       watchedCourses.map((course) => [
         course._id.toString(),
-        new Set(course.tagIds.map((tag) => this.objectId(tag))),
+        new Set(course.tagIds.map((tag) => refId(tag))),
       ]),
     );
     const followed = new Set(user.followedTags.map(String));
 
     const scored = candidates
-      .map((course) => {
-        const courseTagIds = course.tagIds.map((tag) => this.objectId(tag));
-        const relevantScores = attempts
-          .flatMap((attempt) => {
-            const scores = this.mapEntries(attempt.tagScores)
-              .filter(([tag]) => courseTagIds.includes(tag))
-              .map(([, score]) => score);
-            return scores.length
-              ? [
-                  scores.reduce((total, score) => total + score, 0) /
-                    scores.length,
-                ]
-              : [];
-          })
-          .slice(0, 5);
-        const assessmentGap = assessmentGapFromAttempts(attempts, courseTagIds);
-        const matchedTags = courseTagIds.filter((tag) => followed.has(tag));
-        const tagMatch = courseTagIds.length
-          ? Math.round((matchedTags.length / courseTagIds.length) * 100)
-          : 0;
-        const difficultyFit = levelFit(user.skillLevel, course.difficulty);
-        const watchedSeconds = progress
-          .filter((item) =>
-            [...(watchedTagByCourse.get(item.courseId.toString()) || [])].some(
-              (tag) => courseTagIds.includes(tag),
-            ),
-          )
-          .reduce((total, item) => {
-            const watched = Number(item.watchedSeconds);
-            return total + (Number.isFinite(watched) ? watched : 0);
-          }, 0);
-        const engagement = normaliseEngagement(watchedSeconds);
-        const total = scoreRecommendation({
-          assessmentGap,
-          tagMatch,
-          difficultyFit,
-          engagement,
-        });
-        const evidence: string[] = [];
-        if (relevantScores.length && assessmentGap >= 50)
-          evidence.push(
-            `Recent assessment evidence suggests you could strengthen this topic.`,
-          );
-        if (matchedTags.length)
-          evidence.push(
-            `It matches ${matchedTags.length} topic${matchedTags.length === 1 ? '' : 's'} you follow.`,
-          );
-        if (difficultyFit === 100)
-          evidence.push(
-            `Its ${course.difficulty} level matches your selected level.`,
-          );
-        if (engagement > 0)
-          evidence.push(
-            `You have already engaged with related learning material.`,
-          );
-        return {
-          course,
-          breakdown: {
-            assessmentGap,
-            tagMatch,
-            difficultyFit,
-            engagement,
-            total,
-          },
-          evidence,
-        };
-      })
+      .map((course) => ({
+        course,
+        ...scoreCandidate(course, {
+          skillLevel: user.skillLevel,
+          followed,
+          attempts,
+          progress,
+          watchedTagByCourse,
+        }),
+      }))
       .sort(
         (a, b) =>
           b.breakdown.total - a.breakdown.total ||
