@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -33,6 +34,7 @@ import {
 } from './dto/admin.dto';
 import { AdminModerationService } from './services/admin-moderation.service';
 import { AdminTagsService } from './services/admin-tags.service';
+import { AdminUserDeletionService } from './services/admin-user-deletion.service';
 import { AdminUsersService } from './services/admin-users.service';
 @ApiTags('admin')
 @ApiBearerAuth()
@@ -43,6 +45,7 @@ export class AdminController {
   constructor(
     private readonly adminCourses: AdminCoursesService,
     private readonly adminUsers: AdminUsersService,
+    private readonly userDeletion: AdminUserDeletionService,
     private readonly adminTags: AdminTagsService,
     private readonly adminModeration: AdminModerationService,
   ) {}
@@ -63,6 +66,9 @@ export class AdminController {
     @Body() dto: UpdateUserStatusDto,
   ) {
     return this.adminUsers.updateUserStatus(id, dto.action);
+  }
+  @Delete('users/:id') deleteUser(@Param('id', ParseMongoIdPipe) id: string) {
+    return this.userDeletion.deleteUser(id);
   }
   @Get('courses')
   courses(@Query() query: ListAdminCoursesQueryDto) {

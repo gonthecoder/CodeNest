@@ -97,6 +97,24 @@ exports[`Architecture contracts captured before file movement preserves [Functio
     },
     {
       "handler": {
+        "method": 3,
+        "path": "users/:id",
+      },
+      "name": "deleteUser",
+      "parameters": {
+        "__routeArguments__": {
+          "5:0": {
+            "data": "id",
+            "index": 0,
+            "pipes": [
+              "[Function ParseMongoIdPipe]",
+            ],
+          },
+        },
+      },
+    },
+    {
+      "handler": {
         "method": 0,
         "path": "courses",
       },

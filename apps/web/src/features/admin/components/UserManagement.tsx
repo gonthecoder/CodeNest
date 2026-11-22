@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Search, UserCheck, Users, UserX } from 'lucide-react';
+import { Search, Trash2, UserCheck, Users, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { request } from '../../../api';
 import { Alert, EmptyState, Loading } from '../../../components/ui/Feedback';
@@ -50,6 +50,7 @@ export function UserManagement({
   busy,
   onTutorDecision,
   onStatusChange,
+  onDelete,
 }: {
   token: string | null;
   busy: string;
@@ -61,6 +62,7 @@ export function UserManagement({
     id: string,
     action: 'deactivate' | 'reactivate',
   ) => Promise<boolean>;
+  onDelete: (id: string) => Promise<boolean>;
 }) {
   const [group, setGroup] = useState<UserGroup>('student');
   const [status, setStatus] = useState<AccountStatus>('');
@@ -78,6 +80,8 @@ export function UserManagement({
     null,
   );
   const [statusError, setStatusError] = useState(false);
+  const [deleting, setDeleting] = useState<ManagedUser | null>(null);
+  const [deleteError, setDeleteError] = useState(false);
 
   const usersQuery = useQuery({
     queryKey: ['admin-users', group, status, approval, search, page],
@@ -114,6 +118,15 @@ export function UserManagement({
     } else setStatusError(true);
   };
 
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setDeleteError(false);
+    if (await onDelete(deleting._id)) {
+      setDeleting(null);
+      setPage(1);
+    } else setDeleteError(true);
+  };
+
   return (
     <section className="content-section user-management">
       <div className="section-heading compact">
@@ -122,7 +135,7 @@ export function UserManagement({
           <h2>User management</h2>
           <p>
             Find student and tutor accounts, review tutor access, or suspend an
-            account without deleting its learning history.
+            account, or permanently delete it together with its data.
           </p>
         </div>
         {pagination && (
@@ -241,6 +254,10 @@ export function UserManagement({
                 group={group}
                 busy={busy}
                 onTutorDecision={onTutorDecision}
+                onDelete={() => {
+                  setDeleteError(false);
+                  setDeleting(account);
+                }}
                 onToggleStatus={() => {
                   setStatusError(false);
                   setConfirmation({
@@ -291,6 +308,13 @@ export function UserManagement({
         onClose={() => setConfirmation(null)}
         onConfirm={() => void confirmStatus()}
       />
+      <DeleteDialog
+        account={deleting}
+        busy={busy}
+        failed={deleteError}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => void confirmDelete()}
+      />
     </section>
   );
 }
@@ -301,6 +325,7 @@ function UserRow({
   busy,
   onTutorDecision,
   onToggleStatus,
+  onDelete,
 }: {
   account: ManagedUser;
   group: UserGroup;
@@ -310,6 +335,7 @@ function UserRow({
     decision: 'approved' | 'rejected',
   ) => Promise<void>;
   onToggleStatus: () => void;
+  onDelete: () => void;
 }) {
   return (
     <article className="admin-user-row">
@@ -386,6 +412,15 @@ function UserRow({
           )}
           {account.deactivated ? 'Reactivate' : 'Deactivate'}
         </button>
+        <button
+          className="button small danger"
+          type="button"
+          disabled={Boolean(busy)}
+          onClick={onDelete}
+        >
+          <Trash2 size={16} aria-hidden="true" />
+          Delete
+        </button>
       </div>
     </article>
   );
@@ -446,6 +481,76 @@ function StatusDialog({
                 : confirmation.action === 'deactivate'
                   ? 'Deactivate account'
                   : 'Reactivate account'}
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function DeleteDialog({
+  account,
+  busy,
+  failed,
+  onClose,
+  onConfirm,
+}: {
+  account: ManagedUser | null;
+  busy: string;
+  failed: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const [typed, setTyped] = useState('');
+  const close = () => {
+    setTyped('');
+    onClose();
+  };
+  return (
+    <Modal
+      open={Boolean(account)}
+      title="Delete user permanently?"
+      onClose={() => !busy && close()}
+    >
+      {account && (
+        <>
+          <p>
+            {account.displayName} and everything linked to them will be erased
+            and cannot be recovered: enrolments, progress, certificates,
+            reviews, quiz attempts, community questions, answers, comments and
+            votes, notifications and uploaded files.
+            {account.role === 'tutor' &&
+              ' Their courses are deleted too, including every learner’s enrolment and progress in them.'}{' '}
+            Payment records are kept.
+          </p>
+          <label>
+            Type <strong>{account.email}</strong> to confirm
+            <input
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              autoComplete="off"
+            />
+          </label>
+          {failed && (
+            <Alert>The user could not be deleted. Please try again.</Alert>
+          )}
+          <div className="action-row modal-actions">
+            <button
+              className="button small secondary"
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={close}
+            >
+              Cancel
+            </button>
+            <button
+              className="button small danger"
+              type="button"
+              disabled={Boolean(busy) || typed !== account.email}
+              onClick={onConfirm}
+            >
+              {busy === account._id ? 'Deleting…' : 'Delete permanently'}
             </button>
           </div>
         </>

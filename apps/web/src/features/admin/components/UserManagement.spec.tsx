@@ -45,6 +45,7 @@ const renderDirectory = () => {
   });
   const onTutorDecision = vi.fn().mockResolvedValue(undefined);
   const onStatusChange = vi.fn().mockResolvedValue(true);
+  const onDelete = vi.fn().mockResolvedValue(true);
 
   render(
     <QueryClientProvider client={client}>
@@ -53,11 +54,12 @@ const renderDirectory = () => {
         busy=""
         onTutorDecision={onTutorDecision}
         onStatusChange={onStatusChange}
+        onDelete={onDelete}
       />
     </QueryClientProvider>,
   );
 
-  return { onTutorDecision, onStatusChange };
+  return { onTutorDecision, onStatusChange, onDelete };
 };
 
 describe('UserManagement', () => {
@@ -157,5 +159,22 @@ describe('UserManagement', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
+  });
+
+  it('deletes a user only after their email is typed to confirm', async () => {
+    const handlers = renderDirectory();
+    const user = userEvent.setup();
+    await screen.findByText('Sam Student');
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    const confirm = screen.getByRole('button', { name: 'Delete permanently' });
+    expect(confirm).toBeDisabled();
+    await user.type(screen.getByLabelText(/to confirm/i), 'wrong@example.com');
+    expect(confirm).toBeDisabled();
+
+    await user.clear(screen.getByLabelText(/to confirm/i));
+    await user.type(screen.getByLabelText(/to confirm/i), student.email);
+    await user.click(confirm);
+    expect(handlers.onDelete).toHaveBeenCalledWith('student-1');
   });
 });

@@ -113,6 +113,21 @@ export function AdminPage() {
     return succeeded;
   };
 
+  const deleteUser = async (id: string) => {
+    const succeeded = await run(
+      id,
+      () => request(`/admin/users/${id}`, token, { method: 'DELETE' }),
+      ['admin-users'],
+      'User and all related data deleted.',
+    );
+    await Promise.all(
+      ['tutor-requests', 'admin-courses', 'reports'].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] }),
+      ),
+    );
+    return succeeded;
+  };
+
   const moderate = (id: string, action: 'dismissed' | 'hidden') =>
     run(
       id,
@@ -195,6 +210,7 @@ export function AdminPage() {
         busy={pendingAction}
         onTutorDecision={decide}
         onStatusChange={changeUserStatus}
+        onDelete={deleteUser}
       />
 
       <CourseManagement token={token} />
