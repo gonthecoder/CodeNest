@@ -10,10 +10,8 @@ import {
   LearningAssistantAi,
   LearningIntent,
 } from './learning-assistant.ai';
-import {
-  LearningMessagesQueryDto,
-  SendLearningMessageDto,
-} from '../dto/learning-assistant.dto';
+import { LearningMessagesQueryDto } from '../dto/learning-assistant-query.dto';
+import { SendLearningMessageDto } from '../dto/learning-assistant.dto';
 import {
   AssistantReply,
   GoalProposal,

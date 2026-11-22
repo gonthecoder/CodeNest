@@ -17,9 +17,9 @@ import {
   JwtAuthGuard,
   ParseMongoIdPipe,
 } from '../../common';
+import { LearningMessagesQueryDto } from '../dto/learning-assistant-query.dto';
 import {
   AssistantRevisionDto,
-  LearningMessagesQueryDto,
   SendLearningMessageDto,
 } from '../dto/learning-assistant.dto';
 import { LearningAssistantService } from '../services/learning-assistant.service';

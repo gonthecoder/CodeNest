@@ -13,7 +13,7 @@ import {
   GoalProposal,
   StoredRoadmap,
 } from '../types/learning-assistant.types';
-import { LearningMessagesQueryDto } from '../dto/learning-assistant.dto';
+import { LearningMessagesQueryDto } from '../dto/learning-assistant-query.dto';
 import { LearningMessage } from '../schemas/learning-message.schema';
 import { LearningRoadmap } from '../schemas/learning-roadmap.schema';
 

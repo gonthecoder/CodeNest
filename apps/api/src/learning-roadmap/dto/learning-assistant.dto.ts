@@ -1,15 +1,13 @@
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsInt,
-  IsMongoId,
   IsString,
   Max,
   MaxLength,
   Min,
   MinLength,
-  ValidateIf,
 } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class AssistantRevisionDto {
   @ApiProperty({
@@ -34,18 +32,4 @@ export class SendLearningMessageDto extends AssistantRevisionDto {
   @MinLength(1)
   @MaxLength(2000)
   content!: string;
-}
-
-export class LearningMessagesQueryDto {
-  @ApiPropertyOptional({ description: 'Opaque message ID from nextCursor.' })
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsMongoId()
-  before?: string;
-
-  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 50 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
-  limit = 20;
 }
