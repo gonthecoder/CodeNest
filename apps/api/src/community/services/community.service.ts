@@ -12,12 +12,11 @@ import { Tag } from '../../database/schemas/tag.schema';
 import { NotificationsGateway } from '../../notifications/notifications.gateway';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/types/notification.types';
+import { ListQuery, QuestionFeedQuery } from '../dto/community-query.dto';
 import {
   AnswerDto,
   CommentDto,
-  ListQuery,
   QuestionDto,
-  QuestionFeedQuery,
   ReportDto,
 } from '../dto/community.dto';
 import { Answer } from '../schemas/answer.schema';

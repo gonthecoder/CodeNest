@@ -18,12 +18,11 @@ import {
   JwtAuthGuard,
   ParseMongoIdPipe,
 } from '../../common';
+import { ListQuery, QuestionFeedQuery } from '../dto/community-query.dto';
 import {
   AnswerDto,
   CommentDto,
-  ListQuery,
   QuestionDto,
-  QuestionFeedQuery,
   ReportDto,
   VoteDto,
 } from '../dto/community.dto';
