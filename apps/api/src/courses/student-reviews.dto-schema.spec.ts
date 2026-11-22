@@ -2,9 +2,9 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { createConnection, Types } from 'mongoose';
+import { ListStudentReviewsQueryDto } from './dto/student-review-query.dto';
 import {
   CreateStudentReviewDto,
-  ListStudentReviewsQueryDto,
   UpdateStudentReviewDto,
 } from './dto/student-review.dto';
 import { CourseStudentReviewSchema } from './schemas/course-student-review.schema';

@@ -5,7 +5,7 @@ import { createConnection, Types } from 'mongoose';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { AuthUser } from '../common';
 import { ObjectStorageService } from '../storage/object-storage.service';
-import { ListStudentReviewsQueryDto } from './dto/student-review.dto';
+import { ListStudentReviewsQueryDto } from './dto/student-review-query.dto';
 import {
   CourseStudentReview,
   CourseStudentReviewSchema,

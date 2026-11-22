@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { CourseAccessDeniedException } from '../common/exceptions';
 import { AuthUser } from '../common';
-import { ListStudentReviewsQueryDto } from './dto/student-review.dto';
+import { ListStudentReviewsQueryDto } from './dto/student-review-query.dto';
 import { CourseStudentReviewsService } from './services/course-student-reviews.service';
 import { LearningService } from './services/learning.service';
 

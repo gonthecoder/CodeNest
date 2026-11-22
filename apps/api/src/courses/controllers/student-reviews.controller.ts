@@ -16,9 +16,9 @@ import {
   JwtAuthGuard,
   ParseMongoIdPipe,
 } from '../../common';
+import { ListStudentReviewsQueryDto } from '../dto/student-review-query.dto';
 import {
   CreateStudentReviewDto,
-  ListStudentReviewsQueryDto,
   UpdateStudentReviewDto,
 } from '../dto/student-review.dto';
 import { CourseStudentReviewsService } from '../services/course-student-reviews.service';

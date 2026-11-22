@@ -13,9 +13,9 @@ import {
   CourseNotFoundException,
 } from '../../common/exceptions';
 import { ObjectStorageService } from '../../storage/object-storage.service';
+import { ListStudentReviewsQueryDto } from '../dto/student-review-query.dto';
 import {
   CreateStudentReviewDto,
-  ListStudentReviewsQueryDto,
   UpdateStudentReviewDto,
 } from '../dto/student-review.dto';
 import { CourseStudentReview } from '../schemas/course-student-review.schema';
