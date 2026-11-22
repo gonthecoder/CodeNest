@@ -24,7 +24,14 @@ function setup(user: unknown = { _id: uid, avatarPath: 'avatars/u.png' }) {
         modules: [{ lessons: [{ storagePath: 'videos/l1.mp4' }] }],
       },
     ],
-    MediaUpload: [{ objectPath: 'avatars/u.png' }],
+    MediaUpload: [
+      { objectPath: 'avatars/u.png', status: 'completed' },
+      {
+        objectPath: 'videos/half.mp4',
+        status: 'initiated',
+        providerUploadId: 'mp-1',
+      },
+    ],
     Question: [{ _id: questionId }],
     Vote: [{ targetType: 'answer', targetId: new Types.ObjectId(), value: 1 }],
   };
@@ -49,6 +56,7 @@ function setup(user: unknown = { _id: uid, avatarPath: 'avatars/u.png' }) {
   const storage = {
     configured: true,
     delete: jest.fn().mockResolvedValue(undefined),
+    abortMultipart: jest.fn().mockResolvedValue(undefined),
   };
   const service = new AdminUserDeletionService(
     connection as never,
@@ -125,7 +133,18 @@ describe('AdminUserDeletionService', () => {
     await service.deleteUser(uid.toString());
     expect(storage.delete.mock.calls.map(([path]) => path).sort()).toEqual([
       'avatars/u.png',
+      'videos/half.mp4',
       'videos/l1.mp4',
     ]);
+  });
+
+  it('aborts only multipart uploads that are still in flight', async () => {
+    const { service, storage } = setup();
+    await service.deleteUser(uid.toString());
+    expect(storage.abortMultipart).toHaveBeenCalledTimes(1);
+    expect(storage.abortMultipart).toHaveBeenCalledWith(
+      'videos/half.mp4',
+      'mp-1',
+    );
   });
 });

@@ -27,12 +27,17 @@ import { MediaUpload } from '../../storage/schemas/media-upload.schema';
 
 type Ref = { name: string };
 type Id = Types.ObjectId;
+type UploadRow = {
+  objectPath: string;
+  status: string;
+  providerUploadId?: string;
+};
+type Purged = { paths: string[]; pendingUploads: UploadRow[] };
 
 /**
  * Hard-deletes a non-admin user and everything that belongs to them. Payment
  * records are kept on purpose for reconciliation. Storage objects are removed
- * after the database commit; in-flight multipart uploads are not aborted
- * (shortcut: they expire on their own, add an abort pass if storage cost matters).
+ * and in-flight multipart uploads aborted after the database commit.
  */
 @Injectable()
 export class AdminUserDeletionService {
@@ -58,15 +63,19 @@ export class AdminUserDeletionService {
     // Collections must exist before a transaction writes to them.
     await Promise.all(ALL_MODELS.map((ref) => this.model(ref).init()));
 
-    let objectPaths: string[] = [];
+    let purged: Purged = { paths: [], pendingUploads: [] };
     await this.connection.transaction(async (session) => {
-      objectPaths = await this.purge(user._id, user.avatarPath, session);
+      purged = await this.purge(user._id, user.avatarPath, session);
     });
-    await this.removeObjects(objectPaths);
+    await this.removeObjects(purged);
     return { message: 'User and all related data deleted.' };
   }
 
-  private async purge(uid: Id, avatarPath: string, session: ClientSession) {
+  private async purge(
+    uid: Id,
+    avatarPath: string,
+    session: ClientSession,
+  ): Promise<Purged> {
     const ids = async (ref: Ref, filter: object): Promise<Id[]> =>
       (
         await this.model(ref)
@@ -94,9 +103,9 @@ export class AdminUserDeletionService {
     );
     const uploads = await this.model(MediaUpload)
       .find({ $or: [{ ownerId: uid }, { courseId: { $in: courseIds } }] })
-      .select('objectPath')
+      .select('objectPath status providerUploadId')
       .session(session)
-      .lean<{ objectPath: string }[]>();
+      .lean<UploadRow[]>();
 
     const quizIds = await ids(Quiz, { tutorId: uid });
     const questionIds = await ids(Question, { authorId: uid });
@@ -166,11 +175,16 @@ export class AdminUserDeletionService {
     await wipe(RefreshSession, { userId: uid });
     await this.model(User).deleteOne({ _id: uid }, { session });
 
-    return [
-      avatarPath,
-      ...lessonPaths,
-      ...uploads.map((upload) => upload.objectPath),
-    ].filter(Boolean);
+    return {
+      paths: [
+        avatarPath,
+        ...lessonPaths,
+        ...uploads.map((upload) => upload.objectPath),
+      ].filter(Boolean),
+      pendingUploads: uploads.filter(
+        (upload) => upload.status === 'initiated' && upload.providerUploadId,
+      ),
+    };
   }
 
   /** Undo the user's effect on threads that survive them: vote scores, answer counts, accepted answers. */
@@ -231,16 +245,21 @@ export class AdminUserDeletionService {
     );
   }
 
-  private async removeObjects(paths: string[]) {
-    if (!paths.length || !this.storage.configured) return;
-    const results = await Promise.allSettled(
-      [...new Set(paths)].map((path) => this.storage.delete(path)),
-    );
+  private async removeObjects({ paths, pendingUploads }: Purged) {
+    if (!this.storage.configured) return;
+    const results = await Promise.allSettled([
+      ...pendingUploads.map((upload) =>
+        this.storage.abortMultipart(
+          upload.objectPath,
+          upload.providerUploadId!,
+        ),
+      ),
+      ...[...new Set(paths)].map((path) => this.storage.delete(path)),
+    ]);
     const failed = results.filter(
       (result) => result.status === 'rejected',
     ).length;
-    if (failed)
-      this.logger.warn(`${failed} storage object(s) could not be deleted.`);
+    if (failed) this.logger.warn(`${failed} storage cleanup call(s) failed.`);
   }
 }
 
