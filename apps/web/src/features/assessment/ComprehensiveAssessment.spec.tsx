@@ -296,7 +296,12 @@ describe('comprehensive assessment', () => {
       screen.getByText(/Not met · At least 75% on Intermediate questions/),
     ).toBeVisible();
     expect(screen.getByText('Testing · 2/4 correct · Met')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Review Topics' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'Topics to review' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Review Topics' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByText('CodeNest Skill Achievement (Provisional)'),
     ).not.toBeInTheDocument();

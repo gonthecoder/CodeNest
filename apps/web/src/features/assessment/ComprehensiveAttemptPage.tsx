@@ -382,11 +382,6 @@ function AssessmentResult({ result }: { result: SubmittedAssessment }) {
           <Link className="button" to="/learning#skill-estimates-title">
             View My Skills
           </Link>
-          {review.length > 0 && (
-            <a className="button secondary" href="#comprehensive-review-title">
-              Review Topics
-            </a>
-          )}
         </div>
       </div>
     </>
