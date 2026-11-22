@@ -6,7 +6,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Tag } from '../../database/schemas/tag.schema';
-import { TagDto, UpdateTagDto } from '../dto/admin.dto';
+import { TagDto, UpdateTagDto } from '../dto/admin-tags.dto';
 import { isDuplicateKeyError } from '../../common/utils/mongo-errors';
 
 @Injectable()

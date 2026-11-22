@@ -13,7 +13,7 @@ import { confirmedSandboxPayment } from '../courses/utils/sandbox-payment-revenu
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/types/notification.types';
 import { escapeRegex } from '../common/utils/escape-regex';
-import { ListAdminCoursesQueryDto } from './dto/admin-courses.dto';
+import { ListAdminCoursesQueryDto } from './dto/admin-courses-query.dto';
 
 type CourseDocument = HydratedDocument<Course>;
 

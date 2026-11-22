@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { createConnection } from 'mongoose';
 import { Tag, TagSchema } from '../database/schemas/tag.schema';
-import { UpdateTagDto } from './dto/admin.dto';
+import { UpdateTagDto } from './dto/admin-tags.dto';
 import { AdminTagsService } from './services/admin-tags.service';
 
 const dto = {

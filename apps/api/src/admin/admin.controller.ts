@@ -19,19 +19,15 @@ import {
   RolesGuard,
 } from '../common';
 import { AdminCoursesService } from './admin-courses.service';
+import { ListAdminCoursesQueryDto } from './dto/admin-courses-query.dto';
 import {
   CourseModerationDto,
-  ListAdminCoursesQueryDto,
   UpdateCoursePlatformFeeDto,
 } from './dto/admin-courses.dto';
-import {
-  ListUsersQueryDto,
-  ModerationDto,
-  TagDto,
-  TutorDecisionDto,
-  UpdateTagDto,
-  UpdateUserStatusDto,
-} from './dto/admin.dto';
+import { ModerationDto } from './dto/admin-moderation.dto';
+import { TagDto, UpdateTagDto } from './dto/admin-tags.dto';
+import { ListUsersQueryDto } from './dto/admin-users-query.dto';
+import { TutorDecisionDto, UpdateUserStatusDto } from './dto/admin-users.dto';
 import { AdminModerationService } from './services/admin-moderation.service';
 import { AdminTagsService } from './services/admin-tags.service';
 import { AdminUserDeletionService } from './services/admin-user-deletion.service';
