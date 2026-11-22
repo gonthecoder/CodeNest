@@ -19,12 +19,9 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { CreateNotificationInput } from '../../notifications/types/notification-input';
 import { NotificationType } from '../../notifications/types/notification.types';
 import { RecommendationService } from '../../recommendations/recommendation.service';
-import {
-  AttemptDto,
-  QuestionCreateDto,
-  QuestionEditDto,
-  QuizDto,
-} from '../dto/assessment.dto';
+import { AttemptDto } from '../dto/attempt.dto';
+import { QuestionCreateDto, QuestionEditDto } from '../dto/question.dto';
+import { QuizDto } from '../dto/quiz.dto';
 import { QuestionBankItem } from '../schemas/question-bank-item.schema';
 import { QuizAttempt } from '../schemas/quiz-attempt.schema';
 import { Quiz } from '../schemas/quiz.schema';

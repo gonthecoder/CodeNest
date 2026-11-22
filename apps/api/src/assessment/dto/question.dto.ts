@@ -1,21 +1,18 @@
-import { Transform, TransformFnParams, Type } from 'class-transformer';
+import { Transform, TransformFnParams } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
-  ArrayNotEmpty,
   ArrayUnique,
   IsArray,
   IsIn,
   IsInt,
   IsMongoId,
-  IsOptional,
   IsString,
   Length,
   Max,
   MaxLength,
   Min,
   MinLength,
-  ValidateNested,
 } from 'class-validator';
 import { DIFFICULTIES, Level } from '../../common/types/domain.types';
 
@@ -40,32 +37,4 @@ export class QuestionEditDto {
 
 export class QuestionCreateDto extends QuestionEditDto {
   @IsMongoId() tagId!: string;
-}
-
-export class QuizDto {
-  @IsString() @Length(3, 140) title!: string;
-  @IsOptional() @IsMongoId() courseId?: string;
-  @IsArray()
-  @ArrayNotEmpty()
-  @ArrayUnique()
-  @IsMongoId({ each: true })
-  tagIds!: string[];
-  @IsArray()
-  @ArrayNotEmpty()
-  @ArrayUnique()
-  @IsMongoId({ each: true })
-  questionIds!: string[];
-}
-
-export class AttemptAnswerDto {
-  @IsMongoId() questionId!: string;
-  @IsInt() @Min(0) @Max(3) answerIndex!: number;
-}
-
-export class AttemptDto {
-  @IsArray()
-  @ArrayNotEmpty()
-  @ValidateNested({ each: true })
-  @Type(() => AttemptAnswerDto)
-  answers!: AttemptAnswerDto[];
 }

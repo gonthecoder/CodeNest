@@ -21,15 +21,12 @@ import {
   Roles,
   RolesGuard,
 } from '../../common';
-import {
-  AttemptDto,
-  QuestionCreateDto,
-  QuestionEditDto,
-  QuizDto,
-} from '../dto/assessment.dto';
+import { AttemptDto } from '../dto/attempt.dto';
+import { QuestionCreateDto, QuestionEditDto } from '../dto/question.dto';
+import { QuizDto } from '../dto/quiz.dto';
 import { AssessmentService } from '../services/assessment.service';
 import { AssessmentAnalyticsService } from '../services/assessment-analytics.service';
-import { AssessmentHistoryQueryDto } from '../dto/assessment-history.dto';
+import { AssessmentHistoryQueryDto } from '../dto/assessment-history-query.dto';
 
 @ApiTags('assessment')
 @Controller()

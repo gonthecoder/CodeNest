@@ -5,7 +5,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { mongo, Types } from 'mongoose';
-import { QuestionCreateDto } from './dto/assessment.dto';
+import { QuestionCreateDto } from './dto/question.dto';
 import { AssessmentService } from './services/assessment.service';
 
 const id = (value: number) =>

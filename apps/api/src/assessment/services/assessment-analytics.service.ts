@@ -6,7 +6,7 @@ import { AccountUnavailableException } from '../../common/exceptions';
 import { DIFFICULTIES, type Level } from '../../common/types/domain.types';
 import { Course } from '../../courses/schemas/course.schema';
 import { Tag } from '../../database/schemas/tag.schema';
-import { AssessmentHistoryQueryDto } from '../dto/assessment-history.dto';
+import { AssessmentHistoryQueryDto } from '../dto/assessment-history-query.dto';
 import { QuestionBankItem } from '../schemas/question-bank-item.schema';
 import { QuizAttempt } from '../schemas/quiz-attempt.schema';
 import { Quiz } from '../schemas/quiz.schema';

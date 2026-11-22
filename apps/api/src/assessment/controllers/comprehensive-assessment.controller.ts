@@ -23,8 +23,8 @@ import {
   JwtAuthGuard,
   ParseMongoIdPipe,
 } from '../../common';
-import { AssessmentHistoryQueryDto } from '../dto/assessment-history.dto';
-import { AttemptAnswerDto } from '../dto/assessment.dto';
+import { AssessmentHistoryQueryDto } from '../dto/assessment-history-query.dto';
+import { AttemptAnswerDto } from '../dto/attempt.dto';
 import { ComprehensiveAssessmentService } from '../services/comprehensive-assessment.service';
 import {
   OVERALL_QUESTIONS_PER_TOPIC,

@@ -15,8 +15,10 @@ import {
 import { User } from '../../auth/schemas/user.schema';
 import { AccountUnavailableException } from '../../common/exceptions';
 import { Tag } from '../../database/schemas/tag.schema';
-import type { AssessmentHistoryQueryDto } from '../dto/assessment-history.dto';
-import type { AttemptAnswerDto } from '../dto/assessment.dto';
+import type {
+  AssessmentHistoryQueryDto,
+} from '../dto/assessment-history-query.dto';
+import type { AttemptAnswerDto } from '../dto/attempt.dto';
 import { ComprehensiveAssessmentAttempt } from '../schemas/comprehensive-assessment-attempt.schema';
 import { QuestionBankItem } from '../schemas/question-bank-item.schema';
 import {
