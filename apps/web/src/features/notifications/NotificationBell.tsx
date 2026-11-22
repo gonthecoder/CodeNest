@@ -68,7 +68,7 @@ function NotificationAvatar({ item }: { item: Notification }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const url = item.actor?.avatarUrl;
   return url && url !== failedUrl ? (
-    <img src={url} alt="" onError={() => setFailedUrl(url)} />
+    <img src={url} alt="" loading="lazy" onError={() => setFailedUrl(url)} />
   ) : item.actor ? (
     item.actor.displayName.slice(0, 1).toUpperCase()
   ) : (

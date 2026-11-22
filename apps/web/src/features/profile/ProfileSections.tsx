@@ -354,6 +354,7 @@ export function Avatar({
         <img
           src={imageUrl}
           alt={`${name} profile`}
+          loading={size === 'large' ? undefined : 'lazy'}
           onError={() => setFailedUrl(imageUrl)}
         />
       ) : (
