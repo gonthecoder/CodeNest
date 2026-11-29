@@ -1,9 +1,7 @@
-# Gemini MCQ evaluation protocol
+# Qwen Learning Advisor evaluation
 
-Generate 50 questions across the seeded tags and easy/intermediate/advanced coverage. A Tutor reviews each item without seeing aggregate results first.
+Run `pnpm rag:phase5:test` for the evaluation cases and `pnpm rag:phase5` with a local Ollama instance and the reviewed, indexed course catalogue for a live evaluation. Record the model, environment, retrieval and composition results, and latency. Keep learner data and secrets out of the report.
 
-Record: tag, learning outcome, difficulty, valid four-option structure, one unambiguous answer, distractor quality, explanation accuracy, decision (`accept`, `minor edit`, `major edit`, `reject`) and notes.
+When evaluating post-quiz suggestions, first verify that the score and rule-based list appear before any AI request. After accepting a roadmap, request suggestions and check that each selected course belongs to that plan, remains published and has an unchanged reviewed source. Completed courses must not be selected. Check that the request leaves the accepted roadmap untouched.
 
-Pass criterion: at least 40 of 50 questions are accepted or need only a minor edit. Structural validation failures, major factual corrections and ambiguous answers do not count as accepted without major correction.
-
-Store only anonymised aggregate results in the report; do not send learner data to Gemini.
+Repeat without an accepted plan and with Ollama unavailable. The rule-based list must remain available. Treat mocked invalid-output and outage tests as fallback coverage, separate from the live model result.

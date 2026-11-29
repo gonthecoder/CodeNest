@@ -2,8 +2,6 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 import { DIFFICULTIES, Level, Role } from '../../common/types/domain.types';
 
-
-
 @Schema({ timestamps: true })
 export class User {
   @Prop({ required: true, trim: true, maxlength: 80 }) displayName!: string;
@@ -20,6 +18,9 @@ export class User {
   @Prop({ type: [{ type: SchemaTypes.ObjectId, ref: 'Tag' }], default: [] })
   followedTags!: Types.ObjectId[];
   @Prop({ enum: DIFFICULTIES, default: 'beginner' }) skillLevel!: Level;
+  @Prop({ default: '', trim: true, maxlength: 500 }) learningGoal!: string;
+  @Prop({ default: 0, select: false }) learningAssistantRevision!: number;
+  @Prop({ default: 0, select: false }) certificateRevision!: number;
   @Prop({ default: '', trim: true, maxlength: 600 }) shortBio!: string;
   @Prop({ default: '', trim: true, maxlength: 160 }) institution!: string;
   @Prop({ default: '', trim: true, maxlength: 160 }) fieldOfStudy!: string;

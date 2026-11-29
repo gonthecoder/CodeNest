@@ -53,6 +53,7 @@ const response: TutorAnalyticsResponse = {
     quizAttemptCount: 2,
     averageRating: 4.5,
     reviewCount: 2,
+    tutorRevenueVnd: 90000,
   },
   courses: [
     {
@@ -67,6 +68,7 @@ const response: TutorAnalyticsResponse = {
       quizAttemptCount: 2,
       averageRating: 4.5,
       reviewCount: 2,
+      tutorRevenueVnd: 90000,
     },
     {
       courseId: 'course-2',
@@ -80,6 +82,7 @@ const response: TutorAnalyticsResponse = {
       quizAttemptCount: 0,
       averageRating: null,
       reviewCount: 0,
+      tutorRevenueVnd: 0,
     },
   ],
   topics: [
@@ -107,6 +110,7 @@ const empty: TutorAnalyticsResponse = {
     quizAttemptCount: 0,
     averageRating: null,
     reviewCount: 0,
+    tutorRevenueVnd: 0,
   },
   courses: [],
   topics: [],
@@ -145,6 +149,25 @@ describe('Tutor analytics', () => {
   afterEach(() => {
     cleanup();
     focusManager.setFocused(undefined);
+  });
+
+  it('shows net revenue overall and per course', async () => {
+    mount();
+    const course = await screen.findByRole('row', {
+      name: /JavaScript foundations/,
+    });
+    expect(
+      screen.getByRole('region', { name: 'Net revenue' }),
+    ).toHaveTextContent(/90\.000\s₫/);
+    expect(
+      screen.getByRole('columnheader', { name: 'Net revenue' }),
+    ).toBeInTheDocument();
+    expect(
+      within(course).getByRole('cell', { name: /90\.000\s₫/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('row', { name: /Database practice/ }),
+    ).toHaveTextContent(/0\s₫/);
   });
 
   it('shows loading feedback and uses the authenticated tutor cache key', async () => {

@@ -1,89 +1,114 @@
+import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { createHmac } from 'node:crypto';
+import {
+  CourseNotFoundException,
+  SePayUnavailableException,
+} from '../common/exceptions';
 import { CoursePaymentService } from './services/course-payment.service';
 import { EnrolmentService } from './services/enrolment.service';
 
-describe('Course payment boundary contracts', () => {
+describe('SePay Sandbox course payments', () => {
+  const userId = new Types.ObjectId();
   const user = {
-    id: new Types.ObjectId().toString(),
+    id: userId.toString(),
     role: 'student' as const,
     email: 'learner@example.test',
   };
   const tutorId = new Types.ObjectId();
   const courseId = new Types.ObjectId();
-  let environment: Record<string, string | undefined>;
+  const id = new Types.ObjectId();
+  const sessionId = `CN-${id}`;
+  const ipnKey = 'sepay-test-ipn-key';
+  const merchantKey = 'spsk_test_fixture';
+  const config = {
+    SEPAY_MERCHANT_ID: 'merchant_fixture',
+    SEPAY_SECRET_KEY: merchantKey,
+    SEPAY_IPN_SECRET_KEY: ipnKey,
+    SEPAY_CALLBACK_ORIGIN: 'https://callback.example.test',
+    WEB_ORIGIN: 'http://web.example.test',
+  };
+  let environment: NodeJS.ProcessEnv;
+
   beforeEach(() => {
-    environment = {
-      STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
-      WEB_ORIGIN: process.env.WEB_ORIGIN,
-    };
-    process.env.STRIPE_WEBHOOK_SECRET = 'whsec_refactor_test';
-    process.env.WEB_ORIGIN = 'http://refactor-web.example.test';
+    environment = process.env;
+    process.env = { ...environment, ...config };
   });
   afterEach(() => {
-    jest.restoreAllMocks();
-    for (const [key, value] of Object.entries(environment))
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+    process.env = environment;
   });
+
   function fixture() {
     const payment = {
-      _id: new Types.ObjectId(),
-      userId: new Types.ObjectId(user.id),
+      _id: id,
+      sessionId,
+      userId,
       courseId,
-      expectedAmount: 2500,
-      currency: 'USD',
+      tutorId,
+      expectedAmount: 100000,
+      currency: 'VND',
       status: 'pending',
       eventId: '',
     };
-    const checkout = {
-      id: 'cs_contract',
-      payment_status: 'paid',
-      amount_total: 2500,
-      currency: 'usd' as string | undefined,
-      metadata: { userId: user.id, courseId: courseId.toString() } as Record<
-        string,
-        string
-      > | null,
-    };
-    const event = {
-      id: 'evt_contract',
-      type: 'checkout.session.completed',
-      data: { object: checkout },
+    const body = {
+      notification_type: 'ORDER_PAID',
+      order: {
+        order_invoice_number: sessionId,
+        order_status: 'CAPTURED',
+        order_amount: '100000.00',
+        order_currency: 'VND',
+      },
+      transaction: {
+        transaction_id: 'test-transfer',
+        transaction_type: 'PAYMENT',
+        transaction_status: 'APPROVED',
+        transaction_amount: '100000',
+        transaction_currency: 'VND',
+      },
     };
     const course = {
       _id: courseId,
       tutorId,
-      title: 'Server course title',
-      priceCents: 2500,
-      currency: 'USD',
+      priceVnd: 100000,
+      platformFeePercent: 10 as number | undefined,
+      currency: 'VND',
     };
     const query = (value: unknown) =>
       Object.assign(Promise.resolve(value), {
         session: jest.fn().mockResolvedValue(value),
+        orFail: jest.fn().mockResolvedValue(value),
       });
+    let inserted = payment;
     const payments = {
       findOne: jest.fn().mockImplementation(() => query(payment)),
+      findOneAndUpdate: jest.fn(
+        (
+          _filter: unknown,
+          update: {
+            $setOnInsert?: typeof payment;
+            $set?: { checkoutUrl: string };
+          },
+        ) => {
+          if (update.$setOnInsert) inserted = update.$setOnInsert;
+          return query({ ...inserted, ...update.$set });
+        },
+      ),
       updateOne: jest.fn().mockResolvedValue({ modifiedCount: 1 }),
     };
     const enrolments = {
       exists: jest.fn().mockResolvedValue(false),
       updateOne: jest.fn().mockResolvedValue({ upsertedCount: 1 }),
     };
-    const courses = {
-      findOne: jest.fn().mockResolvedValue(course),
-      findById: jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        lean: jest.fn().mockResolvedValue({ tutorId }),
-      }),
-    };
+    const courses = { findOne: jest.fn().mockResolvedValue(course) };
     const session = { id: 'transaction' };
     const events: string[] = [];
     const connection = {
       transaction: jest.fn(
-        async (work: (session: unknown) => Promise<void>) => {
+        async (work: (session: unknown) => Promise<unknown>) => {
           events.push('begin');
-          await work(session);
+          const result = await work(session);
           events.push('commit');
+          return result;
         },
       ),
     };
@@ -105,134 +130,332 @@ describe('Course payment boundary contracts', () => {
         notifications as never,
       ),
     );
-    const create = jest.fn().mockResolvedValue({
-      id: 'cs_contract',
-      url: 'https://checkout.example.test/session',
-    });
-    const constructEvent = jest.fn().mockImplementation(() => event);
-    const stripe = jest
-      .spyOn(service as never, 'stripe' as never)
-      .mockReturnValue({
-        checkout: { sessions: { create } },
-        webhooks: { constructEvent },
-      } as never);
-    const fulfil = () =>
-      service.fulfilStripeWebhook(Buffer.from('event'), 'signature');
+    const fulfil = () => service.fulfilSePayIpn(body, ipnKey);
     return {
-      payment,
-      checkout,
-      event,
+      body,
       course,
-      query,
+      courses,
+      payment,
       payments,
       enrolments,
-      courses,
       session,
       connection,
       notifications,
       service,
-      create,
-      constructEvent,
-      stripe,
       fulfil,
       events,
+      query,
     };
   }
 
-  it.each(['eur', undefined])(
-    'rejects currency %s before writes',
-    async (currency) => {
-      const f = fixture();
-      f.checkout.currency = currency;
-      await expect(f.fulfil()).rejects.toMatchObject({
-        code: 'PAYMENT_CURRENCY_MISMATCH',
-        details: {
-          expectedCurrency: 'USD',
-          receivedCurrency: currency?.toUpperCase() ?? null,
-        },
+  function sePayRedirect() {
+    return jest
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (_url, options) => {
+        const invoice = (options?.body as URLSearchParams).get(
+          'order_invoice_number',
+        );
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: `https://pay-sandbox.sepay.vn/v1/checkout?order_invoice_number=${invoice}`,
+          },
+        });
       });
-      expect(f.payments.updateOne).not.toHaveBeenCalled();
-      expect(f.enrolments.updateOne).not.toHaveBeenCalled();
-      expect(f.notifications.createNotification).not.toHaveBeenCalled();
-    },
-  );
-  it.each(['courseId', 'userId', 'missing'])(
-    'rejects mismatched metadata: %s',
-    async (key) => {
-      const f = fixture();
-      if (key === 'missing') f.checkout.metadata = null;
-      else f.checkout.metadata![key] = new Types.ObjectId().toString();
-      await expect(f.fulfil()).rejects.toMatchObject({
-        code: 'PAYMENT_METADATA_MISMATCH',
-      });
-      expect(f.payments.updateOne).not.toHaveBeenCalled();
-      expect(f.enrolments.updateOne).not.toHaveBeenCalled();
-      expect(f.notifications.createNotification).not.toHaveBeenCalled();
-    },
-  );
-  it('rejects a completed session without a stored payment', async () => {
-    const f = fixture();
-    f.payments.findOne.mockReturnValue(f.query(null));
-    await expect(f.fulfil()).rejects.toMatchObject({
-      code: 'PAYMENT_NOT_FOUND',
-    });
-    expect(f.enrolments.updateOne).not.toHaveBeenCalled();
-    expect(f.notifications.createNotification).not.toHaveBeenCalled();
-  });
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
   it.each([
-    { raw: undefined, signature: 'signature' },
-    { raw: Buffer.from('event'), signature: undefined },
-  ])('requires raw body and signature: %j', async ({ raw, signature }) => {
-    const f = fixture();
-    await expect(
-      f.service.fulfilStripeWebhook(raw, signature),
-    ).rejects.toMatchObject({ code: 'STRIPE_SIGNATURE_INVALID' });
-    expect(f.constructEvent).not.toHaveBeenCalled();
-    expect(f.connection.transaction).not.toHaveBeenCalled();
-  });
-  it('requires the webhook secret before processing', async () => {
-    const f = fixture();
-    process.env.STRIPE_WEBHOOK_SECRET = '';
-    await expect(f.fulfil()).rejects.toMatchObject({
-      code: 'STRIPE_UNAVAILABLE',
-    });
-    expect(f.constructEvent).not.toHaveBeenCalled();
-    expect(f.connection.transaction).not.toHaveBeenCalled();
-  });
-  it.each(['already paid', 'same event'])(
-    'replays %s without another write/enrolment but retries the learner notification',
-    async (replay) => {
+    [undefined, 100000, 10, 10000, 90000],
+    [5, 100019, 5, 5000, 95019],
+  ])(
+    'signs and initializes checkout on the backend using the saved split (%s)',
+    async (percent, amount, appliedPercent, platformFee, tutorRevenue) => {
       const f = fixture();
-      if (replay === 'already paid') f.payment.status = 'paid';
-      else f.payment.eventId = f.event.id;
-      f.checkout.amount_total = 1;
-      await expect(f.fulfil()).resolves.toEqual({
-        received: true,
-        duplicate: true,
+      f.course.priceVnd = amount;
+      f.course.platformFeePercent = percent;
+      const init = sePayRedirect();
+
+      const result = await f.service.checkout(String(courseId), user);
+      const invoice = result.sessionId;
+      expect(result).toEqual({
+        sessionId: invoice,
+        checkoutUrl: `https://pay-sandbox.sepay.vn/v1/checkout?order_invoice_number=${invoice}`,
+        resumed: false,
       });
-      expect(f.payments.updateOne).not.toHaveBeenCalled();
-      expect(f.enrolments.updateOne).not.toHaveBeenCalled();
-      expect(f.courses.findById).not.toHaveBeenCalled();
-      expect(f.notifications.createNotification).toHaveBeenCalledTimes(1);
-      expect(f.notifications.createNotification).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'PAYMENT_SUCCESS',
-          dedupeKey: 'payment-success:evt_contract',
-        }),
+      expect(init).toHaveBeenCalledWith(
+        'https://pay-sandbox.sepay.vn/v1/checkout/init',
+        expect.objectContaining({ method: 'POST', redirect: 'manual' }),
+      );
+      const fields = init.mock.calls[0]?.[1]?.body as URLSearchParams;
+      const callback = `https://callback.example.test/payments/sepay/return?session_id=${invoice}&outcome=`;
+      const signed = [
+        `order_amount=${amount}`,
+        'merchant=merchant_fixture',
+        'currency=VND',
+        'operation=PURCHASE',
+        `order_description=CodeNest ${invoice}`,
+        `order_invoice_number=${invoice}`,
+        'payment_method=BANK_TRANSFER',
+        `success_url=${callback}success`,
+        `error_url=${callback}error`,
+        `cancel_url=${callback}cancel`,
+      ];
+      expect(invoice).toMatch(/^CN-[a-f0-9]{24}$/);
+      expect(
+        [...fields].slice(0, -1).map(([key, value]) => `${key}=${value}`),
+      ).toEqual(signed);
+      expect(fields.get('signature')).toBe(
+        createHmac('sha256', merchantKey)
+          .update(signed.join(','))
+          .digest('base64'),
+      );
+      expect(f.payments.findOneAndUpdate).toHaveBeenNthCalledWith(
+        1,
+        { checkoutKey: `${userId}:${courseId}` },
+        {
+          $setOnInsert: expect.objectContaining({
+            sessionId: invoice,
+            expectedAmount: amount,
+            currency: 'VND',
+            userId,
+            courseId,
+            tutorId,
+            platformFeePercent: appliedPercent,
+            platformFeeVnd: platformFee,
+            tutorRevenueVnd: tutorRevenue,
+            status: 'pending',
+          }),
+        },
+        { upsert: true, new: true, timestamps: false },
       );
     },
   );
-  it('returns duplicate without notifications when the conditional payment write loses', async () => {
+
+  it('reopens the saved checkout without calling SePay again', async () => {
     const f = fixture();
-    f.payments.updateOne.mockResolvedValue({ modifiedCount: 0 });
-    await expect(f.fulfil()).resolves.toEqual({
-      received: true,
-      duplicate: true,
+    const init = sePayRedirect();
+    const checkoutUrl = `https://pay-sandbox.sepay.vn/v1/checkout?order_invoice_number=${sessionId}`;
+    f.payments.findOneAndUpdate.mockReturnValueOnce(
+      f.query({ ...f.payment, checkoutUrl }),
+    );
+    f.course.priceVnd = 200000;
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl,
+      resumed: true,
     });
+    expect(init).not.toHaveBeenCalled();
+  });
+
+  it('returns the existing invoice for a checkout with an unconfirmed provider response', async () => {
+    const f = fixture();
+    f.payments.findOneAndUpdate.mockReturnValueOnce(f.query(f.payment));
+    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Connection lost'));
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl: undefined,
+      resumed: true,
+    });
+    expect(f.payments.findOneAndUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    'missing',
+    'free',
+    'owner',
+    'enrolled',
+    'legacy',
+    'invalid fee',
+    'live key',
+    'missing IPN key',
+  ])('never creates a checkout in the %s case', async (state) => {
+    const f = fixture();
+    if (state === 'missing') f.courses.findOne.mockResolvedValue(null);
+    if (state === 'free') f.course.priceVnd = 0;
+    if (state === 'owner') f.course.tutorId = userId;
+    if (state === 'enrolled') f.enrolments.exists.mockResolvedValue(true);
+    if (state === 'legacy') f.course.currency = 'USD';
+    if (state === 'invalid fee') f.course.platformFeePercent = 20;
+    if (state === 'live key')
+      process.env.SEPAY_SECRET_KEY = 'spsk_live_fixture';
+    if (state === 'missing IPN key') delete process.env.SEPAY_IPN_SECRET_KEY;
+    const checkout = f.service.checkout(String(courseId), user);
+    if (state === 'enrolled')
+      await expect(checkout).resolves.toEqual({
+        message: 'You are already enrolled.',
+      });
+    else await expect(checkout).rejects.toThrow();
+    expect(f.payments.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(f.courses.findOne).toHaveBeenCalledWith({
+      _id: String(courseId),
+      status: 'published',
+    });
+  });
+
+  it.each([
+    ['missing', CourseNotFoundException, undefined],
+    ['free', BadRequestException, 'This course is free.'],
+    [
+      'owner',
+      BadRequestException,
+      'Tutors already have access to their own courses.',
+    ],
+    ['legacy', BadRequestException, 'The course payment settings are invalid.'],
+    [
+      'invalid fee',
+      BadRequestException,
+      'The course payment settings are invalid.',
+    ],
+    [
+      'low fee',
+      BadRequestException,
+      'The course payment settings are invalid.',
+    ],
+    ['live key', SePayUnavailableException, undefined],
+    ['missing merchant', SePayUnavailableException, undefined],
+  ] as const)(
+    'rejects the %s case with the matching error',
+    async (state, error, message) => {
+      const f = fixture();
+      if (state === 'missing') f.courses.findOne.mockResolvedValue(null);
+      if (state === 'free') f.course.priceVnd = 0;
+      if (state === 'owner') f.course.tutorId = userId;
+      if (state === 'legacy') f.course.currency = 'USD';
+      if (state === 'invalid fee') f.course.platformFeePercent = 20;
+      if (state === 'low fee') f.course.platformFeePercent = 4;
+      if (state === 'live key')
+        process.env.SEPAY_SECRET_KEY = 'spsk_live_fixture';
+      if (state === 'missing merchant') delete process.env.SEPAY_MERCHANT_ID;
+      const checkout = f.service.checkout(String(courseId), user);
+      await expect(checkout).rejects.toBeInstanceOf(error);
+      if (message) await expect(checkout).rejects.toThrow(message);
+      expect(f.payments.findOneAndUpdate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('recovers the invoice another request created for the same checkout key', async () => {
+    const f = fixture();
+    const existing = { ...f.payment, checkoutUrl: 'https://sepay.test/saved' };
+    f.payments.findOneAndUpdate.mockReturnValueOnce(
+      Object.assign(Promise.resolve(null), {
+        orFail: () => ({
+          catch: (handler: (error: unknown) => unknown) =>
+            handler({ code: 11000, keyPattern: { checkoutKey: 1 } }),
+        }),
+      }) as never,
+    );
+    f.payments.findOne.mockImplementation(() => f.query(existing));
+    const init = sePayRedirect();
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl: 'https://sepay.test/saved',
+      resumed: true,
+    });
+    expect(f.payments.findOne).toHaveBeenCalledWith({
+      checkoutKey: `${userId}:${courseId}`,
+    });
+    expect(init).not.toHaveBeenCalled();
+  });
+
+  it('does not call SePay when another request holds the initialization claim', async () => {
+    const f = fixture();
+    f.payments.findOneAndUpdate.mockReturnValueOnce(f.query(f.payment));
+    f.payments.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    const init = sePayRedirect();
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl: undefined,
+      resumed: true,
+    });
+    expect(init).not.toHaveBeenCalled();
+  });
+
+  it('reloads the payment when saving the checkout link finds no claimed row', async () => {
+    const f = fixture();
+    const reloaded = {
+      ...f.payment,
+      checkoutUrl: 'https://sepay.test/from-reload',
+    };
+    f.payments.findOneAndUpdate
+      .mockReturnValueOnce(f.query(f.payment))
+      .mockResolvedValueOnce(null as never);
+    Object.assign(f.payments, {
+      findById: jest.fn(() => f.query(reloaded)),
+    });
+    sePayRedirect();
+    await expect(f.service.checkout(String(courseId), user)).resolves.toEqual({
+      sessionId,
+      checkoutUrl: 'https://sepay.test/from-reload',
+      resumed: true,
+    });
+  });
+
+  it.each([undefined, 'wrong', 'sepay-test-ipn-kex'])(
+    'rejects invalid IPN authentication (%s)',
+    async (secret) => {
+      const f = fixture();
+      await expect(
+        f.service.fulfilSePayIpn(f.body, secret),
+      ).rejects.toMatchObject({
+        code: 'SEPAY_IPN_UNAUTHORIZED',
+      });
+      expect(f.connection.transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('fails closed without a configured IPN secret', async () => {
+    const f = fixture();
+    delete process.env.SEPAY_IPN_SECRET_KEY;
+    await expect(f.fulfil()).rejects.toMatchObject({
+      code: 'SEPAY_UNAVAILABLE',
+    });
+    expect(f.connection.transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'order currency',
+    'transaction currency',
+    'order amount',
+    'transaction amount',
+    'status',
+    'malformed amount',
+  ])('rejects a mismatched %s before writing', async (input) => {
+    const f = fixture();
+    if (input === 'order currency') f.body.order.order_currency = 'USD';
+    if (input === 'transaction currency')
+      f.body.transaction.transaction_currency = 'USD';
+    if (input === 'order amount') f.body.order.order_amount = '99999.00';
+    if (input === 'transaction amount')
+      f.body.transaction.transaction_amount = '99999';
+    if (input === 'status') f.body.transaction.transaction_status = 'PENDING';
+    if (input === 'malformed amount')
+      f.body.transaction.transaction_amount = '100000.50';
+    await expect(f.fulfil()).rejects.toThrow();
+    expect(f.payments.updateOne).not.toHaveBeenCalled();
     expect(f.enrolments.updateOne).not.toHaveBeenCalled();
     expect(f.notifications.createNotification).not.toHaveBeenCalled();
   });
-  it('sends learner then tutor notifications only after the transaction completes', async () => {
+
+  it.each(['other event', 'foreign invoice', 'no payment'])(
+    'acknowledges %s without writing',
+    async (input) => {
+      const f = fixture();
+      if (input === 'other event')
+        f.body.notification_type = 'TRANSACTION_VOID';
+      if (input === 'foreign invoice')
+        f.body.order.order_invoice_number = 'other-app-123';
+      if (input === 'no payment')
+        f.payments.findOne.mockReturnValue(f.query(null));
+      await expect(f.fulfil()).resolves.toEqual({ received: true });
+      expect(f.payments.updateOne).not.toHaveBeenCalled();
+      expect(f.enrolments.updateOne).not.toHaveBeenCalled();
+      expect(f.notifications.createNotification).not.toHaveBeenCalled();
+    },
+  );
+
+  it('commits payment and enrolment together before notifying both recipients', async () => {
     const f = fixture();
     await expect(f.fulfil()).resolves.toEqual({ received: true });
     expect(f.events).toEqual([
@@ -242,161 +465,79 @@ describe('Course payment boundary contracts', () => {
       'notification',
     ]);
     expect(f.payments.updateOne).toHaveBeenCalledWith(
-      { _id: f.payment._id, status: 'pending' },
-      { $set: { status: 'paid', eventId: f.event.id } },
+      { _id: id, status: 'pending' },
+      { $set: { status: 'paid', eventId: 'sepay:test-transfer' } },
       { session: f.session },
     );
     expect(f.enrolments.updateOne).toHaveBeenCalledWith(
-      { userId: f.payment.userId, courseId },
-      { $setOnInsert: { userId: f.payment.userId, courseId, source: 'paid' } },
+      { userId, courseId },
+      { $setOnInsert: { userId, courseId, source: 'paid' } },
       { upsert: true, session: f.session },
     );
-    expect(
-      f.notifications.createNotification.mock.calls.map((call) => call[0].type),
-    ).toEqual(['PAYMENT_SUCCESS', 'COURSE_ENROLLED']);
+    expect(f.notifications.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'COURSE_ENROLLED',
+        title: 'A learner purchased your course',
+        recipientId: String(tutorId),
+        dedupeKey: `course-enrolled:${courseId}:${userId}`,
+        metadata: { source: 'paid' },
+      }),
+    );
   });
-  it('propagates enrolment failure without notification or a completed transaction', async () => {
+
+  it('retries the same deduplicated notifications on replay without rewriting payment or enrolment', async () => {
+    const f = fixture();
+    await f.fulfil();
+    const delivery = f.notifications.createNotification.mock.calls.slice();
+    f.notifications.createNotification.mockClear();
+    f.payments.updateOne.mockClear();
+    f.enrolments.updateOne.mockClear();
+    f.payment.status = 'paid';
+    f.payment.eventId = 'sepay:test-transfer';
+    await expect(f.fulfil()).resolves.toEqual({
+      received: true,
+      duplicate: true,
+    });
+    expect(f.notifications.createNotification.mock.calls).toEqual(delivery);
+    expect(f.payments.updateOne).not.toHaveBeenCalled();
+    expect(f.enrolments.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('does not notify after losing a write', async () => {
+    const f = fixture();
+    f.payments.updateOne.mockResolvedValue({ modifiedCount: 0 });
+    await expect(f.fulfil()).resolves.toEqual({ received: true });
+    expect(f.enrolments.updateOne).not.toHaveBeenCalled();
+    expect(f.notifications.createNotification).not.toHaveBeenCalled();
+  });
+
+  it('reports a different transaction on a paid invoice as a conflict', async () => {
+    const f = fixture();
+    f.payment.status = 'paid';
+    f.payment.eventId = 'sepay:previous-transfer';
+    await expect(f.fulfil()).rejects.toMatchObject({ status: 409 });
+    expect(f.enrolments.updateOne).not.toHaveBeenCalled();
+    expect(f.notifications.createNotification).not.toHaveBeenCalled();
+  });
+
+  it('propagates enrolment failure without committing or notifying', async () => {
     const f = fixture();
     const error = new Error('enrolment write failed');
     f.enrolments.updateOne.mockRejectedValue(error);
     await expect(f.fulfil()).rejects.toBe(error);
     expect(f.events).toEqual(['begin']);
-    expect(f.notifications.createNotification).not.toHaveBeenCalled();
   });
-  it('propagates learner-notification failure after commit without notifying the tutor', async () => {
-    const f = fixture();
-    const error = new Error('notification failed');
-    f.notifications.createNotification.mockRejectedValue(error);
-    await expect(f.fulfil()).rejects.toBe(error);
-    expect(f.events).toEqual(['begin', 'commit']);
-    expect(f.enrolments.updateOne).toHaveBeenCalledTimes(1);
-    expect(f.courses.findById).not.toHaveBeenCalled();
-  });
-  it.each([
-    { status: 'pending', modified: 1, sameEvent: false, notify: true },
-    { status: 'pending', modified: 0, sameEvent: false, notify: false },
-    { status: 'paid', modified: 0, sameEvent: false, notify: false },
-    { status: 'failed', modified: 0, sameEvent: true, notify: true },
-    { status: 'failed', modified: 0, sameEvent: false, notify: false },
-  ])(
-    'preserves expired event status=$status modified=$modified sameEvent=$sameEvent',
-    async ({ status, modified, sameEvent, notify }) => {
-      const f = fixture();
-      f.event.type = 'checkout.session.expired';
-      f.payment.status = status;
-      f.payment.eventId = sameEvent ? f.event.id : 'other';
-      f.payments.updateOne.mockResolvedValue({ modifiedCount: modified });
-      await expect(f.fulfil()).resolves.toEqual({ received: true });
-      expect(f.payments.updateOne).toHaveBeenCalledWith(
-        { _id: f.payment._id, status: 'pending' },
-        { $set: { status: 'failed', eventId: f.event.id } },
-      );
-      expect(f.notifications.createNotification).toHaveBeenCalledTimes(
-        notify ? 1 : 0,
-      );
-      if (notify)
-        expect(f.notifications.createNotification).toHaveBeenCalledWith(
-          expect.objectContaining({
-            type: 'PAYMENT_FAILED',
-            dedupeKey: 'payment-failed:evt_contract',
-          }),
-        );
-      expect(f.connection.transaction).not.toHaveBeenCalled();
-      expect(f.enrolments.updateOne).not.toHaveBeenCalled();
-    },
-  );
-  it('acknowledges expired events without a payment and unrelated event types', async () => {
-    const f = fixture();
-    f.event.type = 'checkout.session.expired';
-    f.payments.findOne.mockReturnValue(f.query(null));
-    await expect(f.fulfil()).resolves.toEqual({ received: true });
-    expect(f.payments.updateOne).not.toHaveBeenCalled();
-    f.payments.findOne.mockClear();
-    f.event.type = 'customer.created';
-    await expect(f.fulfil()).resolves.toEqual({ received: true });
-    expect(f.payments.findOne).not.toHaveBeenCalled();
-    expect(f.connection.transaction).not.toHaveBeenCalled();
-    expect(f.notifications.createNotification).not.toHaveBeenCalled();
-  });
-  it('uses server amount, currency, title and metadata for checkout and pending persistence', async () => {
-    const f = fixture();
-    await expect(
-      f.service.checkout(courseId.toString(), user),
-    ).resolves.toEqual({
-      checkoutUrl: 'https://checkout.example.test/session',
-    });
-    expect(f.create).toHaveBeenCalledWith({
-      mode: 'payment',
-      payment_method_types: ['card'],
-      line_items: [
-        {
-          price_data: {
-            currency: 'usd',
-            product_data: { name: 'Server course title' },
-            unit_amount: 2500,
-          },
-          quantity: 1,
-        },
-      ],
-      success_url:
-        'http://refactor-web.example.test/checkout/success?session_id={CHECKOUT_SESSION_ID}',
-      cancel_url: `http://refactor-web.example.test/courses/${courseId}`,
-      metadata: { courseId: courseId.toString(), userId: user.id },
-    });
-    expect(f.payments.updateOne).toHaveBeenCalledWith(
-      { sessionId: 'cs_contract' },
-      {
-        $setOnInsert: {
-          userId: new Types.ObjectId(user.id),
-          courseId,
-          sessionId: 'cs_contract',
-          expectedAmount: 2500,
-          currency: 'USD',
-          status: 'pending',
-        },
-      },
-      { upsert: true },
-    );
-  });
-  it.each(['missing', 'free', 'owner', 'enrolled'])(
-    'preserves checkout rejection/short circuit: %s',
-    async (state) => {
-      const f = fixture();
-      if (state === 'missing') f.courses.findOne.mockResolvedValue(null);
-      if (state === 'free') f.course.priceCents = 0;
-      if (state === 'owner') f.course.tutorId = new Types.ObjectId(user.id);
-      if (state === 'enrolled') f.enrolments.exists.mockResolvedValue(true);
-      const checkout = f.service.checkout(courseId.toString(), user);
-      if (state === 'missing')
-        await expect(checkout).rejects.toMatchObject({
-          code: 'COURSE_NOT_FOUND',
-        });
-      else if (state === 'free')
-        await expect(checkout).rejects.toThrow('This course is free.');
-      else if (state === 'owner')
-        await expect(checkout).rejects.toThrow(
-          'Tutors already have access to their own courses.',
-        );
-      else
-        await expect(checkout).resolves.toEqual({
-          message: 'You are already enrolled.',
-        });
-      expect(f.create).not.toHaveBeenCalled();
-      expect(f.payments.updateOne).not.toHaveBeenCalled();
-      expect(f.courses.findOne).toHaveBeenCalledWith({
-        _id: courseId.toString(),
-        status: 'published',
-      });
-    },
-  );
-  it('returns only the requesting user payment status and actual enrolment state', async () => {
+
+  it('exposes payment status only by the signed-in owner and checks enrolment', async () => {
     const f = fixture();
     f.enrolments.exists.mockResolvedValue(true);
-    await expect(f.service.paymentStatus('cs_contract', user)).resolves.toEqual(
-      { status: 'pending', enrolled: true, courseId: courseId.toString() },
-    );
+    await expect(f.service.paymentStatus(sessionId, user)).resolves.toEqual({
+      status: 'pending',
+      enrolled: true,
+      courseId: String(courseId),
+    });
     expect(f.payments.findOne).toHaveBeenCalledWith({
-      sessionId: 'cs_contract',
+      sessionId,
       userId: user.id,
     });
     expect(f.enrolments.exists).toHaveBeenCalledWith({
@@ -404,13 +545,43 @@ describe('Course payment boundary contracts', () => {
       courseId,
     });
     f.payments.findOne.mockReturnValue(f.query(null));
-    f.enrolments.exists.mockClear();
     await expect(
-      f.service.paymentStatus('cs_contract', {
-        ...user,
-        id: new Types.ObjectId().toString(),
-      }),
-    ).rejects.toMatchObject({ code: 'PAYMENT_NOT_FOUND' });
-    expect(f.enrolments.exists).not.toHaveBeenCalled();
+      f.service.paymentStatus(sessionId, { ...user, id: String(tutorId) }),
+    ).rejects.toMatchObject({
+      code: 'PAYMENT_NOT_FOUND',
+    });
   });
+
+  it.each(['CANCELLED', 'CAPTURED', '404', 'timeout'])(
+    'releases the checkout key only after a verified cancellation (%s)',
+    async (orderStatus) => {
+      const f = fixture();
+      const fetch = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(new Response(null, { status: 409 }));
+      if (orderStatus === 'timeout')
+        fetch.mockRejectedValueOnce(new Error('timeout'));
+      else if (orderStatus === '404')
+        fetch.mockResolvedValueOnce(new Response(null, { status: 404 }));
+      else
+        fetch.mockResolvedValueOnce(
+          Response.json({
+            data: {
+              order_invoice_number: sessionId,
+              order_status: orderStatus,
+            },
+          }),
+        );
+      await f.service.cancelCheckout(sessionId, user);
+      if (orderStatus === 'CANCELLED') {
+        expect(f.payments.updateOne).toHaveBeenCalledWith(
+          { _id: id, status: 'pending' },
+          {
+            $set: { status: 'cancelled' },
+            $unset: { checkoutKey: 1, checkoutUrl: 1, checkoutInitUntil: 1 },
+          },
+        );
+      } else expect(f.payments.updateOne).not.toHaveBeenCalled();
+    },
+  );
 });

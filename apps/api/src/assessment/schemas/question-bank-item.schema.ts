@@ -2,8 +2,6 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, Types } from 'mongoose';
 import { DIFFICULTIES, Level } from '../../common/types/domain.types';
 
-
-
 @Schema({ timestamps: true })
 export class QuestionBankItem {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
@@ -25,7 +23,8 @@ export class QuestionBankItem {
   @Prop({ required: true, maxlength: 1600 }) explanation!: string;
   @Prop({ enum: ['draft', 'approved', 'rejected'], default: 'draft' })
   status!: string;
-  @Prop({ enum: ['gemini', 'seed'], default: 'gemini' }) source!: string;
+  @Prop({ enum: ['manual', 'gemini', 'seed'], default: 'manual' })
+  source!: 'manual' | 'gemini' | 'seed';
 }
 
 export const QuestionBankItemSchema =

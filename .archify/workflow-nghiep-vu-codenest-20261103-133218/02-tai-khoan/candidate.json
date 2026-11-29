@@ -1,0 +1,972 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "CodeNest · Tài khoản: luồng chính và các kịch bản rẽ nhánh",
+    "output": ".archify/workflow-nghiep-vu-codenest-20261103-133218/02-tai-khoan/02-tai-khoan.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/gonthecoder/CodeNest.git",
+      "revision": "a3d511d2b6cfde248ac3f219129c961af61bcfeb",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Thao tác người dùng"
+        },
+        "backend": {
+          "label": "Xử lý nghiệp vụ"
+        },
+        "security": {
+          "label": "Điều kiện / quyền"
+        },
+        "database": {
+          "label": "Kết quả được lưu"
+        },
+        "cloud": {
+          "label": "Dịch vụ bên ngoài"
+        },
+        "external": {
+          "label": "Tác nhân"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "scenario0",
+      "label": "Luồng chính: đăng ký mới và đăng nhập"
+    },
+    {
+      "id": "scenario1",
+      "label": "Nhánh đăng ký: email đã được sử dụng",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario2",
+      "label": "Nhánh xác minh: chưa nhận được thư",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario3",
+      "label": "Nhánh xác minh: liên kết sai hoặc hết hạn",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario4",
+      "label": "Nhánh đăng nhập: sai thông tin hoặc tài khoản bị khóa",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario5",
+      "label": "Nhánh đăng nhập: tài khoản chưa xác minh email",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario6",
+      "label": "Google: đã cấu hình và danh tính hợp lệ"
+    },
+    {
+      "id": "scenario7",
+      "label": "Nhánh Google: tài khoản CodeNest chưa xác minh",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario8",
+      "label": "Nhánh Google: thiếu cấu hình hoặc giao dịch xác thực lỗi",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario9",
+      "label": "Khôi phục: tài khoản mật khẩu đang hoạt động"
+    },
+    {
+      "id": "scenario10",
+      "label": "Nhánh khôi phục: không có tài khoản mật khẩu phù hợp",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario11",
+      "label": "Nhánh khôi phục: liên kết sai, cũ hoặc hết hạn",
+      "variant": "exception"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "scenario0step0",
+      "lane": "scenario0",
+      "col": 0,
+      "type": "frontend",
+      "label": "Đăng ký",
+      "sublabel": "Email và mật khẩu",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 104,
+          "end_line": 124
+        }
+      ]
+    },
+    {
+      "id": "scenario0step1",
+      "lane": "scenario0",
+      "col": 1,
+      "type": "cloud",
+      "label": "Gửi thư xác minh",
+      "sublabel": "Liên kết hạn 24 giờ",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 124,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "scenario0step2",
+      "lane": "scenario0",
+      "col": 2,
+      "type": "security",
+      "label": "Xác minh email",
+      "sublabel": "Liên kết hợp lệ",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 139,
+          "end_line": 149
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 196,
+          "end_line": 217
+        }
+      ]
+    },
+    {
+      "id": "scenario0step3",
+      "lane": "scenario0",
+      "col": 3,
+      "type": "security",
+      "label": "Đăng nhập",
+      "sublabel": "Mật khẩu đúng, chưa khóa",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 365,
+          "end_line": 376
+        }
+      ]
+    },
+    {
+      "id": "scenario0step4",
+      "lane": "scenario0",
+      "col": 4,
+      "type": "frontend",
+      "label": "Vào hệ thống",
+      "sublabel": "Đã xác minh CodeNest",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 340,
+          "end_line": 362
+        }
+      ]
+    },
+    {
+      "id": "scenario1step0",
+      "lane": "scenario1",
+      "col": 0,
+      "type": "security",
+      "label": "Email đã tồn tại",
+      "sublabel": "Kiểm tra khi đăng ký",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 104,
+          "end_line": 122
+        }
+      ]
+    },
+    {
+      "id": "scenario1step1",
+      "lane": "scenario1",
+      "col": 1,
+      "type": "backend",
+      "label": "Không tạo mới",
+      "sublabel": "Tránh tài khoản trùng",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 104,
+          "end_line": 122
+        }
+      ]
+    },
+    {
+      "id": "scenario2step0",
+      "lane": "scenario2",
+      "col": 0,
+      "type": "security",
+      "label": "Chưa có thư",
+      "sublabel": "Gửi lỗi / thiếu cấu hình",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 124,
+          "end_line": 156
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 180,
+          "end_line": 193
+        }
+      ]
+    },
+    {
+      "id": "scenario2step1",
+      "lane": "scenario2",
+      "col": 1,
+      "type": "frontend",
+      "label": "Yêu cầu gửi lại",
+      "sublabel": "Người dùng thao tác",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 124,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "scenario2step2",
+      "lane": "scenario2",
+      "col": 2,
+      "type": "cloud",
+      "label": "Gửi thư mới",
+      "sublabel": "Giữ tài khoản chờ",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 124,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "scenario2step3",
+      "lane": "scenario2",
+      "col": 3,
+      "type": "frontend",
+      "label": "Về bước xác minh",
+      "sublabel": "Chỉ sau khi nhận thư",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 139,
+          "end_line": 149
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 196,
+          "end_line": 217
+        }
+      ]
+    },
+    {
+      "id": "scenario3step0",
+      "lane": "scenario3",
+      "col": 0,
+      "type": "security",
+      "label": "Mở liên kết lỗi",
+      "sublabel": "Sai / hết hạn / bị khóa",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 196,
+          "end_line": 210
+        }
+      ]
+    },
+    {
+      "id": "scenario3step1",
+      "lane": "scenario3",
+      "col": 1,
+      "type": "backend",
+      "label": "Chưa xác minh",
+      "sublabel": "Không cấp phiên",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 196,
+          "end_line": 210
+        }
+      ]
+    },
+    {
+      "id": "scenario3step2",
+      "lane": "scenario3",
+      "col": 2,
+      "type": "frontend",
+      "label": "Xin liên kết mới",
+      "sublabel": "Tài khoản còn hoạt động",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 124,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "scenario3step3",
+      "lane": "scenario3",
+      "col": 3,
+      "type": "cloud",
+      "label": "Về bước gửi thư",
+      "sublabel": "Người dùng gửi lại",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 124,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "scenario4step0",
+      "lane": "scenario4",
+      "col": 0,
+      "type": "security",
+      "label": "Đăng nhập bị chặn",
+      "sublabel": "Sai mật khẩu / bị khóa",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 365,
+          "end_line": 374
+        }
+      ]
+    },
+    {
+      "id": "scenario4step1",
+      "lane": "scenario4",
+      "col": 1,
+      "type": "backend",
+      "label": "Không cấp phiên",
+      "sublabel": "Dừng đăng nhập",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 365,
+          "end_line": 374
+        }
+      ]
+    },
+    {
+      "id": "scenario5step0",
+      "lane": "scenario5",
+      "col": 0,
+      "type": "security",
+      "label": "Chưa xác minh",
+      "sublabel": "Mật khẩu đã đúng",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 375,
+          "end_line": 376
+        }
+      ]
+    },
+    {
+      "id": "scenario5step1",
+      "lane": "scenario5",
+      "col": 1,
+      "type": "backend",
+      "label": "Yêu cầu xác minh",
+      "sublabel": "Chưa cấp phiên",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 375,
+          "end_line": 376
+        }
+      ]
+    },
+    {
+      "id": "scenario5step2",
+      "lane": "scenario5",
+      "col": 2,
+      "type": "cloud",
+      "label": "Gửi lại thư",
+      "sublabel": "Tài khoản hoạt động",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 124,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "scenario5step3",
+      "lane": "scenario5",
+      "col": 3,
+      "type": "frontend",
+      "label": "Về bước xác minh",
+      "sublabel": "Xác minh rồi đăng nhập",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 139,
+          "end_line": 149
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 196,
+          "end_line": 217
+        }
+      ]
+    },
+    {
+      "id": "scenario6step0",
+      "lane": "scenario6",
+      "col": 0,
+      "type": "security",
+      "label": "Chọn Google",
+      "sublabel": "Cấu hình + xác thực",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 596,
+          "end_line": 623
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 625,
+          "end_line": 694
+        }
+      ]
+    },
+    {
+      "id": "scenario6step1",
+      "lane": "scenario6",
+      "col": 1,
+      "type": "backend",
+      "label": "Đối chiếu tài khoản",
+      "sublabel": "Danh tính Google hợp lệ",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 696,
+          "end_line": 714
+        }
+      ]
+    },
+    {
+      "id": "scenario6step2",
+      "lane": "scenario6",
+      "col": 2,
+      "type": "frontend",
+      "label": "Vào hệ thống",
+      "sublabel": "Đã xác minh CodeNest",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 340,
+          "end_line": 362
+        }
+      ]
+    },
+    {
+      "id": "scenario7step0",
+      "lane": "scenario7",
+      "col": 0,
+      "type": "security",
+      "label": "Chưa xác minh",
+      "sublabel": "Google mới / chưa xác minh",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 696,
+          "end_line": 714
+        }
+      ]
+    },
+    {
+      "id": "scenario7step1",
+      "lane": "scenario7",
+      "col": 1,
+      "type": "cloud",
+      "label": "Gửi thư CodeNest",
+      "sublabel": "Chưa cấp phiên",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 124,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "scenario7step2",
+      "lane": "scenario7",
+      "col": 2,
+      "type": "security",
+      "label": "Xác minh email",
+      "sublabel": "Theo luồng chính",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 139,
+          "end_line": 149
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 196,
+          "end_line": 217
+        }
+      ]
+    },
+    {
+      "id": "scenario7step3",
+      "lane": "scenario7",
+      "col": 3,
+      "type": "frontend",
+      "label": "Đăng nhập lại",
+      "sublabel": "Sau khi đã xác minh",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 365,
+          "end_line": 376
+        }
+      ]
+    },
+    {
+      "id": "scenario8step0",
+      "lane": "scenario8",
+      "col": 0,
+      "type": "security",
+      "label": "Google không hợp lệ",
+      "sublabel": "Thiếu cấu hình / lỗi",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 596,
+          "end_line": 605
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 715,
+          "end_line": 721
+        }
+      ]
+    },
+    {
+      "id": "scenario8step1",
+      "lane": "scenario8",
+      "col": 1,
+      "type": "frontend",
+      "label": "Về đăng nhập",
+      "sublabel": "Không cấp phiên Google",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 596,
+          "end_line": 605
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 715,
+          "end_line": 721
+        }
+      ]
+    },
+    {
+      "id": "scenario9step0",
+      "lane": "scenario9",
+      "col": 0,
+      "type": "frontend",
+      "label": "Quên mật khẩu",
+      "sublabel": "Người dùng nhập email",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 220,
+          "end_line": 227
+        }
+      ]
+    },
+    {
+      "id": "scenario9step1",
+      "lane": "scenario9",
+      "col": 1,
+      "type": "cloud",
+      "label": "Gửi liên kết mới",
+      "sublabel": "Chỉ tài khoản phù hợp",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 220,
+          "end_line": 250
+        }
+      ]
+    },
+    {
+      "id": "scenario9step2",
+      "lane": "scenario9",
+      "col": 2,
+      "type": "security",
+      "label": "Kiểm tra liên kết",
+      "sublabel": "Hạn 1 giờ, gắn mật khẩu",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 253,
+          "end_line": 281
+        }
+      ]
+    },
+    {
+      "id": "scenario9step3",
+      "lane": "scenario9",
+      "col": 3,
+      "type": "backend",
+      "label": "Đổi mật khẩu",
+      "sublabel": "Thu hồi phiên làm mới",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 283,
+          "end_line": 300
+        }
+      ]
+    },
+    {
+      "id": "scenario9step4",
+      "lane": "scenario9",
+      "col": 4,
+      "type": "frontend",
+      "label": "Đăng nhập lại",
+      "sublabel": "Dùng mật khẩu mới",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 365,
+          "end_line": 376
+        }
+      ]
+    },
+    {
+      "id": "scenario10step0",
+      "lane": "scenario10",
+      "col": 0,
+      "type": "security",
+      "label": "Không đủ điều kiện",
+      "sublabel": "Không tồn tại / bị khóa",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 220,
+          "end_line": 227
+        }
+      ]
+    },
+    {
+      "id": "scenario10step1",
+      "lane": "scenario10",
+      "col": 1,
+      "type": "backend",
+      "label": "Phản hồi trung tính",
+      "sublabel": "Không tiết lộ tài khoản",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 220,
+          "end_line": 227
+        }
+      ]
+    },
+    {
+      "id": "scenario10step2",
+      "lane": "scenario10",
+      "col": 2,
+      "type": "backend",
+      "label": "Không gửi thư",
+      "sublabel": "Cả tài khoản chỉ Google",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 220,
+          "end_line": 227
+        }
+      ]
+    },
+    {
+      "id": "scenario11step0",
+      "lane": "scenario11",
+      "col": 0,
+      "type": "security",
+      "label": "Liên kết không hợp lệ",
+      "sublabel": "Sai / đã dùng / hết hạn",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 259,
+          "end_line": 281
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 290,
+          "end_line": 299
+        }
+      ]
+    },
+    {
+      "id": "scenario11step1",
+      "lane": "scenario11",
+      "col": 1,
+      "type": "backend",
+      "label": "Không đổi mật khẩu",
+      "sublabel": "Giữ dữ liệu hiện tại",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 259,
+          "end_line": 281
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 290,
+          "end_line": 299
+        }
+      ]
+    },
+    {
+      "id": "scenario11step2",
+      "lane": "scenario11",
+      "col": 2,
+      "type": "frontend",
+      "label": "Xin liên kết mới",
+      "sublabel": "Về bước quên mật khẩu",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 220,
+          "end_line": 250
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "scenario0edge1",
+      "from": "scenario0step0",
+      "to": "scenario0step1",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario0edge2",
+      "from": "scenario0step1",
+      "to": "scenario0step2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario0edge3",
+      "from": "scenario0step2",
+      "to": "scenario0step3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario0edge4",
+      "from": "scenario0step3",
+      "to": "scenario0step4",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario1edge1",
+      "from": "scenario1step0",
+      "to": "scenario1step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario2edge1",
+      "from": "scenario2step0",
+      "to": "scenario2step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario2edge2",
+      "from": "scenario2step1",
+      "to": "scenario2step2",
+      "variant": "security"
+    },
+    {
+      "id": "scenario2edge3",
+      "from": "scenario2step2",
+      "to": "scenario2step3",
+      "variant": "security"
+    },
+    {
+      "id": "scenario3edge1",
+      "from": "scenario3step0",
+      "to": "scenario3step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario3edge2",
+      "from": "scenario3step1",
+      "to": "scenario3step2",
+      "variant": "security"
+    },
+    {
+      "id": "scenario3edge3",
+      "from": "scenario3step2",
+      "to": "scenario3step3",
+      "variant": "security"
+    },
+    {
+      "id": "scenario4edge1",
+      "from": "scenario4step0",
+      "to": "scenario4step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario5edge1",
+      "from": "scenario5step0",
+      "to": "scenario5step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario5edge2",
+      "from": "scenario5step1",
+      "to": "scenario5step2",
+      "variant": "security"
+    },
+    {
+      "id": "scenario5edge3",
+      "from": "scenario5step2",
+      "to": "scenario5step3",
+      "variant": "security"
+    },
+    {
+      "id": "scenario6edge1",
+      "from": "scenario6step0",
+      "to": "scenario6step1",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario6edge2",
+      "from": "scenario6step1",
+      "to": "scenario6step2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario7edge1",
+      "from": "scenario7step0",
+      "to": "scenario7step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario7edge2",
+      "from": "scenario7step1",
+      "to": "scenario7step2",
+      "variant": "security"
+    },
+    {
+      "id": "scenario7edge3",
+      "from": "scenario7step2",
+      "to": "scenario7step3",
+      "variant": "security"
+    },
+    {
+      "id": "scenario8edge1",
+      "from": "scenario8step0",
+      "to": "scenario8step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario9edge1",
+      "from": "scenario9step0",
+      "to": "scenario9step1",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario9edge2",
+      "from": "scenario9step1",
+      "to": "scenario9step2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario9edge3",
+      "from": "scenario9step2",
+      "to": "scenario9step3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario9edge4",
+      "from": "scenario9step3",
+      "to": "scenario9step4",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario10edge1",
+      "from": "scenario10step0",
+      "to": "scenario10step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario10edge2",
+      "from": "scenario10step1",
+      "to": "scenario10step2",
+      "variant": "security"
+    },
+    {
+      "id": "scenario11edge1",
+      "from": "scenario11step0",
+      "to": "scenario11step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario11edge2",
+      "from": "scenario11step1",
+      "to": "scenario11step2",
+      "variant": "security"
+    }
+  ],
+  "mainPath": [
+    "scenario0step0",
+    "scenario0step1",
+    "scenario0step2",
+    "scenario0step3",
+    "scenario0step4"
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cách đọc các nhánh",
+      "items": [
+        "Mỗi hàng là một kịch bản bắt đầu từ điều kiện trong tiêu đề. Hàng đầu là luồng chính; các hàng nhánh kết thúc bằng kết quả hoặc tên bước cần quay lại. Đây là cách đọc các nhánh, không phải các dịch vụ độc lập.",
+        "Các đường quay lại được ghi thành bước kết thúc để tránh đường nối dài giữa các kịch bản. Gửi lại thư hoặc thử lại là thao tác của người dùng."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Giới hạn xác minh và bảo mật",
+      "items": [
+        "Xác minh danh tính Google không thay thế xác minh email CodeNest. Tài khoản quản trị không được liên kết Google.",
+        "Gửi lại xác minh và quên mật khẩu trả thông báo trung tính; thông báo không khẳng định email có tài khoản hoặc thư đã gửi thành công.",
+        "Đổi mật khẩu thu hồi phiên làm mới; sơ đồ không khẳng định access token đang tồn tại mất hiệu lực ngay. Tài khoản bị khóa cần quản trị mở lại."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Nguồn và ngôn ngữ",
+      "items": [
+        "Các bước được đối chiếu mã nguồn ở commit a3d511d. Xin quyền giảng viên vẫn phải qua quản trị duyệt ở sơ đồ duyệt khóa học.",
+        "Nội dung bằng tiếng Việt; các nút cố định của Archify dùng tiếng Anh. Chưa kiểm thử các nhà cung cấp bên ngoài."
+      ]
+    }
+  ]
+}

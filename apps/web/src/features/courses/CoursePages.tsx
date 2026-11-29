@@ -12,21 +12,27 @@ import {
   Loading,
   Toast,
 } from '../../components/ui/Feedback';
-import type { Course, MyLearningProgress, Tag } from '../../types/models';
+import { useSearchFilters } from '../../hooks/useSearchFilters';
+import type { Course, MyLearningProgress } from '../../types/models';
 import { errorText, formatPrice } from '../../utils/format';
 import { CourseRating } from './CourseRating';
 import { CourseStudentReviews } from './CourseStudentReviews';
 
 export function CoursesPage() {
-  const [search, setSearch] = useState('');
-  const [tag, setTag] = useState('');
-  const { data: tags = [] } = useQuery({
-    queryKey: ['tags'],
-    queryFn: () => request<Tag[]>('/tags'),
-  });
-  const params = new URLSearchParams({
-    ...(search ? { q: search } : {}),
+  const { params, tags, q, search, setSearch, setFilter, clearFilters } =
+    useSearchFilters();
+  const tag = params.get('tag') || '';
+  const language = params.get('language') || '';
+  const price = params.get('price') || '';
+  const difficulty = params.get('difficulty') || '';
+  const minRating = params.get('minRating') || '';
+  const filters = new URLSearchParams({
+    ...(q ? { q } : {}),
     ...(tag ? { tag } : {}),
+    ...(language ? { language } : {}),
+    ...(price ? { price } : {}),
+    ...(difficulty ? { difficulty } : {}),
+    ...(minRating ? { minRating } : {}),
   });
   const {
     data: courses = [],
@@ -35,9 +41,15 @@ export function CoursesPage() {
     refetch,
     isFetching,
   } = useQuery({
-    queryKey: ['courses', search, tag],
-    queryFn: () =>
-      request<Course[]>(`/courses${params.size ? `?${params}` : ''}`),
+    queryKey: ['courses', filters.toString()],
+    queryFn: ({ signal }) =>
+      request<Course[]>(
+        `/courses${filters.size ? `?${filters}` : ''}`,
+        undefined,
+        {
+          signal,
+        },
+      ),
   });
   return (
     <Page>
@@ -51,16 +63,18 @@ export function CoursesPage() {
           </p>
         </div>
       </div>
-      <div className="filter-bar">
+      <div className="filter-bar catalogue-filters">
         <input
+          type="search"
           value={search}
+          maxLength={160}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by skill or course title"
+          placeholder="Search courses, topics or tutors"
           aria-label="Search courses"
         />
         <select
           value={tag}
-          onChange={(event) => setTag(event.target.value)}
+          onChange={(event) => setFilter('tag', event.target.value)}
           aria-label="Filter courses by topic"
         >
           <option value="">All topics</option>
@@ -70,6 +84,60 @@ export function CoursesPage() {
             </option>
           ))}
         </select>
+        <select
+          value={language}
+          onChange={(event) => setFilter('language', event.target.value)}
+          aria-label="Filter courses by programming language"
+        >
+          <option value="">All languages</option>
+          {tags
+            .filter((tag) => tag.isProgrammingLanguage)
+            .map((tag) => (
+              <option key={tag._id} value={tag.slug}>
+                {tag.name}
+              </option>
+            ))}
+        </select>
+        <select
+          value={price}
+          onChange={(event) => setFilter('price', event.target.value)}
+          aria-label="Filter courses by price"
+        >
+          <option value="">All prices</option>
+          <option value="free">Free</option>
+          <option value="paid">Paid</option>
+        </select>
+        <select
+          value={difficulty}
+          onChange={(event) => setFilter('difficulty', event.target.value)}
+          aria-label="Filter courses by difficulty"
+        >
+          <option value="">All levels</option>
+          <option value="beginner">Beginner</option>
+          <option value="intermediate">Intermediate</option>
+          <option value="advanced">Advanced</option>
+        </select>
+        <select
+          value={minRating}
+          onChange={(event) => setFilter('minRating', event.target.value)}
+          aria-label="Filter courses by minimum rating"
+        >
+          <option value="">All ratings</option>
+          {[4, 3, 2, 1].map((rating) => (
+            <option key={rating} value={rating}>
+              {rating}★ &amp; up
+            </option>
+          ))}
+        </select>
+        {filters.size > 0 && (
+          <button
+            className="button secondary small catalogue-clear"
+            type="button"
+            onClick={clearFilters}
+          >
+            Clear filters
+          </button>
+        )}
       </div>
       {error ? (
         <>
@@ -99,23 +167,15 @@ export function CoursesPage() {
             {courses.length === 0 && (
               <EmptyState
                 icon={<BookOpen />}
-                title="No matching courses"
-                action={
-                  search || tag ? (
-                    <button
-                      className="button secondary"
-                      type="button"
-                      onClick={() => {
-                        setSearch('');
-                        setTag('');
-                      }}
-                    >
-                      Clear filters
-                    </button>
-                  ) : undefined
+                title={
+                  filters.size
+                    ? 'No courses match these filters'
+                    : 'No courses are available yet'
                 }
               >
-                Try another search term or browse the full catalogue.
+                {filters.size
+                  ? 'Try another search term or clear the filters.'
+                  : undefined}
               </EmptyState>
             )}
           </div>
@@ -136,7 +196,7 @@ export function CourseCard({
     <Link className="course-card" to={`/courses/${course._id}`}>
       <div className="course-top">
         <span className="level-pill">{course.difficulty}</span>
-        <strong>{formatPrice(course.priceCents, course.currency)}</strong>
+        <strong>{formatPrice(course.priceVnd)}</strong>
       </div>
       <h2>{course.title}</h2>
       <p>{course.summary}</p>
@@ -161,14 +221,19 @@ export function CourseCard({
 
 export function CourseDetailPage() {
   const { id = '' } = useParams();
-  const { token, user, loading: authLoading } = useAuth();
+  const { token, user, loading: authLoading, captureSession } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<{
     message: string;
     tone: 'success' | 'error';
+    sessionCurrent: () => boolean;
   } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<{
+    sessionCurrent: () => boolean;
+  } | null>(null);
+  const busy = pending?.sessionCurrent() ?? false;
+  const visibleFeedback = feedback?.sessionCurrent() ? feedback : null;
   const {
     data: course,
     isLoading,
@@ -194,36 +259,63 @@ export function CourseDetailPage() {
       return;
     }
     if (!course) return;
-    setBusy(true);
+    const sessionCurrent =
+      course.priceVnd === 0 ? captureSession() : () => true;
+    setPending({ sessionCurrent });
     setFeedback(null);
     try {
-      if (course.priceCents === 0) {
+      if (course.priceVnd === 0) {
         const result = await request<{ message: string }>(
           `/courses/${id}/enrol`,
           token,
           { method: 'POST' },
         );
+        if (!sessionCurrent()) return;
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
+          queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+          queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
           queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
         ]);
-        setFeedback({ message: result.message, tone: 'success' });
+        if (sessionCurrent())
+          setFeedback({
+            message: result.message,
+            tone: 'success',
+            sessionCurrent,
+          });
       } else {
         const result = await request<{
+          sessionId?: string;
           checkoutUrl?: string;
+          resumed?: boolean;
           message?: string;
         }>(`/courses/${id}/checkout`, token, { method: 'POST' });
-        if (result.checkoutUrl) window.location.assign(result.checkoutUrl);
-        else
+        if (result.sessionId) {
+          if (result.checkoutUrl && !result.resumed)
+            window.location.assign(result.checkoutUrl);
+          else
+            navigate(
+              `/checkout/success?${new URLSearchParams({ session_id: result.sessionId })}`,
+            );
+        } else if (result.message) {
           setFeedback({
-            message: result.message || 'You are already enrolled.',
+            message: result.message,
             tone: 'success',
+            sessionCurrent,
           });
+        } else {
+          throw new Error('The payment gateway could not start checkout.');
+        }
       }
     } catch (caught) {
-      setFeedback({ message: errorText(caught), tone: 'error' });
+      if (sessionCurrent())
+        setFeedback({
+          message: errorText(caught),
+          tone: 'error',
+          sessionCurrent,
+        });
     } finally {
-      setBusy(false);
+      if (sessionCurrent()) setPending(null);
     }
   };
 
@@ -255,7 +347,7 @@ export function CourseDetailPage() {
         <div>
           <div className="course-top">
             <span className="level-pill">{course.difficulty}</span>
-            <strong>{formatPrice(course.priceCents, course.currency)}</strong>
+            <strong>{formatPrice(course.priceVnd)}</strong>
           </div>
           <h1>{course.title}</h1>
           <p>{course.summary}</p>
@@ -278,8 +370,8 @@ export function CourseDetailPage() {
             )}
           </p>
           <Toast
-            message={feedback?.message || ''}
-            tone={feedback?.tone || 'success'}
+            message={visibleFeedback?.message || ''}
+            tone={visibleFeedback?.tone || 'success'}
             onDismiss={() => setFeedback(null)}
           />
           {authLoading || (user && progressLoading) ? (
@@ -312,9 +404,9 @@ export function CourseDetailPage() {
             <button className="button" disabled={busy} onClick={enrol}>
               {busy
                 ? 'Preparing…'
-                : course.priceCents === 0
+                : course.priceVnd === 0
                   ? 'Enrol free'
-                  : `Checkout · ${formatPrice(course.priceCents, course.currency)}`}{' '}
+                  : `Checkout · ${formatPrice(course.priceVnd)}`}{' '}
               {!busy && <ArrowRight size={18} aria-hidden="true" />}
             </button>
           )}

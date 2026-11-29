@@ -1,25 +1,29 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, HydratedDocument, Model, Types } from 'mongoose';
 import { User } from '../auth/schemas/user.schema';
 import { CourseNotFoundException } from '../common/exceptions';
 import { Course } from '../courses/schemas/course.schema';
-import { type CourseStatus } from '../courses/types/course-status';
+import { Payment } from '../courses/schemas/payment.schema';
+import {
+  applyModeration,
+  type ModerationAction,
+} from '../courses/domain/course-lifecycle';
+import { confirmedSandboxPayment } from '../courses/utils/sandbox-payment-revenue';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/types/notification.types';
-import { escapeRegex } from './admin.utils';
-import { ListAdminCoursesQueryDto } from './dto/admin-courses.dto';
+import { escapeRegex } from '../common/utils/escape-regex';
+import { ListAdminCoursesQueryDto } from './dto/admin-courses-query.dto';
 
 type CourseDocument = HydratedDocument<Course>;
 
 @Injectable()
 export class AdminCoursesService {
-  private readonly logger = new Logger(AdminCoursesService.name);
-
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     private readonly notifications: NotificationsService,
+    @InjectModel(Payment.name) private readonly payments: Model<Payment>,
   ) {}
 
   async list(dto: ListAdminCoursesQueryDto) {
@@ -56,8 +60,37 @@ export class AdminCoursesService {
       this.courses.countDocuments(filter),
     ]);
 
+    const [fees] = await this.payments.aggregate<{
+      total: { amount: number }[];
+      courses: { _id: Types.ObjectId; amount: number }[];
+    }>([
+      { $match: confirmedSandboxPayment },
+      {
+        $facet: {
+          total: [
+            { $group: { _id: null, amount: { $sum: '$platformFeeVnd' } } },
+          ],
+          courses: [
+            {
+              $match: { courseId: { $in: items.map((course) => course._id) } },
+            },
+            {
+              $group: { _id: '$courseId', amount: { $sum: '$platformFeeVnd' } },
+            },
+          ],
+        },
+      },
+    ]);
+    const courseFees = new Map(
+      fees?.courses.map(({ _id, amount }) => [_id.toString(), amount]),
+    );
     return {
-      items,
+      totalPlatformFeeVnd: fees?.total[0]?.amount ?? 0,
+      items: items.map((course) => ({
+        ...course,
+        platformFeePercent: course.platformFeePercent ?? 10,
+        platformFeeVnd: courseFees.get(course._id.toString()) ?? 0,
+      })),
       pagination: {
         page,
         limit,
@@ -67,75 +100,42 @@ export class AdminCoursesService {
     };
   }
 
+  async updatePlatformFee(id: string, platformFeePercent: number) {
+    const { matchedCount } = await this.courses.updateOne(
+      { _id: id },
+      { $set: { platformFeePercent } },
+      { runValidators: true },
+    );
+    if (!matchedCount) throw new CourseNotFoundException(id);
+    return { platformFeePercent };
+  }
+
   async moderate(
     id: string,
-    action: 'approve' | 'reject' | 'hide',
+    action: ModerationAction,
     note: string | undefined,
     adminId: string,
+    revokeAccess = false,
   ) {
     const course = await this.courses.findById(id);
     if (!course) throw new CourseNotFoundException(id);
-    this.assertTransition(course.status, action);
-
-    const reviewNote = note?.trim() || '';
-    if ((action === 'reject' || action === 'hide') && !reviewNote)
-      throw new BadRequestException(
-        'Explain why the course is being rejected or hidden.',
-      );
-
     const previouslyPublished = Boolean(course.publishedAt);
-    course.status =
-      action === 'approve'
-        ? 'published'
-        : action === 'reject'
-          ? 'rejected'
-          : 'hidden';
-    course.reviewNote = reviewNote;
-    course.reviewedAt = new Date();
-    course.reviewedBy = new Types.ObjectId(adminId);
-    if (action === 'approve' && !course.publishedAt)
-      course.publishedAt = new Date();
+    applyModeration(course, action, { adminId, note, revokeAccess });
     const saved = await course.save();
 
-    const deliveries: Promise<unknown>[] = [
-      this.notifyTutorOfDecision(id, saved, action, adminId).catch(() =>
-        this.logger.warn(
-          `notification.course-review-decision.failed courseId=${id} action=${action}`,
-        ),
-      ),
-    ];
-    if (action === 'approve')
-      deliveries.push(
-        this.notifyApproval(id, course, saved, previouslyPublished).catch(() =>
-          this.logger.warn(
-            `notification.course-approval.failed courseId=${id}`,
-          ),
-        ),
-      );
-    await Promise.all(deliveries);
+    await Promise.all([
+      this.notifyTutorOfDecision(id, saved, action, adminId),
+      action === 'approve' &&
+        this.notifyApproval(id, saved, previouslyPublished),
+    ]);
 
     return saved;
-  }
-
-  private assertTransition(
-    status: CourseStatus,
-    action: 'approve' | 'reject' | 'hide',
-  ) {
-    if (action === 'hide' && status !== 'published')
-      throw new BadRequestException('Only a published course can be hidden.');
-    if (
-      (action === 'approve' || action === 'reject') &&
-      status !== 'pending_review'
-    )
-      throw new BadRequestException(
-        'Only a course pending review can be approved or rejected.',
-      );
   }
 
   private notifyTutorOfDecision(
     id: string,
     course: CourseDocument,
-    action: 'approve' | 'reject' | 'hide',
+    action: ModerationAction,
     adminId: string,
   ) {
     const decisions = {
@@ -173,7 +173,6 @@ export class AdminCoursesService {
   private async notifyApproval(
     id: string,
     course: CourseDocument,
-    saved: CourseDocument,
     previouslyPublished: boolean,
   ) {
     const tutorId = course.tutorId.toString();
@@ -182,7 +181,7 @@ export class AdminCoursesService {
         id,
         tutorId,
       );
-      const version = String(saved.get('__v'));
+      const version = String(course.get('__v'));
       await this.notifications.createManyNotifications(
         recipients.map((recipientId) => ({
           recipientId,

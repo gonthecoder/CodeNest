@@ -15,12 +15,42 @@ describe('My Learning recommendations', () => {
     const forUser = jest.fn().mockResolvedValue([]);
     const controller = new RecommendationController({ forUser } as never);
     await expect(controller.list(user)).resolves.toEqual([]);
-    expect(forUser).toHaveBeenCalledWith(user, false);
+    expect(forUser).toHaveBeenCalledWith(user);
   });
 
-  it('returns ranked, bounded suggestions without an AI request even when Gemini is configured', async () => {
-    const originalKey = process.env.GEMINI_API_KEY;
-    process.env.GEMINI_API_KEY = 'test-key-no-provider';
+  it('describes a published candidate without claiming it matches an unrelated level', async () => {
+    const course = {
+      _id: new Types.ObjectId(),
+      title: 'Advanced JavaScript',
+      summary: 'Advanced JavaScript topics',
+      difficulty: 'advanced',
+      priceVnd: 0,
+      currency: 'VND',
+      tagIds: [tagId],
+    };
+    const service = new RecommendationService(
+      {
+        findById: async () => ({
+          _id: userId,
+          followedTags: [],
+          skillLevel: 'beginner',
+        }),
+      } as never,
+      { find: () => ({ populate: async () => [course] }) } as never,
+      { find: async () => [] } as never,
+      { find: () => ({ sort: () => ({ limit: async () => [] }) }) } as never,
+      { find: async () => [] } as never,
+    );
+
+    const [recommendation] = await service.forUser(user);
+    expect(recommendation.breakdown.difficultyFit).toBe(0);
+    expect(recommendation.evidence).toEqual([]);
+    expect(recommendation.explanation).toContain(
+      'published course in the catalogue',
+    );
+  });
+
+  it('returns ranked, bounded suggestions and explanations without an AI request', async () => {
     const fetch = jest
       .spyOn(globalThis, 'fetch')
       .mockRejectedValue(new Error('External calls are forbidden'));
@@ -37,8 +67,8 @@ describe('My Learning recommendations', () => {
         title: `Course ${i + 1}`,
         summary: 'Summary',
         difficulty: 'beginner',
-        priceCents: 0,
-        currency: 'USD',
+        priceVnd: 0,
+        currency: 'VND',
         tagIds: [{ _id: tagId, name: 'JavaScript', slug: 'javascript' }],
       })).reverse();
       const courses = {
@@ -62,7 +92,7 @@ describe('My Learning recommendations', () => {
         attempts as never,
         progress as never,
       );
-      const result = await service.forUser(user, false);
+      const result = await service.forUser(user);
       expect(result.map((item) => item.course.title)).toEqual([
         'Course 1',
         'Course 2',
@@ -82,8 +112,6 @@ describe('My Learning recommendations', () => {
       expect(fetch).not.toHaveBeenCalled();
     } finally {
       fetch.mockRestore();
-      if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
-      else process.env.GEMINI_API_KEY = originalKey;
     }
   });
 });

@@ -7,8 +7,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
 import { RefreshSession } from '../../auth/schemas/refresh-session.schema';
 import { User } from '../../auth/schemas/user.schema';
-import { escapeRegex } from '../admin.utils';
-import { ListUsersQueryDto } from '../dto/admin.dto';
+import { escapeRegex } from '../../common/utils/escape-regex';
+import { ListUsersQueryDto } from '../dto/admin-users-query.dto';
 
 const managedUserFields =
   'displayName email emailVerified role requestedRole tutorApproval skillLevel deactivated createdAt updatedAt';

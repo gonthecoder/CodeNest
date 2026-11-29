@@ -18,17 +18,15 @@ import {
   JwtAuthGuard,
   ParseMongoIdPipe,
 } from '../../common';
+import { ListQuery, QuestionFeedQuery } from '../dto/community-query.dto';
 import {
   AnswerDto,
   CommentDto,
-  ListQuery,
   QuestionDto,
   ReportDto,
   VoteDto,
 } from '../dto/community.dto';
 import { CommunityService } from '../services/community.service';
-
-
 
 @ApiTags('community')
 @Controller()
@@ -39,6 +37,9 @@ export class CommunityController {
   }
   @Get('questions') list(@Query() query: ListQuery) {
     return this.community.list(query);
+  }
+  @Get('questions/feed') feed(@Query() query: QuestionFeedQuery) {
+    return this.community.feed(query);
   }
   @Get('questions/:id') detail(@Param('id', ParseMongoIdPipe) id: string) {
     return this.community.detail(id);

@@ -1,9 +1,9 @@
 import { Types } from 'mongoose';
 import { CourseAccessDeniedException } from '../common/exceptions';
 import { AuthUser } from '../common';
-import { ListStudentReviewsQueryDto } from './dto/student-review.dto';
+import { ListStudentReviewsQueryDto } from './dto/student-review-query.dto';
 import { CourseStudentReviewsService } from './services/course-student-reviews.service';
-import { LearningService } from './services/courses.service';
+import { LearningService } from './services/learning.service';
 
 describe('CourseStudentReviewsService', () => {
   const courseId = new Types.ObjectId();
@@ -422,6 +422,7 @@ describe('CourseStudentReviewsService', () => {
       toObject: () => ({ _id: courseId, title: 'Course' }),
     };
     const query = {
+      select: jest.fn().mockReturnThis(),
       populate: jest.fn().mockReturnThis(),
       sort: jest.fn().mockResolvedValue([course]),
       then: (resolve: (value: unknown) => unknown) =>
@@ -446,6 +447,7 @@ describe('CourseStudentReviewsService', () => {
       {} as never,
       {} as never,
       summaries as never,
+      {} as never,
     );
     expect(await learning.list({})).toEqual([
       { _id: courseId, title: 'Course', averageRating: 4, reviewCount: 3 },

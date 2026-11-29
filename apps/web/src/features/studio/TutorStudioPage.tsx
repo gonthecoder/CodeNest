@@ -11,7 +11,7 @@ import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
 import { Alert, Loading } from '../../components/ui/Feedback';
-import type { BankItem, Course, Quiz, Tag } from '../../types/models';
+import type { BankItem, Course, Tag, TutorQuiz } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { CourseWorkspace } from './components/CourseWorkspace';
 import { QuestionBankWorkspace } from './components/QuestionBankWorkspace';
@@ -27,7 +27,7 @@ const tabs = [
 type StudioTab = (typeof tabs)[number]['id'];
 
 export function TutorStudioPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab =
     tabs.find((item) => item.id === searchParams.get('tab'))?.id || 'courses';
@@ -53,15 +53,15 @@ export function TutorStudioPage() {
     enabled: Boolean(token) && tab !== 'analytics',
   });
   const quizzesQuery = useQuery({
-    queryKey: ['quizzes'],
-    queryFn: () => request<Quiz[]>('/quizzes'),
-    enabled: tab !== 'analytics',
+    queryKey: ['tutor-quizzes', user?.id],
+    queryFn: () => request<TutorQuiz[]>('/me/tutor-quizzes', token),
+    enabled: Boolean(token && user) && tab !== 'analytics',
   });
   const workspaceQueries =
     tab === 'courses'
       ? [tagsQuery, coursesQuery]
       : tab === 'questions'
-        ? [tagsQuery, bankQuery]
+        ? [tagsQuery, bankQuery, quizzesQuery]
         : [tagsQuery, coursesQuery, bankQuery, quizzesQuery];
   const loadError = workspaceQueries.find((query) => query.error)?.error;
   const isLoading = workspaceQueries.some((query) => query.isLoading);
@@ -71,6 +71,7 @@ export function TutorStudioPage() {
   const courses = coursesQuery.data ?? [];
   const bank = bankQuery.data ?? [];
   const quizzes = quizzesQuery.data ?? [];
+  const usedQuestionIds = new Set(quizzes.flatMap((quiz) => quiz.questionIds));
 
   return (
     <Page>
@@ -79,8 +80,8 @@ export function TutorStudioPage() {
           <p className="eyebrow">Tutor studio</p>
           <h1>Build learning material with control</h1>
           <p>
-            Edit the full curriculum, upload lesson media, review AI drafts and
-            publish deterministic assessments.
+            Edit the curriculum, upload lesson media, write questions and
+            publish assessments.
           </p>
         </div>
       </div>
@@ -110,7 +111,11 @@ export function TutorStudioPage() {
           <div>
             <FileCheck2 aria-hidden="true" />
             <span>
-              <strong>{quizzesQuery.data ? quizzes.length : '—'}</strong>
+              <strong>
+                {quizzesQuery.data
+                  ? quizzes.filter((quiz) => quiz.published).length
+                  : '—'}
+              </strong>
               <small>Published quizzes</small>
             </span>
           </div>
@@ -206,6 +211,7 @@ export function TutorStudioPage() {
                       <QuestionBankWorkspace
                         items={bank}
                         tags={tagsQuery.data ?? []}
+                        usedQuestionIds={usedQuestionIds}
                         token={token}
                       />
                     )}
@@ -216,6 +222,7 @@ export function TutorStudioPage() {
                         tags={tagsQuery.data ?? []}
                         quizzes={quizzes}
                         token={token}
+                        ownerId={user?.id}
                       />
                     )}
                   </>

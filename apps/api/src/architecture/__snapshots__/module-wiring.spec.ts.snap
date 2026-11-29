@@ -1,13 +1,18 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
-exports[`Nest feature/provider wiring compiles and initializes the real module graph with unchanged model tokens, without connecting to a database: model collection mapping 1`] = `
+exports[`Nest feature/provider wiring compiles and initializes the real module graph without connecting to a database: model collection mapping 1`] = `
 {
   "Answer": "answers",
+  "Certificate": "certificates",
   "Comment": "comments",
+  "ComprehensiveAssessmentAttempt": "comprehensiveassessmentattempts",
   "Course": "courses",
+  "CourseKnowledge": "courseknowledges",
   "CourseProgress": "courseprogresses",
   "CourseStudentReview": "coursestudentreviews",
   "Enrolment": "enrolments",
+  "LearningMessage": "learningmessages",
+  "LearningRoadmap": "learningroadmaps",
   "LessonProgress": "lessonprogresses",
   "MediaUpload": "mediauploads",
   "Notification": "notifications",
@@ -78,13 +83,15 @@ exports[`Nest feature/provider wiring preserves course JSON serialization and th
 [
   {
     "_id": "111111111111111111111111",
+    "accessRevoked": false,
     "averageRating": null,
     "createdAt": "2026-01-01T00:00:00.000Z",
-    "currency": "USD",
+    "currency": "VND",
     "description": "A fixed serialization fixture.",
     "difficulty": "beginner",
     "modules": [],
-    "priceCents": 0,
+    "platformFeePercent": 10,
+    "priceVnd": 0,
     "reviewCount": 0,
     "reviewNote": "",
     "status": "published",

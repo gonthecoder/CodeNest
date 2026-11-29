@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "c0c9dc23-a4a9-4452-bdca-fc3a9a93160a",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tong-quan\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\tong-quan\\tong-quan.html",
+  "specification": {
+    "sha256": "e09887950c1e9b2f5c066689b799d1a62204b3e59be16be1051577e0b528ca7a",
+    "bytes": 9457
+  },
+  "artifact": {
+    "sha256": "d7e9595a8e26e0e3b5876faea767afbf9a0a53c4dbb899a33392ce30c66bc675",
+    "bytes": 849994
+  }
+}

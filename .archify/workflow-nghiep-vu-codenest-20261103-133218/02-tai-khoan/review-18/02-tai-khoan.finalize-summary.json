@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+    "sha256": "0d08b508ba8a58623a3a7a282f5a92ca8308afc251010dae78a1b7df3a279a29",
+    "bytes": 24909
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\02-tai-khoan.html",
+    "sha256": "13bfe9f78418da7e0e2e41d59e3f46691e41733a8438b7287601fce8e08017f2",
+    "bytes": 905051
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\review-18\\02-tai-khoan.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\review-18\\02-tai-khoan.finalize-summary.json",
+    "browserCheckReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\review-18\\02-tai-khoan.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 10421,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

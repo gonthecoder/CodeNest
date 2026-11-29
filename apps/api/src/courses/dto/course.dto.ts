@@ -42,7 +42,7 @@ export class CourseDto {
   @IsMongoId({ each: true })
   tagIds!: string[];
   @IsIn(DIFFICULTIES) difficulty!: Level;
-  @IsInt() @Min(0) @Max(999999) priceCents!: number;
+  @IsInt() @Min(0) @Max(250_000_000) priceVnd!: number;
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })

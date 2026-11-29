@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "6f8ae698-7571-4c4e-b8c4-d5f8a09c9b6f",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\candidate.json",
+  "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\01-tong-quan.html",
+  "specification": {
+    "sha256": "b9529bd592ec11685e6961c686514c115b78c8fee5e735d30ac7139f06a17975",
+    "bytes": 19393
+  },
+  "artifact": {
+    "sha256": "e2d05f6c469e6fd562c75d72eec760a667f46421e4da9effc5c79723c5833df6",
+    "bytes": 879464
+  }
+}

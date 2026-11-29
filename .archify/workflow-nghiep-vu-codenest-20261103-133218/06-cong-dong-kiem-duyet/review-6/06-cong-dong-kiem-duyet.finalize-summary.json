@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\candidate.json",
+    "sha256": "4492e10381f793a654802692c59f4815f1582a25f0f462b63874a9fe50d4edf7",
+    "bytes": 16730
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\06-cong-dong-kiem-duyet.html",
+    "sha256": "06b18f73614553c0bba9a7922fb524f097b3dd36aea3caf004a865583eedd55b",
+    "bytes": 873741
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\review-6\\06-cong-dong-kiem-duyet.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\review-6\\06-cong-dong-kiem-duyet.finalize-summary.json",
+    "browserCheckReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\review-6\\06-cong-dong-kiem-duyet.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 11674,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

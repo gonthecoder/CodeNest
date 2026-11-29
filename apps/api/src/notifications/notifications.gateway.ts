@@ -50,7 +50,8 @@ export class NotificationsGateway
       });
       if (!user) throw new Error('Account unavailable');
       client.data.userId = payload.id;
-      await client.join(this.room(payload.id));
+      await client.join([this.room(payload.id), 'verified-users']);
+      client.emit('session:ready');
     } catch {
       client.disconnect(true);
     }
@@ -62,6 +63,20 @@ export class NotificationsGateway
 
   emitToUser(userId: string, notification: unknown) {
     this.server.to(this.room(userId)).emit('notification:new', notification);
+  }
+
+  emitChangedToUser(userId: string, reason?: 'assessments-cleared') {
+    const room = this.server.to(this.room(userId));
+    if (reason) room.emit('notifications:changed', reason);
+    else room.emit('notifications:changed');
+  }
+
+  emitQuestionCreated(question: {
+    questionId: string;
+    createdAt: string;
+    tagIds: string[];
+  }) {
+    this.server?.to('verified-users').emit('question:created', question);
   }
 
   private room(userId: string) {

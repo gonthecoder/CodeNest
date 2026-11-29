@@ -4,6 +4,7 @@ export type Tag = {
   slug: string;
   description: string;
   active?: boolean;
+  isProgrammingLanguage?: boolean;
 };
 export type Author = {
   _id: string;
@@ -63,6 +64,7 @@ export type TutorAnalyticsResponse = {
     quizAttemptCount: number;
     averageRating: number | null;
     reviewCount: number;
+    tutorRevenueVnd: number;
   };
   courses: {
     courseId: string;
@@ -76,6 +78,7 @@ export type TutorAnalyticsResponse = {
     quizAttemptCount: number;
     averageRating: number | null;
     reviewCount: number;
+    tutorRevenueVnd: number;
   }[];
   topics: {
     topicId: string;
@@ -98,7 +101,7 @@ export type Course = {
   summary: string;
   description: string;
   difficulty: string;
-  priceCents: number;
+  priceVnd: number;
   currency: string;
   tagIds: Tag[];
   tutorId: Author;
@@ -119,6 +122,7 @@ export type Course = {
       transcript: string;
       durationSeconds: number;
       storagePath?: string;
+      hasVideo?: boolean;
     }[];
   }[];
 };
@@ -187,6 +191,59 @@ export type MyLearningProgress = CourseProgress & {
 export type Quiz = { _id: string; title: string; tagIds: Tag[] };
 
 export type AssessmentTag = Pick<Tag, '_id' | 'name' | 'slug'>;
+
+type ProvisionalLevel = 'beginner' | 'intermediate';
+
+type ProvisionalProgressGuidance = {
+  targetLevel: ProvisionalLevel | null;
+  requirements: {
+    minimumDistinctQuestions: number;
+    minimumOverallAccuracyPercent: number;
+    targetDifficulty: ProvisionalLevel;
+    minimumTargetDifficultyQuestions: number;
+    minimumTargetDifficultyAccuracyPercent: number;
+  } | null;
+  bestCaseNewCorrectQuestionsNeeded: number | null;
+  bestCaseNewTargetDifficultyQuestionsNeeded: number | null;
+  availableUnseenEligibleQuestions: number | null;
+  availableUnseenTargetDifficultyQuestions: number | null;
+  canMeetTargetWithCurrentBank: boolean;
+  reasonCodes: string[];
+  suggestedPracticeQuizId: string | null;
+};
+
+export type SkillEstimates = {
+  selfReportedLevel: 'beginner' | 'intermediate' | 'advanced' | null;
+  policyVersion: string;
+  topics: {
+    topicId: string;
+    topicName: string;
+    provisionalLevel: ProvisionalLevel | null;
+    confidence: 'low' | null;
+    status: 'PROVISIONAL' | 'INSUFFICIENT_DATA';
+    sampleSize: number;
+    correct: number;
+    total: number;
+    byDifficulty: Partial<
+      Record<
+        'beginner' | 'intermediate' | 'advanced',
+        { correct: number; total: number }
+      >
+    >;
+    reasonCodes: string[];
+    lastEvidenceAt: string | null;
+    practiceQuizId: string | null;
+    progressGuidance?: ProvisionalProgressGuidance;
+  }[];
+};
+export type TutorQuiz = {
+  _id: string;
+  title: string;
+  tagIds: AssessmentTag[];
+  courseId?: string;
+  questionIds: string[];
+  published: boolean;
+};
 export type QuizHistoryAttempt = {
   id: string;
   quiz: { id: string | null; title: string };
@@ -230,7 +287,7 @@ export type BankItem = {
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   tagId: Tag;
   courseId?: string;
-  source: 'gemini' | 'seed';
+  source: 'manual' | 'gemini' | 'seed';
 };
 
 export type Recommendation = {
@@ -239,7 +296,7 @@ export type Recommendation = {
     title: string;
     summary: string;
     difficulty: string;
-    priceCents: number;
+    priceVnd: number;
     currency: string;
     tags: Tag[];
   };
@@ -268,6 +325,7 @@ export type NotificationType =
   | 'COURSE_UPDATED'
   | 'QUIZ_AVAILABLE'
   | 'QUIZ_RESULT'
+  | 'SKILL_ESTIMATE_IMPROVED'
   | 'PAYMENT_SUCCESS'
   | 'PAYMENT_FAILED'
   | 'AI_RECOMMENDATION'

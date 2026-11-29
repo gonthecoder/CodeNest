@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-03T07:12:45.301Z",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+    "sha256": "484db84cedb52fa1c1b96168d0b74b87218656dc959ec63c85ef72da1a255f70",
+    "bytes": 16932
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\02-tai-khoan.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\nvm4w\\nodejs\\node.exe",
+        "C:\\Users\\Admin\\AppData\\Local\\Temp\\codenest-archify-20261103\\package\\archify\\bin\\archify.mjs",
+        "deliver",
+        "workflow",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\02-tai-khoan.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\CodeNest",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "43f305b3-a882-4f7f-a799-f1344240e149",
+        "stage": "render",
+        "type": "workflow",
+        "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\candidate.json",
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\02-tai-khoan.html",
+        "error": "Workflow edge \"invalid-send\" has explicit geometry that violates orthogonal route segments.",
+        "diagnostics": [
+          {
+            "code": "workflow/explicit-pin-conflict",
+            "severity": "error",
+            "message": "Workflow edge \"invalid-send\" has explicit geometry that violates orthogonal route segments.",
+            "subject": {
+              "diagramType": "workflow",
+              "edge": "invalid-send",
+              "from": "invalid",
+              "to": "send"
+            },
+            "evidence": {
+              "invariant": "orthogonal route segments",
+              "conflictingPins": [
+                {
+                  "edge": "invalid-send",
+                  "field": "via",
+                  "path": "/edges/7/via",
+                  "value": [
+                    [
+                      478,
+                      255
+                    ],
+                    [
+                      478,
+                      165
+                    ],
+                    [
+                      342.8,
+                      165
+                    ]
+                  ]
+                },
+                {
+                  "edge": "invalid-send",
+                  "field": "fromSide",
+                  "path": "/edges/7/fromSide",
+                  "value": "left"
+                },
+                {
+                  "edge": "invalid-send",
+                  "field": "toSide",
+                  "path": "/edges/7/toSide",
+                  "value": "bottom"
+                }
+              ],
+              "segmentIndex": 0,
+              "from": [
+                534.8,
+                243
+              ],
+              "to": [
+                478,
+                255
+              ]
+            },
+            "supportedFixes": []
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "workflow/explicit-pin-conflict",
+      "severity": "error",
+      "message": "Workflow edge \"invalid-send\" has explicit geometry that violates orthogonal route segments.",
+      "subject": {
+        "diagramType": "workflow",
+        "edge": "invalid-send",
+        "from": "invalid",
+        "to": "send"
+      },
+      "evidence": {
+        "invariant": "orthogonal route segments",
+        "conflictingPins": [
+          {
+            "edge": "invalid-send",
+            "field": "via",
+            "path": "/edges/7/via",
+            "value": [
+              [
+                478,
+                255
+              ],
+              [
+                478,
+                165
+              ],
+              [
+                342.8,
+                165
+              ]
+            ]
+          },
+          {
+            "edge": "invalid-send",
+            "field": "fromSide",
+            "path": "/edges/7/fromSide",
+            "value": "left"
+          },
+          {
+            "edge": "invalid-send",
+            "field": "toSide",
+            "path": "/edges/7/toSide",
+            "value": "bottom"
+          }
+        ],
+        "segmentIndex": 0,
+        "from": [
+          534.8,
+          243
+        ],
+        "to": [
+          478,
+          255
+        ]
+      },
+      "supportedFixes": []
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\review-11\\02-tai-khoan.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\02-tai-khoan\\review-11\\02-tai-khoan.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-03T07:12:47.331Z",
+  "durationMs": 2030,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

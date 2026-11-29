@@ -1,0 +1,770 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "CodeNest · Ghi danh và học tập: luồng chính cùng các nhánh",
+    "output": ".archify/workflow-nghiep-vu-codenest-20261103-133218/03-ghi-danh-hoc-tap/03-ghi-danh-hoc-tap.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/gonthecoder/CodeNest.git",
+      "revision": "a3d511d2b6cfde248ac3f219129c961af61bcfeb",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Thao tác người dùng"
+        },
+        "backend": {
+          "label": "Xử lý nghiệp vụ"
+        },
+        "security": {
+          "label": "Điều kiện / quyền"
+        },
+        "database": {
+          "label": "Kết quả được lưu"
+        },
+        "cloud": {
+          "label": "Dịch vụ bên ngoài"
+        },
+        "external": {
+          "label": "Tác nhân"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "scenario0",
+      "label": "Luồng chính: người đã đăng nhập và đã ghi danh"
+    },
+    {
+      "id": "scenario1",
+      "label": "Nhánh ghi danh mới: khóa miễn phí"
+    },
+    {
+      "id": "scenario2",
+      "label": "Nhánh ghi danh mới: khóa có phí và thanh toán thành công"
+    },
+    {
+      "id": "scenario3",
+      "label": "Nhánh lỗi: thanh toán chưa hợp lệ hoặc dịch vụ chưa khả dụng",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario4",
+      "label": "Nhánh người dùng: hủy thanh toán trên Stripe",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario5",
+      "label": "Nhánh sự kiện: phiên Stripe hết hạn",
+      "variant": "exception"
+    },
+    {
+      "id": "scenario6",
+      "label": "Nhánh sự kiện: thông báo trùng hoặc loại không xử lý"
+    },
+    {
+      "id": "scenario7",
+      "label": "Nhánh quyền học: không có ghi danh hoặc khóa không công khai",
+      "variant": "exception"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "scenario0step0",
+      "lane": "scenario0",
+      "col": 0,
+      "type": "frontend",
+      "label": "Chọn khóa công khai",
+      "sublabel": "Tài khoản đã đăng nhập",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 41,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "scenario0step1",
+      "lane": "scenario0",
+      "col": 1,
+      "type": "security",
+      "label": "Kiểm tra quyền học",
+      "sublabel": "Có ghi danh hợp lệ",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 237,
+          "end_line": 250
+        },
+        {
+          "path": "apps/api/src/courses/services/learning-progress.service.ts",
+          "line": 45,
+          "end_line": 56
+        }
+      ]
+    },
+    {
+      "id": "scenario0step2",
+      "lane": "scenario0",
+      "col": 2,
+      "type": "frontend",
+      "label": "Vào học",
+      "sublabel": "Bài học và video có hạn",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-upload.service.ts",
+          "line": 207,
+          "end_line": 217
+        }
+      ]
+    },
+    {
+      "id": "scenario0step3",
+      "lane": "scenario0",
+      "col": 3,
+      "type": "database",
+      "label": "Lưu tiến độ",
+      "sublabel": "Thời gian, vị trí, hoàn tất",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/learning-progress.service.ts",
+          "line": 164,
+          "end_line": 213
+        },
+        {
+          "path": "apps/api/src/courses/services/learning-progress.service.ts",
+          "line": 239,
+          "end_line": 285
+        }
+      ]
+    },
+    {
+      "id": "scenario1step0",
+      "lane": "scenario1",
+      "col": 0,
+      "type": "security",
+      "label": "Chưa có ghi danh",
+      "sublabel": "Giá khóa học bằng 0",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/enrolment.service.ts",
+          "line": 75,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "scenario1step1",
+      "lane": "scenario1",
+      "col": 1,
+      "type": "backend",
+      "label": "Ghi danh miễn phí",
+      "sublabel": "Mỗi người / khóa một bản",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/enrolment.service.ts",
+          "line": 75,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "scenario1step2",
+      "lane": "scenario1",
+      "col": 2,
+      "type": "security",
+      "label": "Có quyền học",
+      "sublabel": "Khóa đang công khai",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 237,
+          "end_line": 250
+        },
+        {
+          "path": "apps/api/src/courses/services/learning-progress.service.ts",
+          "line": 45,
+          "end_line": 56
+        }
+      ]
+    },
+    {
+      "id": "scenario1step3",
+      "lane": "scenario1",
+      "col": 3,
+      "type": "frontend",
+      "label": "Vào học",
+      "sublabel": "Tiếp tục luồng chính",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-upload.service.ts",
+          "line": 207,
+          "end_line": 217
+        }
+      ]
+    },
+    {
+      "id": "scenario2step0",
+      "lane": "scenario2",
+      "col": 0,
+      "type": "frontend",
+      "label": "Chọn khóa có phí",
+      "sublabel": "Chưa ghi danh, giá > 0",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 40,
+          "end_line": 91
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 114,
+          "end_line": 152
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 163,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "scenario2step1",
+      "lane": "scenario2",
+      "col": 1,
+      "type": "cloud",
+      "label": "Thanh toán Stripe",
+      "sublabel": "Hệ thống lấy giá khóa",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 40,
+          "end_line": 91
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 114,
+          "end_line": 152
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 163,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "scenario2step2",
+      "lane": "scenario2",
+      "col": 2,
+      "type": "security",
+      "label": "Xác thực thanh toán",
+      "sublabel": "Hợp lệ và đã trả tiền",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 40,
+          "end_line": 91
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 114,
+          "end_line": 152
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 163,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "scenario2step3",
+      "lane": "scenario2",
+      "col": 3,
+      "type": "database",
+      "label": "Xác nhận ghi danh",
+      "sublabel": "Ghi tiền và quyền cùng lúc",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 195,
+          "end_line": 221
+        }
+      ]
+    },
+    {
+      "id": "scenario2step4",
+      "lane": "scenario2",
+      "col": 4,
+      "type": "frontend",
+      "label": "Vào học",
+      "sublabel": "Tiếp tục luồng chính",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-upload.service.ts",
+          "line": 207,
+          "end_line": 217
+        }
+      ]
+    },
+    {
+      "id": "scenario3step0",
+      "lane": "scenario3",
+      "col": 0,
+      "type": "security",
+      "label": "Không thể xác nhận",
+      "sublabel": "Chưa trả / lỗi / sai dữ liệu",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 40,
+          "end_line": 91
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 114,
+          "end_line": 152
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 163,
+          "end_line": 194
+        }
+      ]
+    },
+    {
+      "id": "scenario3step1",
+      "lane": "scenario3",
+      "col": 1,
+      "type": "backend",
+      "label": "Không ghi danh mới",
+      "sublabel": "Giữ quyền học hiện có",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 114,
+          "end_line": 126
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 167,
+          "end_line": 194
+        },
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 237,
+          "end_line": 247
+        }
+      ]
+    },
+    {
+      "id": "scenario3step2",
+      "lane": "scenario3",
+      "col": 2,
+      "type": "security",
+      "label": "Chưa cấp quyền mới",
+      "sublabel": "Không lấy từ trang báo thành công",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 114,
+          "end_line": 126
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 167,
+          "end_line": 194
+        },
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 237,
+          "end_line": 247
+        }
+      ]
+    },
+    {
+      "id": "scenario4step0",
+      "lane": "scenario4",
+      "col": 0,
+      "type": "frontend",
+      "label": "Người dùng hủy",
+      "sublabel": "Rời trang Stripe",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 69,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "scenario4step1",
+      "lane": "scenario4",
+      "col": 1,
+      "type": "frontend",
+      "label": "Về chi tiết khóa",
+      "sublabel": "Có thể chọn lại",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 69,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "scenario4step2",
+      "lane": "scenario4",
+      "col": 2,
+      "type": "backend",
+      "label": "Không tự báo đã trả",
+      "sublabel": "Không tự đổi trạng thái",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 69,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "scenario5step0",
+      "lane": "scenario5",
+      "col": 0,
+      "type": "security",
+      "label": "Stripe báo hết hạn",
+      "sublabel": "Xác thực sự kiện",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 128,
+          "end_line": 150
+        }
+      ]
+    },
+    {
+      "id": "scenario5step1",
+      "lane": "scenario5",
+      "col": 1,
+      "type": "database",
+      "label": "Ghi nhận thất bại",
+      "sublabel": "Chỉ thanh toán đang chờ",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 128,
+          "end_line": 150
+        }
+      ]
+    },
+    {
+      "id": "scenario5step2",
+      "lane": "scenario5",
+      "col": 2,
+      "type": "backend",
+      "label": "Chưa được ghi danh",
+      "sublabel": "Không cấp quyền mới",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 128,
+          "end_line": 150
+        }
+      ]
+    },
+    {
+      "id": "scenario6step0",
+      "lane": "scenario6",
+      "col": 0,
+      "type": "security",
+      "label": "Trùng / loại khác",
+      "sublabel": "Đã xử lý hoặc không liên quan",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 152,
+          "end_line": 176
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 195,
+          "end_line": 202
+        }
+      ]
+    },
+    {
+      "id": "scenario6step1",
+      "lane": "scenario6",
+      "col": 1,
+      "type": "backend",
+      "label": "Giữ kết quả hiện có",
+      "sublabel": "Không ghi danh mới",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 152,
+          "end_line": 176
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 195,
+          "end_line": 202
+        }
+      ]
+    },
+    {
+      "id": "scenario6step2",
+      "lane": "scenario6",
+      "col": 2,
+      "type": "backend",
+      "label": "Không tạo quyền trùng",
+      "sublabel": "Quyền cũ vẫn giữ nguyên",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 152,
+          "end_line": 176
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 195,
+          "end_line": 202
+        }
+      ]
+    },
+    {
+      "id": "scenario7step0",
+      "lane": "scenario7",
+      "col": 0,
+      "type": "frontend",
+      "label": "Mở trang học",
+      "sublabel": "Yêu cầu quyền học",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 237,
+          "end_line": 250
+        },
+        {
+          "path": "apps/api/src/courses/services/learning-progress.service.ts",
+          "line": 45,
+          "end_line": 56
+        }
+      ]
+    },
+    {
+      "id": "scenario7step1",
+      "lane": "scenario7",
+      "col": 1,
+      "type": "security",
+      "label": "Không đủ điều kiện",
+      "sublabel": "Chưa ghi danh / chưa công khai",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 237,
+          "end_line": 250
+        },
+        {
+          "path": "apps/api/src/courses/services/learning-progress.service.ts",
+          "line": 45,
+          "end_line": 56
+        }
+      ]
+    },
+    {
+      "id": "scenario7step2",
+      "lane": "scenario7",
+      "col": 2,
+      "type": "security",
+      "label": "Từ chối truy cập",
+      "sublabel": "Không mở không gian học",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 114,
+          "end_line": 126
+        },
+        {
+          "path": "apps/api/src/courses/services/course-payment.service.ts",
+          "line": 167,
+          "end_line": 194
+        },
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 237,
+          "end_line": 247
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "scenario0edge1",
+      "from": "scenario0step0",
+      "to": "scenario0step1",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario0edge2",
+      "from": "scenario0step1",
+      "to": "scenario0step2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario0edge3",
+      "from": "scenario0step2",
+      "to": "scenario0step3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario1edge1",
+      "from": "scenario1step0",
+      "to": "scenario1step1",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario1edge2",
+      "from": "scenario1step1",
+      "to": "scenario1step2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario1edge3",
+      "from": "scenario1step2",
+      "to": "scenario1step3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario2edge1",
+      "from": "scenario2step0",
+      "to": "scenario2step1",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario2edge2",
+      "from": "scenario2step1",
+      "to": "scenario2step2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario2edge3",
+      "from": "scenario2step2",
+      "to": "scenario2step3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario2edge4",
+      "from": "scenario2step3",
+      "to": "scenario2step4",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario3edge1",
+      "from": "scenario3step0",
+      "to": "scenario3step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario3edge2",
+      "from": "scenario3step1",
+      "to": "scenario3step2",
+      "variant": "security"
+    },
+    {
+      "id": "scenario4edge1",
+      "from": "scenario4step0",
+      "to": "scenario4step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario4edge2",
+      "from": "scenario4step1",
+      "to": "scenario4step2",
+      "variant": "security"
+    },
+    {
+      "id": "scenario5edge1",
+      "from": "scenario5step0",
+      "to": "scenario5step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario5edge2",
+      "from": "scenario5step1",
+      "to": "scenario5step2",
+      "variant": "security"
+    },
+    {
+      "id": "scenario6edge1",
+      "from": "scenario6step0",
+      "to": "scenario6step1",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario6edge2",
+      "from": "scenario6step1",
+      "to": "scenario6step2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "scenario7edge1",
+      "from": "scenario7step0",
+      "to": "scenario7step1",
+      "variant": "security"
+    },
+    {
+      "id": "scenario7edge2",
+      "from": "scenario7step1",
+      "to": "scenario7step2",
+      "variant": "security"
+    }
+  ],
+  "mainPath": [
+    "scenario0step0",
+    "scenario0step1",
+    "scenario0step2",
+    "scenario0step3"
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cách đọc các nhánh",
+      "items": [
+        "Mỗi hàng là một kịch bản với điều kiện nêu trong tiêu đề. Hàng đầu là luồng chính; các hàng dưới trình bày kết quả rẽ nhánh và bước quay lại.",
+        "Các bước ghi “tiếp tục luồng chính” quay về cùng bước học của hàng đầu; không cần vẽ đường nối vòng dài giữa các kịch bản."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Thanh toán và quyền học",
+      "items": [
+        "Hệ thống lấy giá từ khóa học. Webhook xác thực chữ ký, trạng thái đã trả tiền, số tiền, tiền tệ và định danh người/khóa trước khi cấp quyền.",
+        "Thanh toán và ghi danh được ghi cùng giao dịch. Trang báo thanh toán thành công của trình duyệt chỉ đọc trạng thái, không cấp quyền học.",
+        "Hủy trang Stripe không tự đánh dấu thất bại. Sự kiện hết hạn mới cập nhật thanh toán đang chờ thành thất bại. Sự kiện trùng không tạo ghi danh trùng."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Xem trước, tiến độ và nhận xét",
+      "items": [
+        "Chủ khóa có quyền xem trước khóa của mình, không mua hoặc tự ghi danh, không ghi tiến độ trong chế độ xem trước. Người học, giảng viên và quản trị có thể học khóa của giảng viên khác.",
+        "Tiến độ lưu thời gian xem, vị trí bài học và trạng thái hoàn tất. Đã bắt đầu học và có ghi danh thì được nhận xét; không cần hoàn tất cả khóa. Không nhận xét khóa của mình; mỗi người một nhận xét, có thể sửa/xóa.",
+        "Xem trước và nhận xét được ghi ở mức ghi chú; sự kiện trùng và loại sự kiện khác được gom vì cùng kết quả không tạo quyền học mới."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Nguồn và ngôn ngữ",
+      "items": [
+        "Đối chiếu mã nguồn ở commit a3d511d; chưa kiểm thử Stripe, email và các dịch vụ ngoài trên hệ thống triển khai.",
+        "Nội dung bằng tiếng Việt; các nút cố định của Archify dùng tiếng Anh."
+      ]
+    }
+  ]
+}

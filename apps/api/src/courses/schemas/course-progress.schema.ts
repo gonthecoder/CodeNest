@@ -14,6 +14,9 @@ export class CourseProgress {
   @Prop({ required: true }) startedAt!: Date;
   @Prop({ required: true }) lastAccessedAt!: Date;
   @Prop() completedAt?: Date;
+  // Set by `timestamps: true`; declared for typing only, not as schema paths.
+  createdAt!: Date;
+  updatedAt!: Date;
 }
 
 export const CourseProgressSchema =

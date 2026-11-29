@@ -16,7 +16,7 @@ export class PaymentNotCompletedException extends AppException {
   constructor() {
     super({
       code: 'PAYMENT_NOT_COMPLETED',
-      message: 'Stripe has not confirmed this payment as paid.',
+      message: 'SePay has not confirmed this payment as paid.',
       statusCode: HttpStatus.BAD_REQUEST,
     });
   }
@@ -44,34 +44,22 @@ export class PaymentCurrencyMismatchException extends AppException {
   }
 }
 
-export class PaymentMetadataMismatchException extends AppException {
+export class SePayIpnAuthenticationException extends AppException {
   constructor() {
     super({
-      code: 'PAYMENT_METADATA_MISMATCH',
-      message: 'The checkout metadata does not match the pending payment.',
-      statusCode: HttpStatus.BAD_REQUEST,
+      code: 'SEPAY_IPN_UNAUTHORIZED',
+      message: 'SePay IPN authentication failed.',
+      statusCode: HttpStatus.UNAUTHORIZED,
     });
   }
 }
 
-export class StripeSignatureVerificationException extends AppException {
-  constructor(cause?: unknown) {
+export class SePayUnavailableException extends AppException {
+  constructor() {
     super({
-      code: 'STRIPE_SIGNATURE_INVALID',
-      message: 'Stripe signature verification failed.',
-      statusCode: HttpStatus.BAD_REQUEST,
-      cause,
-    });
-  }
-}
-
-export class StripeUnavailableException extends AppException {
-  constructor(cause?: unknown) {
-    super({
-      code: 'STRIPE_UNAVAILABLE',
-      message: 'Stripe is temporarily unavailable.',
+      code: 'SEPAY_UNAVAILABLE',
+      message: 'SePay Sandbox is not configured.',
       statusCode: HttpStatus.SERVICE_UNAVAILABLE,
-      cause,
     });
   }
 }

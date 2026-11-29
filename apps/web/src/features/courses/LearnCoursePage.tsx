@@ -6,15 +6,26 @@ import {
   Circle,
   PlayCircle,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
-import { Alert, Loading, Toast } from '../../components/ui/Feedback';
+import {
+  Alert,
+  Loading,
+  ToastMessage,
+  ToastRegion,
+} from '../../components/ui/Feedback';
 import { ProgressBar } from '../../components/ui/ProgressBar';
 import type { Course, CourseProgress } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { certificateListQueryKey } from '../certificates/certificates';
+import {
+  lessonJustCompleted,
+  progressReport,
+  progressStatusChanged,
+} from './lesson-progress';
 
 type LearningData = {
   course: Course;
@@ -24,15 +35,19 @@ type LearningData = {
 export function LearnCoursePage() {
   const { id = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { token, user } = useAuth();
+  const { token, user, captureSession } = useAuth();
   const queryClient = useQueryClient();
   const [selectedLessonId, setSelectedLessonId] = useState('');
   const [lessonsOpen, setLessonsOpen] = useState(false);
   const lessonToggle = useRef<HTMLButtonElement>(null);
-  const [message, setMessage] = useState<{
-    text: string;
-    tone: 'success' | 'error';
-  } | null>(null);
+  const [messages, setMessages] = useState<
+    { id: number; text: string; tone: 'success' | 'error' }[]
+  >([]);
+  const nextMessageId = useRef(0);
+  const showMessage = useCallback((text: string, tone: 'success' | 'error') => {
+    const message = { id: nextMessageId.current++, text, tone };
+    setMessages((pending) => [...pending, message]);
+  }, []);
   const lastSent = useRef<Record<string, number>>({});
   const lastCurrentSent = useRef('');
   const { data, isLoading, error, refetch, isFetching } = useQuery({
@@ -103,16 +118,26 @@ export function LearnCoursePage() {
       },
     )
       .then((progress) => {
+        const previous = queryClient.getQueryData<CourseProgress>([
+          'course-progress',
+          id,
+        ]);
         queryClient.setQueryData(['course-progress', id], progress);
+        if (previous?.status !== progress.status) {
+          void queryClient.invalidateQueries({
+            queryKey: ['learning-roadmap'],
+          });
+          void queryClient.invalidateQueries({ queryKey: ['learning-chat'] });
+        }
         void queryClient.invalidateQueries({ queryKey: ['learning-progress'] });
         void queryClient.invalidateQueries({ queryKey: ['profile-overview'] });
         void queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] });
       })
       .catch((caught) => {
         lastCurrentSent.current = '';
-        setMessage({ text: errorText(caught), tone: 'error' });
+        showMessage(errorText(caught), 'error');
       });
-  }, [id, queryClient, selected?._id, token, tracksProgress]);
+  }, [id, queryClient, selected?._id, showMessage, token, tracksProgress]);
 
   const {
     data: video,
@@ -127,7 +152,7 @@ export function LearnCoursePage() {
         `/courses/${id}/lessons/${selected?._id}/video-url`,
         token,
       ),
-    enabled: Boolean(token && selected?.storagePath),
+    enabled: Boolean(token && selected?.hasVideo),
     staleTime: 10 * 60 * 1000,
     retry: false,
   });
@@ -156,6 +181,8 @@ export function LearnCoursePage() {
         },
       ),
     onMutate: async ({ lessonId, value }) => {
+      const sessionCurrent = captureSession();
+      const ownerId = user?.id;
       await queryClient.cancelQueries({ queryKey: ['course-progress', id] });
       const previous = queryClient.getQueryData<CourseProgress>([
         'course-progress',
@@ -189,24 +216,34 @@ export function LearnCoursePage() {
           completedAt: courseCompleted ? new Date().toISOString() : null,
         });
       }
-      return { previous };
+      return { previous, sessionCurrent, ownerId };
     },
     onError: (caught, _variables, context) => {
       if (context?.previous)
         queryClient.setQueryData(['course-progress', id], context.previous);
-      setMessage({ text: errorText(caught), tone: 'error' });
+      showMessage(errorText(caught), 'error');
     },
-    onSuccess: (progress, variables) => {
+    onSuccess: (progress, variables, context) => {
       queryClient.setQueryData(['course-progress', id], progress);
-      setMessage({
-        text: variables.value
+      if (
+        progress.status === 'COMPLETED' &&
+        context?.ownerId &&
+        context.sessionCurrent()
+      )
+        void queryClient.invalidateQueries({
+          queryKey: certificateListQueryKey(context.ownerId),
+        });
+      showMessage(
+        variables.value
           ? 'Lesson marked as completed.'
-          : 'Lesson marked as incomplete.',
-        tone: 'success',
-      });
+          : 'Lesson marked as incompleted.',
+        'success',
+      );
     },
     onSettled: async () => {
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
         queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
         queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
@@ -217,13 +254,19 @@ export function LearnCoursePage() {
 
   const saveProgress = async (
     lessonId: string,
-    seconds: number,
+    video: HTMLVideoElement,
     force = false,
   ) => {
     if (!tracksProgress) return;
-    const watchedSeconds = Math.max(0, Math.floor(seconds));
-    if (!force && watchedSeconds - (lastSent.current[lessonId] || 0) < 10)
-      return;
+    const sessionCurrent = captureSession();
+    const ownerId = user?.id;
+    const report = progressReport(
+      video,
+      lastSent.current[lessonId] || 0,
+      force,
+    );
+    if (!report) return;
+    const { watchedSeconds, videoDurationSeconds } = report;
     lastSent.current[lessonId] = watchedSeconds;
     try {
       const progress = await request<CourseProgress>(
@@ -231,10 +274,26 @@ export function LearnCoursePage() {
         token,
         {
           method: 'POST',
-          body: JSON.stringify({ watchedSeconds }),
+          body: JSON.stringify({ watchedSeconds, videoDurationSeconds }),
         },
       );
+      const previous = queryClient.getQueryData<CourseProgress>([
+        'course-progress',
+        id,
+      ]);
       queryClient.setQueryData(['course-progress', id], progress);
+      if (progress.status === 'COMPLETED' && ownerId && sessionCurrent())
+        void queryClient.invalidateQueries({
+          queryKey: certificateListQueryKey(ownerId),
+        });
+      if (lessonJustCompleted(previous, progress, lessonId))
+        showMessage('Lesson marked as completed.', 'success');
+      if (progressStatusChanged(previous, progress)) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+          queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
+        ]);
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['learning-progress'] }),
         queryClient.invalidateQueries({ queryKey: ['enrolments'] }),
@@ -243,14 +302,14 @@ export function LearnCoursePage() {
         queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
       ]);
     } catch (caught) {
-      setMessage({ text: errorText(caught), tone: 'error' });
+      showMessage(errorText(caught), 'error');
     }
   };
 
   const chooseLesson = (lessonId: string) => {
     setSelectedLessonId(lessonId);
     setSearchParams({ lesson: lessonId });
-    setMessage(null);
+    setMessages([]);
     setLessonsOpen(false);
     lessonToggle.current?.focus();
   };
@@ -298,11 +357,22 @@ export function LearnCoursePage() {
           </div>
         )}
       </div>
-      <Toast
-        message={message?.text || ''}
-        tone={message?.tone || 'success'}
-        onDismiss={() => setMessage(null)}
-      />
+      {messages.length > 0 && (
+        <ToastRegion>
+          {messages.map((message) => (
+            <ToastMessage
+              key={message.id}
+              message={message.text}
+              tone={message.tone}
+              onDismiss={() =>
+                setMessages((visible) =>
+                  visible.filter((item) => item.id !== message.id),
+                )
+              }
+            />
+          ))}
+        </ToastRegion>
+      )}
       <div className="lesson-layout">
         <aside
           className={lessonsOpen ? 'lesson-nav is-expanded' : 'lesson-nav'}
@@ -377,28 +447,25 @@ export function LearnCoursePage() {
                   controls
                   preload="metadata"
                   onTimeUpdate={(event) =>
-                    saveProgress(selected._id, event.currentTarget.currentTime)
+                    saveProgress(selected._id, event.currentTarget)
                   }
-                  onPause={(event) =>
-                    saveProgress(
-                      selected._id,
-                      event.currentTarget.currentTime,
-                      true,
-                    )
-                  }
+                  onPause={(event) => {
+                    if (!event.currentTarget.ended)
+                      void saveProgress(
+                        selected._id,
+                        event.currentTarget,
+                        true,
+                      );
+                  }}
                   onEnded={(event) =>
-                    saveProgress(
-                      selected._id,
-                      event.currentTarget.duration || selected.durationSeconds,
-                      true,
-                    )
+                    saveProgress(selected._id, event.currentTarget, true)
                   }
                 >
                   <source src={video.videoUrl} />
                   Your browser does not support HTML video.
                 </video>
               )}
-              {!selected.storagePath && (
+              {!selected.hasVideo && (
                 <div className="video-placeholder">
                   <BookOpen size={40} aria-hidden="true" />
                   <strong>Video is being prepared</strong>
@@ -425,28 +492,20 @@ export function LearnCoursePage() {
                 <h2>{selected.title}</h2>
                 <p>{selected.description}</p>
                 {tracksProgress && (
-                  <button
-                    className="button secondary lesson-completion-button"
-                    type="button"
-                    disabled={completionMutation.isPending}
-                    onClick={() =>
-                      completionMutation.mutate({
-                        lessonId: selected._id,
-                        value: !completedLessonIds.has(selected._id),
-                      })
-                    }
-                  >
-                    {completedLessonIds.has(selected._id) ? (
-                      <Circle size={18} aria-hidden="true" />
-                    ) : (
-                      <CheckCircle2 size={18} aria-hidden="true" />
-                    )}
-                    {completionMutation.isPending
-                      ? 'Updating…'
-                      : completedLessonIds.has(selected._id)
-                        ? 'Mark as incomplete'
-                        : 'Mark as completed'}
-                  </button>
+                  <label className="lesson-completion-control">
+                    <input
+                      type="checkbox"
+                      checked={completedLessonIds.has(selected._id)}
+                      disabled={completionMutation.isPending}
+                      onChange={(event) =>
+                        completionMutation.mutate({
+                          lessonId: selected._id,
+                          value: event.currentTarget.checked,
+                        })
+                      }
+                    />
+                    <span>Lesson completed</span>
+                  </label>
                 )}
                 <details open>
                   <summary>Lesson transcript</summary>

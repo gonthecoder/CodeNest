@@ -6,12 +6,22 @@ import { AccountUnavailableException } from '../../common/exceptions';
 import { Answer } from '../../community/schemas/answer.schema';
 import { Question } from '../../community/schemas/question.schema';
 import { CourseProgress } from '../../courses/schemas/course-progress.schema';
-import { Course } from '../../courses/schemas/course.schema';
+import { type CourseRecord } from '../../courses/schemas/course.schema';
 import { Enrolment } from '../../courses/schemas/enrolment.schema';
 import { LessonProgress } from '../../courses/schemas/lesson-progress.schema';
 import { summarizeLessonProgress } from '../../courses/utils/learning-progress';
 import { Tag } from '../../database/schemas/tag.schema';
 import { User } from '../schemas/user.schema';
+
+type OverviewCourse = Omit<CourseRecord, 'tutorId' | 'tagIds'> & {
+  tutorId?: { _id: Types.ObjectId; displayName: string };
+  tagIds?: {
+    _id: Types.ObjectId;
+    name: string;
+    slug: string;
+    description: string;
+  }[];
+};
 
 @Injectable()
 export class ProfileOverviewService {
@@ -35,7 +45,7 @@ export class ProfileOverviewService {
       await Promise.all([
         this.enrolments
           .find({ userId })
-          .populate({
+          .populate<{ courseId: OverviewCourse | null }>({
             path: 'courseId',
             populate: [
               { path: 'tutorId', select: 'displayName' },
@@ -59,17 +69,8 @@ export class ProfileOverviewService {
     );
     const currentStudies = enrolments
       .flatMap((item) => {
-        const course = item.courseId as unknown as Course & {
-          _id: Types.ObjectId;
-          tutorId?: { _id: Types.ObjectId; displayName: string };
-          tagIds?: {
-            _id: Types.ObjectId;
-            name: string;
-            slug: string;
-            description: string;
-          }[];
-        };
-        if (!course?._id) return [];
+        const course = item.courseId;
+        if (!course) return [];
         const lessonIds = course.modules
           .flatMap((module) => module.lessons)
           .map((lesson) => lesson._id?.toString())
@@ -80,9 +81,7 @@ export class ProfileOverviewService {
           courseProgressByCourse.get(course._id.toString()),
         );
         const courseProgress = summary.currentEntries;
-        const latestProgress = courseProgress[0] as unknown as
-          { updatedAt?: Date } | undefined;
-        const enrolmentDates = item as unknown as { createdAt?: Date };
+        const latestProgress = courseProgress[0];
         return [
           {
             id: item._id.toString(),
@@ -108,7 +107,7 @@ export class ProfileOverviewService {
               courseProgressByCourse.get(course._id.toString())
                 ?.lastAccessedAt ||
               latestProgress?.updatedAt ||
-              enrolmentDates.createdAt,
+              item.createdAt,
           },
         ];
       })
@@ -232,7 +231,7 @@ export class ProfileOverviewService {
         questionId: question._id.toString(),
         title: question.title,
         excerpt: question.body.slice(0, 150),
-        createdAt: (question as unknown as { createdAt?: Date }).createdAt,
+        createdAt: question.createdAt,
       })),
       ...answers.map((answer) => ({
         type: 'answer' as const,
@@ -242,7 +241,7 @@ export class ProfileOverviewService {
           parentById.get(answer.questionId.toString())?.title ||
           'Community answer',
         excerpt: answer.body.slice(0, 150),
-        createdAt: (answer as unknown as { createdAt?: Date }).createdAt,
+        createdAt: answer.createdAt,
       })),
     ]
       .sort(

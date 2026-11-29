@@ -1,0 +1,67 @@
+{
+  "contentPolicy": "PUBLIC_METADATA_ONLY",
+  "reviewedAt": "2026-10-31",
+  "approvalBasis": "Project owner explicitly approved these four existing public metadata sources for a course-level demo. Introductory/placeholder teaching content is excluded. Full curriculum coverage and prerequisites are not verified.",
+  "courses": [
+    {
+      "courseId": "6a58e79ad3fc78f8637437ee",
+      "title": "JavaScript Foundations",
+      "metadataHash": "b2d46cf34295d7e9858379355140e0122f489da6683c9a56cbf698d1a8cea0d7"
+    },
+    {
+      "courseId": "6a58e79ad3fc78f8637437ef",
+      "title": "React Interfaces that Work",
+      "metadataHash": "fc10dd87498844142110f46b510822dbcc790c3d73c8bcad19773a29e74761d7"
+    },
+    {
+      "courseId": "6a58e79ad3fc78f8637437f0",
+      "title": "Node.js REST APIs",
+      "metadataHash": "c2caa9e74aa7fed0c22f3d8868b2ebd86ac826da32ef4b27078e7752338ff5dc"
+    },
+    {
+      "courseId": "6a58e79ad3fc78f8637437ed",
+      "title": "Testing the Full Stack",
+      "metadataHash": "4e1ad6ccd70d1ad30b00973f49e30fd30ca94fda52d49732c0586c5f3bbd8510"
+    }
+  ],
+  "reviewNotes": [
+    {
+      "courseTitle": "Java Learning",
+      "decision": "EXCLUDED_PENDING_REVIEW",
+      "reason": "Java title/description currently use the JavaScript tag; generic introductory curriculum and placeholder transcript."
+    },
+    {
+      "courseTitle": "C++ Learning",
+      "decision": "EXCLUDED_PENDING_REVIEW",
+      "reason": "C++ title/description currently use the JavaScript tag; description covers a short orientation and the transcript is placeholder."
+    }
+  ],
+  "demoCases": [
+    {
+      "id": "backend-api-demo",
+      "goal": "Build Node.js REST APIs with MongoDB and testing",
+      "expectedCourseIds": [
+        "6a58e79ad3fc78f8637437ee",
+        "6a58e79ad3fc78f8637437f0",
+        "6a58e79ad3fc78f8637437ed"
+      ],
+      "expectedCoverage": "PARTIAL_METADATA_ONLY",
+      "limitation": "Suggested demo progression only; course metadata does not establish verified prerequisites or full teaching coverage."
+    },
+    {
+      "id": "react-demo",
+      "goal": "Build React interfaces with JavaScript",
+      "expectedCourseIds": [
+        "6a58e79ad3fc78f8637437ee",
+        "6a58e79ad3fc78f8637437ef"
+      ],
+      "expectedCoverage": "PARTIAL_METADATA_ONLY"
+    },
+    {
+      "id": "missing-python",
+      "goal": "Learn Python programming",
+      "expectedCourseIds": [],
+      "expectedCoverage": "NO_MATCH_DO_NOT_INVENT"
+    }
+  ]
+}

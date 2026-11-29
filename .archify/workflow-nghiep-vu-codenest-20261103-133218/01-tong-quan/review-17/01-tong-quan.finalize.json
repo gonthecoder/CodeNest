@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-03T07:29:42.896Z",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\candidate.json",
+    "sha256": "f8810145b8b989f16c5b87a04788f0f739593affd26af08287a9a5a4fa1713c6",
+    "bytes": 19402
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\01-tong-quan.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\nvm4w\\nodejs\\node.exe",
+        "C:\\Users\\Admin\\AppData\\Local\\Temp\\codenest-archify-20261103\\package\\archify\\bin\\archify.mjs",
+        "deliver",
+        "workflow",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\candidate.json",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\01-tong-quan.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\CodeNest",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "4d133443-b03b-42a1-a177-e7af48df045f",
+        "stage": "render",
+        "type": "workflow",
+        "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\candidate.json",
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\01-tong-quan.html",
+        "error": "Workflow layout validation failed",
+        "diagnostics": [
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Giá khóa học lớn hơn 0\" needs ~106px at the 8px minimum that stays readable on this 1226px canvas, but node \"checkout\" provides 104px — shorten the sublabel while preserving its role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "checkout",
+              "path": "/nodes/8/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 8,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1226,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 105.6,
+              "availableTextWidthPx": 104
+            },
+            "supportedFixes": [
+              "shorten node \"checkout\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+            ]
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Giá khóa học lớn hơn 0\" needs ~106px at the 8px minimum that stays readable on this 1226px canvas, but node \"checkout\" provides 104px — shorten the sublabel while preserving its role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "checkout",
+        "path": "/nodes/8/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 8,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1226,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 105.6,
+        "availableTextWidthPx": 104
+      },
+      "supportedFixes": [
+        "shorten node \"checkout\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\review-17\\01-tong-quan.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\01-tong-quan\\review-17\\01-tong-quan.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-03T07:29:48.130Z",
+  "durationMs": 5233,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

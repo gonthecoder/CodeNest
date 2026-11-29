@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\hoc-tap\\candidate.json",
+    "sha256": "46288f0fbb4498a1d96e376a094ccc9255662419a86e61234e73dc734b100fd3",
+    "bytes": 12435
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\hoc-tap\\hoc-tap.html",
+    "sha256": "cba1a7da50201335bccb7860f26b3093626045243ea0eaf31fc83d910e9f6b6b",
+    "bytes": 860087
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\hoc-tap\\hoc-tap.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\hoc-tap\\hoc-tap.finalize-summary.json",
+    "browserCheckReceipt": "C:\\CodeNest\\.archify\\architecture-codenest-20261103-132425\\hoc-tap\\hoc-tap.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5706,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

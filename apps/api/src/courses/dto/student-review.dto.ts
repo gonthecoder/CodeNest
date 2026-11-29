@@ -1,6 +1,5 @@
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
-  IsIn,
   IsInt,
   IsString,
   Matches,
@@ -42,11 +41,4 @@ export class UpdateStudentReviewDto {
     message: 'Comment must be empty or at least 10 characters.',
   })
   comment?: string;
-}
-
-export class ListStudentReviewsQueryDto {
-  @Type(() => Number) @IsInt() @Min(1) @Max(1_000_000) page = 1;
-  @Type(() => Number) @IsInt() @Min(1) @Max(50) limit = 10;
-  @IsIn(['newest', 'highest', 'lowest']) sort: 'newest' | 'highest' | 'lowest' =
-    'newest';
 }

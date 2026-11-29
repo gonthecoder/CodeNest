@@ -68,11 +68,13 @@ describe('LearningProgressService', () => {
     updateOne: jest.fn(),
     updateMany: jest.fn(),
   };
+  const certificates = { issueIfEligible: jest.fn() };
   const service = new LearningProgressService(
     courses as never,
     enrolments as never,
     lessonProgress as never,
     courseProgress as never,
+    certificates as never,
   );
 
   beforeEach(() => {
@@ -181,6 +183,29 @@ describe('LearningProgressService', () => {
     });
   });
 
+  it.each(['hidden', 'pending_review'])(
+    'keeps progress available for an enrolled learner while the course is %s',
+    async (status) => {
+      courses.findOne.mockResolvedValue({ ...course, status });
+
+      await expect(
+        service.getCourseProgress(courseId.toString(), student),
+      ).resolves.toMatchObject({ totalLessons: 2 });
+      expect(courses.findOne).toHaveBeenCalledWith({
+        _id: courseId.toString(),
+        accessRevoked: { $ne: true },
+      });
+    },
+  );
+
+  it('treats a revoked course as not found', async () => {
+    courses.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.getCourseProgress(courseId.toString(), student),
+    ).rejects.toMatchObject({ code: 'COURSE_NOT_FOUND' });
+  });
+
   it('creates a course session when the first lesson is opened', async () => {
     const result = await service.updateCurrentLesson(
       courseId.toString(),
@@ -209,6 +234,7 @@ describe('LearningProgressService', () => {
       student,
       true,
     );
+    expect(certificates.issueIfEligible).not.toHaveBeenCalled();
     const completed = await service.setLessonCompletion(
       courseId.toString(),
       lessonIds[1].toString(),
@@ -225,6 +251,11 @@ describe('LearningProgressService', () => {
       completedLessonsCount: 2,
     });
     expect(completed.completedAt).toBeInstanceOf(Date);
+    expect(certificates.issueIfEligible).toHaveBeenCalledTimes(1);
+    expect(certificates.issueIfEligible).toHaveBeenCalledWith(
+      student.id,
+      courseId.toString(),
+    );
   });
 
   it('returns a completed course to IN_PROGRESS when a lesson is unmarked', async () => {
@@ -253,6 +284,7 @@ describe('LearningProgressService', () => {
       progressPercentage: 50,
       completedAt: null,
     });
+    expect(certificates.issueIfEligible).toHaveBeenCalledTimes(1);
   });
 
   it('auto-completes a lesson at 80% watched', async () => {
@@ -272,6 +304,37 @@ describe('LearningProgressService', () => {
     const upsert = lessonProgress.updateOne.mock.calls[0][1];
     expect(upsert.$set.completed).toBe(true);
     expect(upsert.$setOnInsert).toBeUndefined();
+    expect(certificates.issueIfEligible).not.toHaveBeenCalled();
+    await expect(
+      service.updateWatchTime(
+        courseId.toString(),
+        lessonIds[1].toString(),
+        student,
+        80,
+      ),
+    ).resolves.toMatchObject({ status: 'COMPLETED' });
+    expect(certificates.issueIfEligible).toHaveBeenCalledWith(
+      student.id,
+      courseId.toString(),
+    );
+  });
+
+  it('uses the reported video duration when it differs from the lesson duration', async () => {
+    const recordWatchTime = (seconds: number) =>
+      service.updateWatchTime(
+        courseId.toString(),
+        lessonIds[0].toString(),
+        student,
+        seconds,
+        50,
+      );
+
+    expect(await recordWatchTime(39)).toMatchObject({
+      completedLessonsCount: 0,
+    });
+    expect(await recordWatchTime(40)).toMatchObject({
+      completedLessonsCount: 1,
+    });
   });
 
   it('retries a concurrent first progress write after a duplicate-key race', async () => {
@@ -499,7 +562,7 @@ describe('LearningProgressService', () => {
       expect(courseProgress.find).toHaveBeenCalledWith({ userId: learner.id });
       expect(enrolmentQuery.populate).toHaveBeenCalledWith({
         path: 'courseId',
-        match: { status: 'published' },
+        match: { accessRevoked: { $ne: true } },
       });
     },
   );

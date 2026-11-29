@@ -9,7 +9,11 @@ import { NotificationPresenterService } from './services/notification-presenter.
 @Module({
   imports: [DatabaseModule, StorageModule],
   controllers: [NotificationsController],
-  providers: [NotificationsGateway, NotificationsService, NotificationPresenterService],
-  exports: [NotificationsService],
+  providers: [
+    NotificationsGateway,
+    NotificationsService,
+    NotificationPresenterService,
+  ],
+  exports: [NotificationsService, NotificationsGateway],
 })
 export class NotificationsModule {}

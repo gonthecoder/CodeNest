@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { AttemptDto, QuestionEditDto } from './dto/assessment.dto';
+import { AttemptDto } from './dto/attempt.dto';
+import { QuestionEditDto } from './dto/question.dto';
 
 describe('assessment DTO validation', () => {
   it('validates every submitted quiz answer', async () => {

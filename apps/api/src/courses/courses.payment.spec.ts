@@ -1,194 +1,88 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import { Types } from 'mongoose';
-import {
-  PaymentAmountMismatchException,
-  PaymentNotCompletedException,
-  StripeSignatureVerificationException,
-} from '../common/exceptions';
+import type { AddressInfo } from 'node:net';
+import { JwtAuthGuard } from '../common';
+import { PaymentController } from './controllers/payment.controller';
 import { CoursePaymentService } from './services/course-payment.service';
-import { EnrolmentService } from './services/enrolment.service';
 
-const checkoutEvent = (payment: {
-  userId: Types.ObjectId;
-  courseId: Types.ObjectId;
-  expectedAmount: number;
-  currency: string;
-}) => ({
-  id: 'evt_1',
-  type: 'checkout.session.completed',
-  data: {
-    object: {
-      id: 'cs_1',
-      payment_status: 'paid',
-      amount_total: payment.expectedAmount,
-      currency: payment.currency.toLowerCase(),
-      metadata: {
-        userId: payment.userId.toString(),
-        courseId: payment.courseId.toString(),
-      },
-    },
-  },
-});
-
-describe('Stripe webhook fulfilment', () => {
-  const tutorId = new Types.ObjectId();
-  const payment = {
-    _id: new Types.ObjectId(),
-    userId: new Types.ObjectId(),
-    courseId: new Types.ObjectId(),
-    expectedAmount: 2500,
-    currency: 'USD',
-    status: 'pending',
-  };
-  const payments = {
-    findOne: jest.fn(),
-    updateOne: jest.fn(),
-  };
-  const enrolments = { updateOne: jest.fn() };
-  const courses = { findById: jest.fn() };
-  const session = { id: 'mongo-session' };
-  const connection = {
-    transaction: jest.fn(async (work: (value: unknown) => Promise<void>) =>
-      work(session),
-    ),
-  };
-  const notifications = { createNotification: jest.fn() };
+describe('SePay checkout HTTP boundary', () => {
+  let app: INestApplication;
+  let base: string;
   const service = new CoursePaymentService(
-    courses as never,
-    enrolments as never,
-    payments as never,
-    connection as never,
-    notifications as never,
-    new EnrolmentService(
-      courses as never,
-      enrolments as never,
-      {} as never,
-      notifications as never,
-    ),
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  const oldKey = process.env.SEPAY_IPN_SECRET_KEY;
+  const oldOrigin = process.env.WEB_ORIGIN;
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      controllers: [PaymentController],
+      providers: [{ provide: CoursePaymentService, useValue: service }],
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => false })
+      .compile();
+    app = module.createNestApplication();
+    await app.listen(0, '127.0.0.1');
+    base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
+    process.env.SEPAY_IPN_SECRET_KEY = 'local-ipn-key';
+    process.env.WEB_ORIGIN = 'http://localhost:5173';
+  });
+  afterAll(async () => {
+    if (oldKey === undefined) delete process.env.SEPAY_IPN_SECRET_KEY;
+    else process.env.SEPAY_IPN_SECRET_KEY = oldKey;
+    if (oldOrigin === undefined) delete process.env.WEB_ORIGIN;
+    else process.env.WEB_ORIGIN = oldOrigin;
+    await app.close();
+  });
+
+  it('acknowledges authenticated IPN at the provider route with HTTP 200', async () => {
+    const send = (key: string) =>
+      fetch(`${base}/payments/sepay/ipn`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Secret-Key': key },
+        body: JSON.stringify({ notification_type: 'TRANSACTION_VOID' }),
+      });
+    expect((await send('wrong-ipn-key')).status).toBe(401);
+    const result = await send('local-ipn-key');
+    expect(result.status).toBe(200);
+    await expect(result.json()).resolves.toEqual({ received: true });
+  });
+
+  it.each(['success', 'cancel', 'error'])(
+    'redirects %s to the configured frontend only',
+    async (outcome) => {
+      const sessionId = `CN-${new Types.ObjectId()}`;
+      const response = await fetch(
+        `${base}/payments/sepay/return?session_id=${sessionId}&outcome=${outcome}&redirect=https://example.test`,
+        { redirect: 'manual' },
+      );
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(
+        `http://localhost:5173/checkout/success?session_id=${sessionId}&outcome=${outcome}`,
+      );
+    },
   );
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    payments.findOne.mockReturnValue({
-      session: jest.fn().mockResolvedValue({ ...payment }),
-    });
-    payments.updateOne.mockResolvedValue({ modifiedCount: 1 });
-    enrolments.updateOne.mockResolvedValue({ upsertedCount: 1 });
-    courses.findById.mockReturnValue({
-      select: jest.fn().mockReturnThis(),
-      lean: jest.fn().mockResolvedValue({ tutorId }),
-    });
-    notifications.createNotification.mockResolvedValue(undefined);
-    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
-      webhooks: { constructEvent: () => checkoutEvent(payment) },
-    } as never);
-    process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test';
-  });
-
-  afterEach(() => jest.restoreAllMocks());
-
-  it('updates payment and enrolment in the same Mongo transaction', async () => {
-    await expect(
-      service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
-    ).resolves.toEqual({ received: true });
-
-    expect(payments.updateOne).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      { session },
-    );
-    expect(enrolments.updateOne).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      { upsert: true, session },
-    );
-    expect(notifications.createNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        recipientId: payment.userId.toString(),
-        entityId: payment.courseId.toString(),
-      }),
-    );
-    expect(notifications.createNotification).toHaveBeenCalledWith(
-      expect.objectContaining({
-        recipientId: tutorId.toString(),
-        actorId: payment.userId.toString(),
-        type: 'COURSE_ENROLLED',
-        entityId: payment.courseId.toString(),
-        metadata: { source: 'paid' },
-      }),
-    );
-  });
-
-  it('does not notify the tutor when the enrolment already exists', async () => {
-    enrolments.updateOne.mockResolvedValue({ upsertedCount: 0 });
-
-    await service.fulfilStripeWebhook(Buffer.from('event'), 'signature');
-
-    expect(courses.findById).not.toHaveBeenCalled();
-    expect(notifications.createNotification).toHaveBeenCalledTimes(1);
-    expect(notifications.createNotification).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'PAYMENT_SUCCESS' }),
-    );
-  });
-
-  it('rejects checkout data that does not match the stored amount', async () => {
-    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
-      webhooks: {
-        constructEvent: () => ({
-          ...checkoutEvent(payment),
-          data: {
-            object: {
-              ...checkoutEvent(payment).data.object,
-              amount_total: 1,
-            },
-          },
-        }),
-      },
-    } as never);
-    await expect(
-      service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
-    ).rejects.toBeInstanceOf(PaymentAmountMismatchException);
-    expect(enrolments.updateOne).not.toHaveBeenCalled();
-  });
-
-  it('does not enrol a customer until Stripe reports the payment as paid', async () => {
-    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
-      webhooks: {
-        constructEvent: () => ({
-          ...checkoutEvent(payment),
-          data: {
-            object: {
-              ...checkoutEvent(payment).data.object,
-              payment_status: 'unpaid',
-            },
-          },
-        }),
-      },
-    } as never);
-
-    await expect(
-      service.fulfilStripeWebhook(Buffer.from('event'), 'signature'),
-    ).rejects.toBeInstanceOf(PaymentNotCompletedException);
-    expect(enrolments.updateOne).not.toHaveBeenCalled();
-  });
-
-  it('preserves the Stripe SDK error when signature verification fails', async () => {
-    const cause = new Error('signature mismatch');
-    jest.spyOn(service as never, 'stripe' as never).mockReturnValue({
-      webhooks: {
-        constructEvent: () => {
-          throw cause;
-        },
-      },
-    } as never);
-
-    const result = service.fulfilStripeWebhook(
-      Buffer.from('event'),
-      'invalid-signature',
-    );
-
-    await expect(result).rejects.toBeInstanceOf(
-      StripeSignatureVerificationException,
-    );
-    await expect(result).rejects.toMatchObject({ cause });
+  it('rejects invalid return parameters and protects payment status', async () => {
+    expect(
+      (await fetch(`${base}/payments/sepay/return?outcome=cancel`)).status,
+    ).toBe(400);
+    expect(
+      (await fetch(`${base}/payments/checkout/CN-test/status`)).status,
+    ).toBe(403);
+    expect(
+      (
+        await fetch(`${base}/payments/checkout/CN-test/cancel`, {
+          method: 'POST',
+        })
+      ).status,
+    ).toBe(403);
   });
 });

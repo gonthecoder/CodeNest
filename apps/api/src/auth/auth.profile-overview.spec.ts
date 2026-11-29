@@ -1,7 +1,7 @@
 import { AssessmentAnalyticsService } from '../assessment/services/assessment-analytics.service';
 import { Types } from 'mongoose';
 import { AccountUnavailableException } from '../common/exceptions';
-import { AuthService } from './auth.service';
+import { ProfileService } from './services/profile.service';
 import { ProfileOverviewService } from './services/profile-overview.service';
 
 const id = (value: number) =>
@@ -156,36 +156,33 @@ function fixture() {
       ]),
     },
   };
-  const service = new AuthService(
+  const service = new ProfileOverviewService(
     dependencies.users as never,
-    dependencies.refreshSessions as never,
     dependencies.tags as never,
     dependencies.progress as never,
-    dependencies.attempts as never,
-    dependencies.courses as never,
-    dependencies.jwt as never,
-    dependencies.storage as never,
-    dependencies.email as never,
-    dependencies.notifications as never,
-    dependencies.courseProgress as never,
-    new ProfileOverviewService(
-      dependencies.users as never,
+    new AssessmentAnalyticsService(
+      dependencies.attempts as never,
+      dependencies.quizzes as never,
+      dependencies.courses as never,
       dependencies.tags as never,
-      dependencies.progress as never,
-      new AssessmentAnalyticsService(
-        dependencies.attempts as never,
-        dependencies.quizzes as never,
-        dependencies.courses as never,
-        dependencies.tags as never,
-      ),
-      dependencies.enrolments as never,
-      dependencies.questions as never,
-      dependencies.answers as never,
-      dependencies.courseProgress as never,
+      {} as never,
+      {} as never,
     ),
+    dependencies.enrolments as never,
+    dependencies.questions as never,
+    dependencies.answers as never,
+    dependencies.courseProgress as never,
+  );
+  const profiles = new ProfileService(
+    dependencies.users as never,
+    dependencies.tags as never,
+    dependencies.courses as never,
+    dependencies.storage as never,
+    service,
   );
   return {
     service,
+    profiles,
     dependencies,
     userId,
     course,
@@ -399,7 +396,7 @@ describe('AuthService profile overview characterization', () => {
       id: id(2).toString(),
       displayName: 'Tutor',
     });
-    const profile = await f.service.publicUserProfile(f.userId);
+    const profile = await f.profiles.publicUserProfile(f.userId);
     expect(profile).not.toHaveProperty('email');
     expect(profile).not.toHaveProperty('passwordHash');
     expect(profile).not.toHaveProperty('googleId');

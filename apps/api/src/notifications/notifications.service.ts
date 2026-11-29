@@ -1,6 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { User } from '../auth/schemas/user.schema';
 import { Enrolment } from '../courses/schemas/enrolment.schema';
 import { NotificationQueryDto } from './dto/notification-query.dto';
@@ -10,9 +10,12 @@ import { NotificationPresenterService } from './services/notification-presenter.
 import { CreateNotificationInput } from './types/notification-input';
 import { StoredNotification } from './types/stored-notification';
 import { NotificationType } from './types/notification.types';
+import { isDuplicateKeyError } from '../common/utils/mongo-errors';
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     @InjectModel(Notification.name)
     private readonly notifications: Model<Notification>,
@@ -22,29 +25,66 @@ export class NotificationsService {
     private readonly presenter: NotificationPresenterService,
   ) {}
 
-  async createNotification(input: CreateNotificationInput) {
-    if (!input.allowSelf && input.actorId === input.recipientId) return null;
-    let created: StoredNotification;
+  // Fan-out follows a change the caller has already saved, so a failure here is
+  // logged and swallowed: callers never need their own try/catch.
+  private async bestEffort<T>(
+    step: string,
+    fallback: T,
+    work: () => Promise<T>,
+  ) {
     try {
-      created = (await this.notifications.create({
-        ...input,
-        recipientId: new Types.ObjectId(input.recipientId),
-        actorId: input.actorId ? new Types.ObjectId(input.actorId) : undefined,
-        entityId: input.entityId
-          ? new Types.ObjectId(input.entityId)
-          : undefined,
-        dedupeKey: `${input.recipientId}:${input.dedupeKey}`,
-      })) as StoredNotification;
-    } catch (error) {
-      if (this.isDuplicateKey(error)) return null;
-      throw error;
+      return await work();
+    } catch {
+      this.logger.warn(`notification.delivery.failed step=${step}`);
+      return fallback;
     }
-    const [dto] = await this.presenter.present([created]);
-    this.gateway.emitToUser(input.recipientId, dto);
-    return dto;
   }
 
-  async createManyNotifications(inputs: CreateNotificationInput[]) {
+  createNotification(input: CreateNotificationInput) {
+    if (!input.allowSelf && input.actorId === input.recipientId)
+      return Promise.resolve(null);
+    return this.bestEffort('create', null, async () => {
+      let created: StoredNotification;
+      try {
+        created = (await this.notifications.create({
+          ...input,
+          recipientId: new Types.ObjectId(input.recipientId),
+          actorId: input.actorId
+            ? new Types.ObjectId(input.actorId)
+            : undefined,
+          entityId: input.entityId
+            ? new Types.ObjectId(input.entityId)
+            : undefined,
+          dedupeKey: `${input.recipientId}:${input.dedupeKey}`,
+        })) as StoredNotification;
+      } catch (error) {
+        if (isDuplicateKeyError(error)) return null;
+        throw error;
+      }
+      const [dto] = await this.presenter.present([created]);
+      this.gateway.emitToUser(input.recipientId, dto);
+      return dto;
+    });
+  }
+
+  createManyNotifications(inputs: CreateNotificationInput[]) {
+    return this.bestEffort('create-many', [], async () => {
+      const createdIds = await this.storeNotifications(inputs);
+      if (!createdIds.length) return [];
+      const created = await this.notifications
+        .find({ _id: { $in: createdIds } })
+        .lean<StoredNotification[]>();
+      const dtos = await this.presenter.present(created);
+      for (const dto of dtos) this.gateway.emitToUser(dto.recipientId, dto);
+      return dtos;
+    });
+  }
+
+  /** Transactional variant: unlike the methods above, it throws so the caller's transaction can abort. */
+  async storeNotifications(
+    inputs: CreateNotificationInput[],
+    session?: ClientSession,
+  ) {
     const eligible = inputs.filter(
       (input) => input.allowSelf || input.actorId !== input.recipientId,
     );
@@ -76,23 +116,32 @@ export class NotificationsService {
           },
         };
       }),
-      { ordered: false },
+      { ordered: false, ...(session ? { session } : {}) },
     );
-    const createdIds = Object.values(result.upsertedIds);
-    if (!createdIds.length) return [];
-    const created = await this.notifications
-      .find({ _id: { $in: createdIds } })
-      .lean<StoredNotification[]>();
-    const dtos = await this.presenter.present(created);
-    for (const dto of dtos) this.gateway.emitToUser(dto.recipientId, dto);
-    return dtos;
+    return Object.values(result.upsertedIds);
   }
 
-  async clearAssessmentResults(userId: string) {
-    await this.notifications.deleteMany({
+  notifyChanged(userId: string, reason?: 'assessments-cleared') {
+    try {
+      this.gateway.emitChangedToUser(userId, reason);
+    } catch {
+      this.logger.warn('Could not send a notification refresh hint.');
+    }
+  }
+
+  async clearAssessmentResults(userId: string, session?: ClientSession) {
+    const filter = {
       recipientId: new Types.ObjectId(userId),
-      type: NotificationType.QUIZ_RESULT,
-    });
+      type: {
+        $in: [
+          NotificationType.QUIZ_RESULT,
+          NotificationType.SKILL_ESTIMATE_IMPROVED,
+        ],
+      },
+    };
+    await (session
+      ? this.notifications.deleteMany(filter, { session })
+      : this.notifications.deleteMany(filter));
   }
 
   async getNotifications(userId: string, query: NotificationQueryDto) {
@@ -150,50 +199,47 @@ export class NotificationsService {
     return { updatedCount: result.modifiedCount, readAt: now.toISOString() };
   }
 
-  async recipientsFollowingTags(tagIds: string[], actorId?: string) {
-    if (!tagIds.length) return [];
-    const users = await this.users
-      .find({
-        role: 'student',
-        deactivated: false,
-        emailVerified: true,
-        followedTags: { $in: tagIds },
-        ...(actorId ? { _id: { $ne: actorId } } : {}),
-      })
-      .select('_id')
-      .lean<{ _id: Types.ObjectId }[]>();
-    return users.map((user) => user._id.toString());
+  recipientsFollowingTags(tagIds: string[], actorId?: string) {
+    if (!tagIds.length) return Promise.resolve([]);
+    return this.bestEffort('recipients-following-tags', [], async () => {
+      const users = await this.users
+        .find({
+          role: 'student',
+          deactivated: false,
+          emailVerified: true,
+          followedTags: { $in: tagIds },
+          ...(actorId ? { _id: { $ne: actorId } } : {}),
+        })
+        .select('_id')
+        .lean<{ _id: Types.ObjectId }[]>();
+      return users.map((user) => user._id.toString());
+    });
   }
 
-  async activeAdminIds() {
-    const users = await this.users
-      .find({
-        role: 'admin',
-        deactivated: { $ne: true },
-        emailVerified: true,
-      })
-      .select('_id')
-      .lean<{ _id: Types.ObjectId }[]>();
-    return users.map((user) => user._id.toString());
+  activeAdminIds() {
+    return this.bestEffort('active-admins', [], async () => {
+      const users = await this.users
+        .find({
+          role: 'admin',
+          deactivated: { $ne: true },
+          emailVerified: true,
+        })
+        .select('_id')
+        .lean<{ _id: Types.ObjectId }[]>();
+      return users.map((user) => user._id.toString());
+    });
   }
 
-  async courseEnrolleeIds(courseId: string, actorId?: string) {
-    const enrolments = await this.enrolments
-      .find({
-        courseId,
-        ...(actorId ? { userId: { $ne: actorId } } : {}),
-      })
-      .select('userId')
-      .lean<{ userId: Types.ObjectId }[]>();
-    return enrolments.map((item) => item.userId.toString());
-  }
-
-  private isDuplicateKey(error: unknown) {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 11000
-    );
+  courseEnrolleeIds(courseId: string, actorId?: string) {
+    return this.bestEffort('course-enrollees', [], async () => {
+      const enrolments = await this.enrolments
+        .find({
+          courseId,
+          ...(actorId ? { userId: { $ne: actorId } } : {}),
+        })
+        .select('userId')
+        .lean<{ userId: Types.ObjectId }[]>();
+      return enrolments.map((item) => item.userId.toString());
+    });
   }
 }

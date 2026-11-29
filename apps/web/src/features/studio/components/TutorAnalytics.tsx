@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, BookOpen, RefreshCw } from 'lucide-react';
+import { BarChart3, BookOpen, RefreshCw, Wallet } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { request } from '../../../api';
 import { useAuth } from '../../../auth';
 import { Alert, EmptyState, Loading } from '../../../components/ui/Feedback';
 import { ProgressBar } from '../../../components/ui/ProgressBar';
 import type { TutorAnalyticsResponse } from '../../../types/models';
-import { errorText, formatDateTime } from '../../../utils/format';
+import { errorText, formatDateTime, formatVnd } from '../../../utils/format';
 
 const percent = (value: number | null) =>
   value === null ? 'No data' : `${value}%`;
@@ -78,6 +78,19 @@ export function TutorAnalytics({
             </EmptyState>
           ) : (
             <>
+              <section
+                className="revenue-summary"
+                aria-labelledby="tutor-net-revenue-title"
+              >
+                <Wallet aria-hidden="true" />
+                <div>
+                  <h3 id="tutor-net-revenue-title">Net revenue</h3>
+                  <p>
+                    Your share of confirmed course sales after platform fees.
+                  </p>
+                </div>
+                <strong>{formatVnd(summary.tutorRevenueVnd)}</strong>
+              </section>
               <dl className="analytics-metrics" aria-label="Analytics overview">
                 {[
                   {
@@ -157,6 +170,9 @@ export function TutorAnalytics({
                         <th scope="col">Completion rate</th>
                         <th scope="col">Quiz average</th>
                         <th scope="col">Rating</th>
+                        <th scope="col" className="analytics-revenue">
+                          Net revenue
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -193,6 +209,9 @@ export function TutorAnalytics({
                               ? 'No ratings'
                               : `${course.averageRating.toFixed(1)} / 5`}
                             <small>{course.reviewCount} reviews</small>
+                          </td>
+                          <td className="analytics-revenue">
+                            {formatVnd(course.tutorRevenueVnd)}
                           </td>
                         </tr>
                       ))}

@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, UpdateQuery } from 'mongoose';
+import { CertificateService } from '../../certificates/certificate.service';
 import { AuthUser } from '../../common';
 import {
   CourseAccessDeniedException,
@@ -8,22 +9,14 @@ import {
   LessonNotFoundException,
 } from '../../common/exceptions';
 import { CourseProgress } from '../schemas/course-progress.schema';
-import { Course } from '../schemas/course.schema';
+import { Course, type CourseRecord } from '../schemas/course.schema';
 import { Enrolment } from '../schemas/enrolment.schema';
 import { LessonProgress } from '../schemas/lesson-progress.schema';
-import { summarizeLessonProgress } from '../utils/learning-progress';
-
-type CourseRecord = Course & { _id: Types.ObjectId };
-
-type TimestampedLessonProgress = LessonProgress & {
-  createdAt?: Date;
-  updatedAt?: Date;
-};
-
-type TimestampedEnrolment = Enrolment & {
-  _id: Types.ObjectId;
-  createdAt?: Date;
-};
+import {
+  courseLessonIds,
+  summarizeLessonProgress,
+} from '../utils/learning-progress';
+import { isDuplicateKeyError } from '../../common/utils/mongo-errors';
 
 type LessonProgressKey = {
   userId: Types.ObjectId;
@@ -33,6 +26,8 @@ type LessonProgressKey = {
 
 @Injectable()
 export class LearningProgressService {
+  private readonly logger = new Logger(LearningProgressService.name);
+
   constructor(
     @InjectModel(Course.name) private readonly courses: Model<Course>,
     @InjectModel(Enrolment.name) private readonly enrolments: Model<Enrolment>,
@@ -40,12 +35,15 @@ export class LearningProgressService {
     private readonly lessonProgress: Model<LessonProgress>,
     @InjectModel(CourseProgress.name)
     private readonly courseProgress: Model<CourseProgress>,
+    private readonly certificates: CertificateService,
   ) {}
 
   private async accessibleCourse(courseId: string, user: AuthUser) {
+    // Stricter than EnrolmentService.hasCourseAccess: progress is for enrolled learners only,
+    // so an owner's preview never records progress. Revoked → 404, not enrolled → 403.
     const course = await this.courses.findOne({
       _id: courseId,
-      status: 'published',
+      accessRevoked: { $ne: true },
     });
     if (!course) throw new CourseNotFoundException(courseId);
     const enrolled = await this.enrolments.exists({
@@ -56,27 +54,12 @@ export class LearningProgressService {
     return course;
   }
 
-  private lessonIds(course: Course) {
-    return course.modules
-      .flatMap((module) => module.lessons)
-      .flatMap((lesson) => (lesson._id ? [lesson._id.toString()] : []));
-  }
-
   private requireLesson(course: Course, lessonId: string) {
     const lesson = course.modules
       .flatMap((module) => module.lessons)
       .find((item) => item._id?.toString() === lessonId);
     if (!lesson) throw new LessonNotFoundException(lessonId);
     return lesson;
-  }
-
-  private isDuplicateKey(error: unknown) {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 11000
-    );
   }
 
   private async upsertLessonProgress(
@@ -88,18 +71,18 @@ export class LearningProgressService {
         upsert: true,
       });
     } catch (error) {
-      if (!this.isDuplicateKey(error)) throw error;
+      if (!isDuplicateKeyError(error)) throw error;
       return this.lessonProgress.updateOne(filter, update);
     }
   }
 
   private response(
     course: CourseRecord,
-    entries: TimestampedLessonProgress[],
+    entries: LessonProgress[],
     session?: CourseProgress | null,
   ) {
     const summary = summarizeLessonProgress(
-      this.lessonIds(course),
+      courseLessonIds(course),
       entries,
       session,
     );
@@ -115,6 +98,17 @@ export class LearningProgressService {
       startedAt: session?.startedAt || null,
       completedAt: summary.completedAt || null,
     };
+  }
+
+  private async issueCertificate(userId: string, courseId: string) {
+    try {
+      await this.certificates.issueIfEligible(userId, courseId);
+    } catch {
+      // Saved learning progress is independent of the issuance retry from My Certificates.
+      this.logger.warn(
+        'Certificate issuance will be retried from My Certificates.',
+      );
+    }
   }
 
   private async touch(userId: string, courseId: string, lessonId: string) {
@@ -137,7 +131,7 @@ export class LearningProgressService {
         new: true,
       });
     } catch (error) {
-      if (!this.isDuplicateKey(error)) throw error;
+      if (!isDuplicateKeyError(error)) throw error;
       return this.courseProgress.findOneAndUpdate(
         filter,
         {
@@ -154,11 +148,7 @@ export class LearningProgressService {
       this.lessonProgress.find({ userId: user.id, courseId }),
       this.courseProgress.findOne({ userId: user.id, courseId }),
     ]);
-    return this.response(
-      course,
-      entries as TimestampedLessonProgress[],
-      session,
-    );
+    return this.response(course, entries, session);
   }
 
   async updateCurrentLesson(
@@ -173,11 +163,7 @@ export class LearningProgressService {
       userId: user.id,
       courseId,
     });
-    return this.response(
-      course,
-      entries as TimestampedLessonProgress[],
-      session,
-    );
+    return this.response(course, entries, session);
   }
 
   async setLessonCompletion(
@@ -210,12 +196,12 @@ export class LearningProgressService {
     }
 
     const session = await this.touch(user.id, courseId, lessonId);
-    const entries = (await this.lessonProgress.find({
+    const entries = await this.lessonProgress.find({
       userId: user.id,
       courseId,
-    })) as TimestampedLessonProgress[];
+    });
     const summary = summarizeLessonProgress(
-      this.lessonIds(course),
+      courseLessonIds(course),
       entries,
       session,
     );
@@ -232,6 +218,7 @@ export class LearningProgressService {
         { $set: { completedAt } },
       );
       if (session && !session.completedAt) session.completedAt = completedAt;
+      await this.issueCertificate(user.id, courseId);
     }
     return this.response(course, entries, session);
   }
@@ -241,14 +228,16 @@ export class LearningProgressService {
     lessonId: string,
     user: AuthUser,
     watchedSecondsInput: number,
+    videoDurationSeconds?: number,
   ) {
     const course = await this.accessibleCourse(courseId, user);
     const lesson = this.requireLesson(course, lessonId);
+    const durationSeconds = videoDurationSeconds ?? lesson.durationSeconds;
     const watchedSeconds = Math.max(
       0,
       Math.min(
         Math.floor(watchedSecondsInput),
-        lesson.durationSeconds || Math.floor(watchedSecondsInput),
+        durationSeconds || Math.floor(watchedSecondsInput),
       ),
     );
     const filter = {
@@ -257,8 +246,7 @@ export class LearningProgressService {
       lessonId: new Types.ObjectId(lessonId),
     };
     const autoComplete =
-      lesson.durationSeconds > 0 &&
-      watchedSeconds / lesson.durationSeconds >= 0.8;
+      durationSeconds > 0 && watchedSeconds / durationSeconds >= 0.8;
     const update = {
       $max: { watchedSeconds },
       $set: { ...filter, ...(autoComplete ? { completed: true } : {}) },
@@ -272,12 +260,12 @@ export class LearningProgressService {
       );
 
     const session = await this.touch(user.id, courseId, lessonId);
-    const entries = (await this.lessonProgress.find({
+    const entries = await this.lessonProgress.find({
       userId: user.id,
       courseId,
-    })) as TimestampedLessonProgress[];
+    });
     const summary = summarizeLessonProgress(
-      this.lessonIds(course),
+      courseLessonIds(course),
       entries,
       session,
     );
@@ -288,6 +276,7 @@ export class LearningProgressService {
         { $set: { completedAt } },
       );
       if (session && !session.completedAt) session.completedAt = completedAt;
+      if (autoComplete) await this.issueCertificate(user.id, courseId);
     }
     return this.response(course, entries, session);
   }
@@ -296,13 +285,17 @@ export class LearningProgressService {
     const [items, lessonEntries, sessions] = await Promise.all([
       this.enrolments
         .find({ userId: user.id })
-        .populate({ path: 'courseId', match: { status: 'published' } })
+        // A revoked course populates as null and is skipped below.
+        .populate<{ courseId: CourseRecord | null }>({
+          path: 'courseId',
+          match: { accessRevoked: { $ne: true } },
+        })
         .sort({ createdAt: -1 }),
       this.lessonProgress.find({ userId: user.id }),
       this.courseProgress.find({ userId: user.id }),
     ]);
-    const entriesByCourse = new Map<string, TimestampedLessonProgress[]>();
-    for (const entry of lessonEntries as TimestampedLessonProgress[]) {
+    const entriesByCourse = new Map<string, LessonProgress[]>();
+    for (const entry of lessonEntries) {
       const courseId = entry.courseId.toString();
       entriesByCourse.set(courseId, [
         ...(entriesByCourse.get(courseId) || []),
@@ -312,10 +305,10 @@ export class LearningProgressService {
     const sessionByCourse = new Map(
       sessions.map((session) => [session.courseId.toString(), session]),
     );
-    return (items as unknown as TimestampedEnrolment[])
+    return items
       .flatMap((item) => {
-        const course = item.courseId as unknown as CourseRecord | null;
-        if (!course?._id) return [];
+        const course = item.courseId;
+        if (!course) return [];
         const courseId = course._id.toString();
         const progress = this.response(
           course,

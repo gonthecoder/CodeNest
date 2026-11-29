@@ -4,15 +4,14 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  ForgotPasswordPage,
-  GoogleCallbackPage,
-  LoginPage,
-  RegisterPage,
-  ResetPasswordPage,
-  VerifyEmailPage,
-  googleErrorMessage,
-} from './AuthPages';
+import { CheckoutSuccessPage } from '../courses/CheckoutSuccessPage';
+import { googleErrorMessage } from './auth-shared';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { GoogleCallbackPage } from './pages/GoogleCallbackPage';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -28,6 +27,7 @@ vi.mock('../../api', () => ({
 
 vi.mock('../../auth', () => ({
   useAuth: () => ({
+    token: 'access-token',
     register: mocks.register,
     signIn: mocks.signIn,
     setSession: mocks.setSession,
@@ -38,13 +38,13 @@ function LocationProbe() {
   return <output data-testid="location">{useLocation().pathname}</output>;
 }
 
-const renderPage = (children: ReactNode) => {
+const renderPage = (children: ReactNode, entry = '/') => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         {children}
         <LocationProbe />
       </MemoryRouter>
@@ -54,11 +54,84 @@ const renderPage = (children: ReactNode) => {
 
 describe('authentication pages', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     window.history.replaceState(null, '', '/');
   });
 
   afterEach(cleanup);
+
+  it('waits for backend confirmation before linking to the paid course', async () => {
+    let status = 'pending';
+    mocks.request.mockImplementation(async () => ({
+      status,
+      enrolled: true,
+      courseId: 'course-1',
+    }));
+    renderPage(
+      <CheckoutSuccessPage />,
+      '/checkout/success?session_id=CN-order&outcome=success',
+    );
+    expect(
+      await screen.findByRole(
+        'link',
+        { name: 'Back to course' },
+        { timeout: 3000 },
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Start course' })).toBeNull();
+    status = 'paid';
+    await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(
+      await screen.findByRole('link', { name: 'Start course' }),
+    ).toHaveAttribute('href', '/courses/course-1/learn');
+  });
+
+  it('resumes the same URL and confirms cancellation through the backend', async () => {
+    const checkoutUrl = 'https://pay-sandbox.sepay.vn/v1/checkout';
+    const pending = {
+      enrolled: false,
+      courseId: 'course-1',
+      checkoutUrl,
+      status: 'pending',
+    };
+    const cancel = vi.fn().mockResolvedValueOnce(pending).mockResolvedValue({
+      status: 'cancelled',
+      enrolled: false,
+      courseId: 'course-1',
+    });
+    mocks.request.mockImplementation(async (path: string) =>
+      path.endsWith('/cancel') ? cancel() : pending,
+    );
+    renderPage(
+      <CheckoutSuccessPage />,
+      '/checkout/success?session_id=CN-order&outcome=cancel',
+    );
+    expect(
+      await screen.findByRole(
+        'link',
+        { name: 'Continue to SePay' },
+        { timeout: 3000 },
+      ),
+    ).toHaveAttribute('href', checkoutUrl);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
+    expect(await screen.findByText(/SePay is still verifying/)).toBeVisible();
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/payments/checkout/CN-order/cancel',
+      'access-token',
+      { method: 'POST' },
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel order' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Order cancelled' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'Back to course' }),
+    ).toHaveAttribute('href', '/courses/course-1');
+    expect(
+      screen.queryByRole('link', { name: 'Continue to SePay' }),
+    ).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Start course' })).toBeNull();
+  });
 
   it('lands on My Learning after password sign-in', async () => {
     mocks.signIn.mockResolvedValueOnce(undefined);
@@ -91,12 +164,20 @@ describe('authentication pages', () => {
     expect(window.location.hash).toBe('');
   });
 
-  it('uses the selected registration role for Google onboarding', async () => {
+  it('explains the starting level and sends both selections to Google', async () => {
     mocks.request.mockResolvedValue({ google: true, smtp: true });
     renderPage(<RegisterPage />);
     const user = userEvent.setup();
+    const level = screen.getByRole('combobox', {
+      name: 'Self-reported programming level',
+    });
+    expect(level).toHaveAccessibleDescription(
+      'This is your starting level based on your own experience. CodeNest may offer skill assessments to help evaluate your abilities later.',
+    );
+    expect(level).toHaveValue('beginner');
 
     await user.selectOptions(screen.getByLabelText('I am joining as'), 'tutor');
+    await user.selectOptions(level, 'intermediate');
 
     expect(
       await screen.findByRole('link', {
@@ -104,8 +185,17 @@ describe('authentication pages', () => {
       }),
     ).toHaveAttribute(
       'href',
-      'http://api.test/auth/google?requestedRole=tutor',
+      'http://api.test/auth/google?requestedRole=tutor&skillLevel=intermediate',
     );
+  });
+
+  it('starts Google sign-in without registration preferences', async () => {
+    mocks.request.mockResolvedValue({ google: true, smtp: true });
+    renderPage(<LoginPage />);
+
+    expect(
+      await screen.findByRole('link', { name: 'Continue with Google' }),
+    ).toHaveAttribute('href', 'http://api.test/auth/google');
   });
 
   it('reveals resend only after an unverified account tries to sign in', async () => {
@@ -251,15 +341,27 @@ describe('authentication pages', () => {
     await user.type(screen.getByLabelText('Display name'), 'Student');
     await user.type(screen.getByLabelText('Email'), 'student@example.test');
     await user.type(screen.getByLabelText(/Password/), 'strong-password');
+    const level = screen.getByRole('combobox', {
+      name: 'Self-reported programming level',
+    });
+    await user.selectOptions(level, 'advanced');
     await user.click(screen.getByRole('button', { name: /Create account/ }));
 
     expect(
       await screen.findByText(/verification email could not be sent/),
     ).toBeInTheDocument();
+    expect(mocks.register).toHaveBeenCalledWith({
+      displayName: 'Student',
+      email: 'student@example.test',
+      password: 'strong-password',
+      requestedRole: 'student',
+      skillLevel: 'advanced',
+    });
     expect(
       screen.getByRole('link', { name: 'Return to sign in' }),
     ).toHaveAttribute('href', '/login');
     expect(screen.getByLabelText('Display name')).toHaveValue('');
+    expect(level).toHaveValue('beginner');
     expect(
       screen.queryByText(/Cannot read properties of null/),
     ).not.toBeInTheDocument();

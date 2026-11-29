@@ -1,17 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { Page } from '../../components/layout/AppShell';
 import { Alert, Loading } from '../../components/ui/Feedback';
 import type { Recommendation } from '../../types/models';
 import { errorText } from '../../utils/format';
+import { ComprehensiveAssessmentCard } from '../assessment/ComprehensiveAssessmentCard';
 import { RecommendationList } from '../assessment/RecommendationList';
+import { LearningRoadmapSummary } from '../learning-advisor/LearningRoadmapSummary';
 import { LearningAssessments } from './LearningAssessments';
 import { LearningCourses } from './LearningCourses';
+import { LearningSkillEstimates } from './LearningSkillEstimates';
 
 export function MyLearningPage() {
   const { token, user } = useAuth();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#skill-estimates-title')
+      document.getElementById('skill-estimates-title')?.scrollIntoView();
+  }, [hash]);
   const recommendations = useQuery({
     queryKey: ['recommendations', user?.id],
     queryFn: () => request<Recommendation[]>('/recommendations', token),
@@ -29,8 +38,14 @@ export function MyLearningPage() {
           </p>
         </div>
         <div className="action-row">
+          <Link className="button" to="/learning/advisor">
+            Learning advisor
+          </Link>
           <Link className="button secondary" to="/learning/assessments">
             Quiz history
+          </Link>
+          <Link className="button secondary" to="/learning/certificates">
+            My Certificates
           </Link>
           <Link className="button secondary" to="/courses">
             Browse courses
@@ -39,6 +54,9 @@ export function MyLearningPage() {
       </div>
       <div className="learning-workspace">
         <LearningCourses />
+        <LearningRoadmapSummary />
+        <LearningSkillEstimates key={user?.id} />
+        <ComprehensiveAssessmentCard />
         <LearningAssessments />
         <div
           className="assessment-panel"

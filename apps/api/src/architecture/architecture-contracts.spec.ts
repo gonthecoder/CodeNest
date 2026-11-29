@@ -2,26 +2,22 @@ import { getMetadataStorage } from 'class-validator';
 import { Schema } from 'mongoose';
 import 'reflect-metadata';
 import { AdminController } from '../admin/admin.controller';
+import { ListAdminCoursesQueryDto } from '../admin/dto/admin-courses-query.dto';
+import { CourseModerationDto } from '../admin/dto/admin-courses.dto';
+import { ModerationDto } from '../admin/dto/admin-moderation.dto';
+import { TagDto, UpdateTagDto } from '../admin/dto/admin-tags.dto';
+import { ListUsersQueryDto } from '../admin/dto/admin-users-query.dto';
 import {
-  CourseModerationDto,
-  ListAdminCoursesQueryDto,
-} from '../admin/dto/admin-courses.dto';
-import {
-  ListUsersQueryDto,
-  ModerationDto,
-  TagDto,
   TutorDecisionDto,
-  UpdateTagDto,
   UpdateUserStatusDto,
-} from '../admin/dto/admin.dto';
+} from '../admin/dto/admin-users.dto';
 import { AssessmentController } from '../assessment/controllers/assessment.controller';
+import { AttemptAnswerDto, AttemptDto } from '../assessment/dto/attempt.dto';
 import {
-  AttemptAnswerDto,
-  AttemptDto,
-  GenerateDto,
+  QuestionCreateDto,
   QuestionEditDto,
-  QuizDto,
-} from '../assessment/dto/assessment.dto';
+} from '../assessment/dto/question.dto';
+import { QuizDto } from '../assessment/dto/quiz.dto';
 import { QuestionBankItemSchema } from '../assessment/schemas/question-bank-item.schema';
 import { QuizAttemptSchema } from '../assessment/schemas/quiz-attempt.schema';
 import { QuizSchema } from '../assessment/schemas/quiz.schema';
@@ -43,10 +39,10 @@ import { ProfileDto } from '../auth/dto/profile.dto';
 import { RefreshSessionSchema } from '../auth/schemas/refresh-session.schema';
 import { UserSchema } from '../auth/schemas/user.schema';
 import { CommunityController } from '../community/controllers/community.controller';
+import { ListQuery } from '../community/dto/community-query.dto';
 import {
   AnswerDto,
   CommentDto,
-  ListQuery,
   QuestionDto,
   ReportDto,
   VoteDto,
@@ -64,9 +60,11 @@ import { PaymentController } from '../courses/controllers/payment.controller';
 import { StudentReviewsController } from '../courses/controllers/student-reviews.controller';
 import { TutorAnalyticsController } from '../courses/controllers/tutor-analytics.controller';
 import {
+  ListStudentReviewsQueryDto,
+} from '../courses/dto/student-review-query.dto';
+import {
   CreateStudentReviewDto,
   UpdateStudentReviewDto,
-  ListStudentReviewsQueryDto,
 } from '../courses/dto/student-review.dto';
 import { CourseStudentReviewSchema } from '../courses/schemas/course-student-review.schema';
 import { ListCoursesQueryDto } from '../courses/dto/course-query.dto';
@@ -101,6 +99,21 @@ import { NotificationQueryDto } from '../notifications/dto/notification-query.dt
 import { NotificationsController } from '../notifications/notifications.controller';
 import { NotificationSchema } from '../notifications/schemas/notification.schema';
 import { RecommendationController } from '../recommendations/recommendation.controller';
+import { LearningChatController } from '../learning-roadmap/controllers/learning-chat.controller';
+import { LearningRoadmapController } from '../learning-roadmap/controllers/learning-roadmap.controller';
+import { LearningRoadmapSchema } from '../learning-roadmap/schemas/learning-roadmap.schema';
+import { LearningMessageSchema } from '../learning-roadmap/schemas/learning-message.schema';
+import {
+  LearningMessagesQueryDto,
+} from '../learning-roadmap/dto/learning-assistant-query.dto';
+import {
+  AssistantRevisionDto,
+  SendLearningMessageDto,
+} from '../learning-roadmap/dto/learning-assistant.dto';
+import { CourseKnowledgeSchema } from '../learning-roadmap/schemas/course-knowledge.schema';
+import { LearningSourcesController } from '../learning-roadmap/controllers/learning-sources.controller';
+import { LearningSourcesDto } from '../learning-roadmap/dto/learning-sources.dto';
+import { LearningContextController } from '../learning-roadmap/controllers/learning-context.controller';
 import { MediaUploadSchema } from '../storage/schemas/media-upload.schema';
 
 function contractValue(value: unknown): unknown {
@@ -196,6 +209,10 @@ describe('Architecture contracts captured before file movement', () => {
     HealthController,
     NotificationsController,
     RecommendationController,
+    LearningContextController,
+    LearningSourcesController,
+    LearningChatController,
+    LearningRoadmapController,
   ])(
     'preserves %p route, validation, authorization and Swagger metadata',
     (controller) => {
@@ -238,11 +255,14 @@ describe('Architecture contracts captured before file movement', () => {
         QuizSchema,
         QuizAttemptSchema,
         NotificationSchema,
+        CourseKnowledgeSchema,
+        LearningRoadmapSchema,
+        LearningMessageSchema,
       })
         .filter(([, value]) => value instanceof Schema)
         .map(([name, value]) => [name, schemaContract(value as Schema)]),
     );
-    expect(Object.keys(contracts)).toHaveLength(21);
+    expect(Object.keys(contracts)).toHaveLength(24);
     expect(contracts).toMatchSnapshot();
   });
 
@@ -269,6 +289,10 @@ describe('Architecture contracts captured before file movement', () => {
       ResetPasswordDto,
       GoogleStartDto,
       ProfileDto,
+      LearningSourcesDto,
+      AssistantRevisionDto,
+      SendLearningMessageDto,
+      LearningMessagesQueryDto,
       AvatarUploadDto,
       AvatarConfirmDto,
       QuestionDto,
@@ -277,7 +301,7 @@ describe('Architecture contracts captured before file movement', () => {
       VoteDto,
       ReportDto,
       ListQuery,
-      GenerateDto,
+      QuestionCreateDto,
       QuestionEditDto,
       QuizDto,
       AttemptAnswerDto,
@@ -316,7 +340,7 @@ describe('Architecture contracts captured before file movement', () => {
         ];
       });
     contracts.sort((a, b) => a.name.localeCompare(b.name));
-    expect(contracts).toHaveLength(43);
+    expect(contracts).toHaveLength(47);
     expect(contracts).toMatchSnapshot();
   });
 });

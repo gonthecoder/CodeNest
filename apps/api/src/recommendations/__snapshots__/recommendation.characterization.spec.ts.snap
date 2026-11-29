@@ -1,0 +1,292 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`RecommendationService.forUser (characterization) keeps the ranking, breakdown and evidence for a advanced learner 1`] = `
+[
+  {
+    "breakdown": {
+      "assessmentGap": 50,
+      "difficultyFit": 0,
+      "engagement": 0,
+      "tagMatch": 100,
+      "total": 53,
+    },
+    "course": {
+      "currency": "VND",
+      "difficulty": "beginner",
+      "id": "000000000000000000000067",
+      "priceVnd": 3000,
+      "summary": "CSS Layout summary",
+      "tags": [
+        {
+          "_id": "000000000000000000000004",
+          "name": "css",
+          "slug": "css",
+        },
+      ],
+      "title": "CSS Layout",
+    },
+    "disclaimer": "This is a transparent study suggestion, not a grade or an access decision.",
+    "evidence": [
+      "It matches 1 topic you follow.",
+    ],
+    "explanation": "CSS Layout is recommended with a suitability score of 53/100. It matches 1 topic you follow.",
+  },
+  {
+    "breakdown": {
+      "assessmentGap": 10,
+      "difficultyFit": 100,
+      "engagement": 0,
+      "tagMatch": 100,
+      "total": 50,
+    },
+    "course": {
+      "currency": "VND",
+      "difficulty": "advanced",
+      "id": "000000000000000000000068",
+      "priceVnd": 4000,
+      "summary": "Advanced React summary",
+      "tags": [
+        {
+          "_id": "000000000000000000000002",
+          "name": "react",
+          "slug": "react",
+        },
+      ],
+      "title": "Advanced React",
+    },
+    "disclaimer": "This is a transparent study suggestion, not a grade or an access decision.",
+    "evidence": [
+      "It matches 1 topic you follow.",
+      "Its advanced level matches your selected level.",
+    ],
+    "explanation": "Advanced React is recommended with a suitability score of 50/100. It matches 1 topic you follow. Its advanced level matches your selected level.",
+  },
+  {
+    "breakdown": {
+      "assessmentGap": 70,
+      "difficultyFit": 50,
+      "engagement": 17,
+      "tagMatch": 0,
+      "total": 41,
+    },
+    "course": {
+      "currency": "VND",
+      "difficulty": "intermediate",
+      "id": "000000000000000000000069",
+      "priceVnd": 5000,
+      "summary": "JS Patterns summary",
+      "tags": [
+        {
+          "_id": "000000000000000000000001",
+          "name": "javascript",
+          "slug": "javascript",
+        },
+      ],
+      "title": "JS Patterns",
+    },
+    "disclaimer": "This is a transparent study suggestion, not a grade or an access decision.",
+    "evidence": [
+      "Recent assessment evidence suggests you could strengthen this topic.",
+      "You have already engaged with related learning material.",
+    ],
+    "explanation": "JS Patterns is recommended with a suitability score of 41/100. Recent assessment evidence suggests you could strengthen this topic. You have already engaged with related learning material.",
+  },
+]
+`;
+
+exports[`RecommendationService.forUser (characterization) keeps the ranking, breakdown and evidence for a beginner learner 1`] = `
+[
+  {
+    "breakdown": {
+      "assessmentGap": 50,
+      "difficultyFit": 100,
+      "engagement": 0,
+      "tagMatch": 100,
+      "total": 68,
+    },
+    "course": {
+      "currency": "VND",
+      "difficulty": "beginner",
+      "id": "000000000000000000000067",
+      "priceVnd": 3000,
+      "summary": "CSS Layout summary",
+      "tags": [
+        {
+          "_id": "000000000000000000000004",
+          "name": "css",
+          "slug": "css",
+        },
+      ],
+      "title": "CSS Layout",
+    },
+    "disclaimer": "This is a transparent study suggestion, not a grade or an access decision.",
+    "evidence": [
+      "It matches 1 topic you follow.",
+      "Its beginner level matches your selected level.",
+    ],
+    "explanation": "CSS Layout is recommended with a suitability score of 68/100. It matches 1 topic you follow. Its beginner level matches your selected level.",
+  },
+  {
+    "breakdown": {
+      "assessmentGap": 40,
+      "difficultyFit": 100,
+      "engagement": 17,
+      "tagMatch": 50,
+      "total": 50,
+    },
+    "course": {
+      "currency": "VND",
+      "difficulty": "beginner",
+      "id": "000000000000000000000065",
+      "priceVnd": 1000,
+      "summary": "React Basics summary",
+      "tags": [
+        {
+          "_id": "000000000000000000000002",
+          "name": "react",
+          "slug": "react",
+        },
+        {
+          "_id": "000000000000000000000001",
+          "name": "javascript",
+          "slug": "javascript",
+        },
+      ],
+      "title": "React Basics",
+    },
+    "disclaimer": "This is a transparent study suggestion, not a grade or an access decision.",
+    "evidence": [
+      "It matches 1 topic you follow.",
+      "Its beginner level matches your selected level.",
+      "You have already engaged with related learning material.",
+    ],
+    "explanation": "React Basics is recommended with a suitability score of 50/100. It matches 1 topic you follow. Its beginner level matches your selected level.",
+  },
+  {
+    "breakdown": {
+      "assessmentGap": 70,
+      "difficultyFit": 50,
+      "engagement": 17,
+      "tagMatch": 0,
+      "total": 41,
+    },
+    "course": {
+      "currency": "VND",
+      "difficulty": "intermediate",
+      "id": "000000000000000000000069",
+      "priceVnd": 5000,
+      "summary": "JS Patterns summary",
+      "tags": [
+        {
+          "_id": "000000000000000000000001",
+          "name": "javascript",
+          "slug": "javascript",
+        },
+      ],
+      "title": "JS Patterns",
+    },
+    "disclaimer": "This is a transparent study suggestion, not a grade or an access decision.",
+    "evidence": [
+      "Recent assessment evidence suggests you could strengthen this topic.",
+      "You have already engaged with related learning material.",
+    ],
+    "explanation": "JS Patterns is recommended with a suitability score of 41/100. Recent assessment evidence suggests you could strengthen this topic. You have already engaged with related learning material.",
+  },
+]
+`;
+
+exports[`RecommendationService.forUser (characterization) keeps the ranking, breakdown and evidence for a intermediate learner 1`] = `
+[
+  {
+    "breakdown": {
+      "assessmentGap": 50,
+      "difficultyFit": 50,
+      "engagement": 0,
+      "tagMatch": 100,
+      "total": 60,
+    },
+    "course": {
+      "currency": "VND",
+      "difficulty": "beginner",
+      "id": "000000000000000000000067",
+      "priceVnd": 3000,
+      "summary": "CSS Layout summary",
+      "tags": [
+        {
+          "_id": "000000000000000000000004",
+          "name": "css",
+          "slug": "css",
+        },
+      ],
+      "title": "CSS Layout",
+    },
+    "disclaimer": "This is a transparent study suggestion, not a grade or an access decision.",
+    "evidence": [
+      "It matches 1 topic you follow.",
+    ],
+    "explanation": "CSS Layout is recommended with a suitability score of 60/100. It matches 1 topic you follow.",
+  },
+  {
+    "breakdown": {
+      "assessmentGap": 70,
+      "difficultyFit": 100,
+      "engagement": 17,
+      "tagMatch": 0,
+      "total": 48,
+    },
+    "course": {
+      "currency": "VND",
+      "difficulty": "intermediate",
+      "id": "000000000000000000000069",
+      "priceVnd": 5000,
+      "summary": "JS Patterns summary",
+      "tags": [
+        {
+          "_id": "000000000000000000000001",
+          "name": "javascript",
+          "slug": "javascript",
+        },
+      ],
+      "title": "JS Patterns",
+    },
+    "disclaimer": "This is a transparent study suggestion, not a grade or an access decision.",
+    "evidence": [
+      "Recent assessment evidence suggests you could strengthen this topic.",
+      "Its intermediate level matches your selected level.",
+      "You have already engaged with related learning material.",
+    ],
+    "explanation": "JS Patterns is recommended with a suitability score of 48/100. Recent assessment evidence suggests you could strengthen this topic. Its intermediate level matches your selected level.",
+  },
+  {
+    "breakdown": {
+      "assessmentGap": 70,
+      "difficultyFit": 100,
+      "engagement": 4,
+      "tagMatch": 0,
+      "total": 47,
+    },
+    "course": {
+      "currency": "VND",
+      "difficulty": "intermediate",
+      "id": "000000000000000000000066",
+      "priceVnd": 2000,
+      "summary": "Node APIs summary",
+      "tags": [
+        {
+          "_id": "000000000000000000000003",
+          "name": "node",
+          "slug": "node",
+        },
+      ],
+      "title": "Node APIs",
+    },
+    "disclaimer": "This is a transparent study suggestion, not a grade or an access decision.",
+    "evidence": [
+      "Recent assessment evidence suggests you could strengthen this topic.",
+      "Its intermediate level matches your selected level.",
+      "You have already engaged with related learning material.",
+    ],
+    "explanation": "Node APIs is recommended with a suitability score of 47/100. Recent assessment evidence suggests you could strengthen this topic. Its intermediate level matches your selected level.",
+  },
+]
+`;

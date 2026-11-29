@@ -8,6 +8,9 @@ export class Enrolment {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'Course', required: true })
   courseId!: Types.ObjectId;
   @Prop({ enum: ['free', 'paid'], required: true }) source!: string;
+  // Set by `timestamps: true`; declared for typing only, not as schema paths.
+  createdAt!: Date;
+  updatedAt!: Date;
 }
 
 export const EnrolmentSchema = SchemaFactory.createForClass(Enrolment);

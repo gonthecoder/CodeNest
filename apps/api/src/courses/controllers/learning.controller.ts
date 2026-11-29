@@ -30,7 +30,7 @@ import { CoursePaymentService } from '../services/course-payment.service';
 import { CourseUploadService } from '../services/course-upload.service';
 import { EnrolmentService } from '../services/enrolment.service';
 import { LearningProgressService } from '../services/learning-progress.service';
-import { LearningService } from '../services/courses.service';
+import { LearningService } from '../services/learning.service';
 
 @ApiTags('courses')
 @Controller('courses')
@@ -109,6 +109,7 @@ export class LearningController {
       lessonId,
       user,
       dto.watchedSeconds,
+      dto.videoDurationSeconds,
     );
   }
   @ApiBearerAuth()

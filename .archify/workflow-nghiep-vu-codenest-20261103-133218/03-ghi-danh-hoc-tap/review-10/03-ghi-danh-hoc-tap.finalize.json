@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-03T07:12:03.972Z",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+    "sha256": "c9303768b21b2945fa63827fbd7df556558d64ecbf43f83664975d8bf57a28cb",
+    "bytes": 17696
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\nvm4w\\nodejs\\node.exe",
+        "C:\\Users\\Admin\\AppData\\Local\\Temp\\codenest-archify-20261103\\package\\archify\\bin\\archify.mjs",
+        "deliver",
+        "workflow",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\CodeNest",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "7824e6b7-9221-4933-9df5-98f4bc55dfe5",
+        "stage": "render",
+        "type": "workflow",
+        "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\candidate.json",
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\03-ghi-danh-hoc-tap.html",
+        "error": "Workflow layout validation failed:\n- [composition/ambiguous-corridor] showcase workflow edges[10] id \"commit-access\" \"commit\" -> \"access\" shares a 42px corridor with edges[16] id \"webhook-ignored\" \"webhook\" -> \"ignored\" at [1304, 449] -> [1304, 491] (segments 1 and 2; minimum 8px) — adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge.\n- Label \"Chưa có, có phí\" overlaps node \"check\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [299, 141, 82, 14]\n  node \"check\" rect: [207, 93, 144, 52]\n  Suggested fix: set labelAt [340, 159] or set labelDy 8 (below); or set labelAt [340, 85] or set labelDy -66 (above)",
+        "diagnostics": [
+          {
+            "code": "composition/ambiguous-corridor",
+            "severity": "error",
+            "message": "[composition/ambiguous-corridor] showcase workflow edges[10] id \"commit-access\" \"commit\" -> \"access\" shares a 42px corridor with edges[16] id \"webhook-ignored\" \"webhook\" -> \"ignored\" at [1304, 449] -> [1304, 491] (segments 1 and 2; minimum 8px) — adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge.",
+            "subject": {
+              "diagramType": "workflow",
+              "collection": "edges",
+              "index": 10,
+              "id": "commit-access",
+              "from": "commit",
+              "to": "access"
+            },
+            "evidence": {
+              "otherRelationship": {
+                "diagramType": "workflow",
+                "collection": "edges",
+                "index": 16,
+                "id": "webhook-ignored",
+                "from": "webhook",
+                "to": "ignored"
+              },
+              "overlapLengthPx": 42,
+              "minimumPx": 8,
+              "from": [
+                1304,
+                449
+              ],
+              "to": [
+                1304,
+                491
+              ],
+              "segmentIndex": 1,
+              "otherSegmentIndex": 2
+            },
+            "supportedFixes": [
+              "adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge"
+            ]
+          },
+          {
+            "code": "layout/constraint",
+            "severity": "error",
+            "message": "Label \"Chưa có, có phí\" overlaps node \"check\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [299, 141, 82, 14]\n  node \"check\" rect: [207, 93, 144, 52]\n  Suggested fix: set labelAt [340, 159] or set labelDy 8 (below); or set labelAt [340, 85] or set labelDy -66 (above)",
+            "subject": {
+              "diagramType": "workflow"
+            },
+            "evidence": {},
+            "supportedFixes": []
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "composition/ambiguous-corridor",
+      "severity": "error",
+      "message": "[composition/ambiguous-corridor] showcase workflow edges[10] id \"commit-access\" \"commit\" -> \"access\" shares a 42px corridor with edges[16] id \"webhook-ignored\" \"webhook\" -> \"ignored\" at [1304, 449] -> [1304, 491] (segments 1 and 2; minimum 8px) — adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge.",
+      "subject": {
+        "diagramType": "workflow",
+        "collection": "edges",
+        "index": 10,
+        "id": "commit-access",
+        "from": "commit",
+        "to": "access"
+      },
+      "evidence": {
+        "otherRelationship": {
+          "diagramType": "workflow",
+          "collection": "edges",
+          "index": 16,
+          "id": "webhook-ignored",
+          "from": "webhook",
+          "to": "ignored"
+        },
+        "overlapLengthPx": 42,
+        "minimumPx": 8,
+        "from": [
+          1304,
+          449
+        ],
+        "to": [
+          1304,
+          491
+        ],
+        "segmentIndex": 1,
+        "otherSegmentIndex": 2
+      },
+      "supportedFixes": [
+        "adjust route/via, bias, or channel coordinates so unrelated edges do not visually merge"
+      ]
+    },
+    {
+      "code": "layout/constraint",
+      "severity": "error",
+      "message": "Label \"Chưa có, có phí\" overlaps node \"check\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [299, 141, 82, 14]\n  node \"check\" rect: [207, 93, 144, 52]\n  Suggested fix: set labelAt [340, 159] or set labelDy 8 (below); or set labelAt [340, 85] or set labelDy -66 (above)",
+      "subject": {
+        "diagramType": "workflow"
+      },
+      "evidence": {},
+      "supportedFixes": []
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\review-10\\03-ghi-danh-hoc-tap.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\03-ghi-danh-hoc-tap\\review-10\\03-ghi-danh-hoc-tap.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-03T07:12:14.075Z",
+  "durationMs": 10102,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

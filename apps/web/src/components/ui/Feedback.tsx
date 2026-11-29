@@ -23,15 +23,29 @@ export function Alert({ children }: { children: ReactNode }) {
   );
 }
 
-export function Toast({
-  message,
-  tone,
-  onDismiss,
-}: {
+type ToastProps = {
   message: string;
   tone: 'success' | 'error';
   onDismiss: () => void;
-}) {
+};
+
+export function ToastRegion({ children }: { children: ReactNode }) {
+  return createPortal(
+    <div className="toast-region">{children}</div>,
+    document.body,
+  );
+}
+
+export function Toast(props: ToastProps) {
+  if (!props.message) return null;
+  return (
+    <ToastRegion>
+      <ToastMessage {...props} />
+    </ToastRegion>
+  );
+}
+
+export function ToastMessage({ message, tone, onDismiss }: ToastProps) {
   const [leaving, setLeaving] = useState(false);
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
@@ -55,30 +69,27 @@ export function Toast({
   const Icon = tone === 'success' ? CheckCircle2 : AlertCircle;
   const label = tone === 'success' ? 'Success' : 'Error';
 
-  return createPortal(
-    <div className="toast-region">
-      <div
-        className={`feedback-toast ${tone}${leaving ? ' is-leaving' : ''}`}
-        role={tone === 'error' ? 'alert' : 'status'}
-        aria-live={tone === 'error' ? 'assertive' : 'polite'}
-        aria-atomic="true"
+  return (
+    <div
+      className={`feedback-toast ${tone}${leaving ? ' is-leaving' : ''}`}
+      role={tone === 'error' ? 'alert' : 'status'}
+      aria-live={tone === 'error' ? 'assertive' : 'polite'}
+      aria-atomic="true"
+    >
+      <Icon className="feedback-toast-icon" size={21} aria-hidden="true" />
+      <span className="feedback-toast-copy">
+        <strong>{label}</strong>
+        <span>{message}</span>
+      </span>
+      <button
+        className="feedback-toast-close"
+        type="button"
+        aria-label={`Dismiss ${label.toLowerCase()} message`}
+        onClick={onDismiss}
       >
-        <Icon className="feedback-toast-icon" size={21} aria-hidden="true" />
-        <span className="feedback-toast-copy">
-          <strong>{label}</strong>
-          <span>{message}</span>
-        </span>
-        <button
-          className="feedback-toast-close"
-          type="button"
-          aria-label={`Dismiss ${label.toLowerCase()} message`}
-          onClick={onDismiss}
-        >
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-    </div>,
-    document.body,
+        <X size={18} aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 

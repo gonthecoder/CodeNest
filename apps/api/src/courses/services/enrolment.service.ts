@@ -5,10 +5,11 @@ import { AuthUser } from '../../common';
 import { CourseNotFoundException } from '../../common/exceptions';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { NotificationType } from '../../notifications/types/notification.types';
-import { Course } from '../schemas/course.schema';
+import { Course, type CourseRecord } from '../schemas/course.schema';
 import { Enrolment } from '../schemas/enrolment.schema';
 import { LessonProgress } from '../schemas/lesson-progress.schema';
 import { summarizeLessonProgress } from '../utils/learning-progress';
+import { PUBLIC_COURSE_PROJECTION } from '../utils/public-course.projection';
 
 @Injectable()
 export class EnrolmentService {
@@ -20,11 +21,10 @@ export class EnrolmentService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async hasCourseAccess(
-    course: Course & { _id: Types.ObjectId },
-    user: AuthUser,
-  ) {
+  /** /learn and /video-url: the owner always; an enrolled learner until an admin revokes access. */
+  async hasCourseAccess(course: CourseRecord, user: AuthUser) {
     if (course.tutorId.toString() === user.id) return true;
+    if (course.accessRevoked) return false;
     return Boolean(
       await this.enrolments.exists({ userId: user.id, courseId: course._id }),
     );
@@ -34,8 +34,11 @@ export class EnrolmentService {
     const [items, progress] = await Promise.all([
       this.enrolments
         .find({ userId: user.id })
-        .populate({
+        .populate<{ courseId: CourseRecord | null }>({
           path: 'courseId',
+          // A revoked course populates as null and is skipped below.
+          match: { accessRevoked: { $ne: true } },
+          select: PUBLIC_COURSE_PROJECTION,
           populate: [
             { path: 'tutorId', select: 'displayName' },
             { path: 'tagIds', select: 'name slug description' },
@@ -45,10 +48,8 @@ export class EnrolmentService {
       this.progress.find({ userId: user.id }),
     ]);
     return items.flatMap((item) => {
-      const course = item.courseId as unknown as Course & {
-        _id: Types.ObjectId;
-      };
-      if (!course?._id) return [];
+      const course = item.courseId;
+      if (!course) return [];
       const lessonIds = course.modules
         .flatMap((module) => module.lessons)
         .map((lesson) => lesson._id?.toString())
@@ -75,7 +76,7 @@ export class EnrolmentService {
   async enrolFree(id: string, user: AuthUser) {
     const course = await this.courses.findOne({ _id: id, status: 'published' });
     if (!course) throw new CourseNotFoundException(id);
-    if (course.priceCents !== 0)
+    if (course.priceVnd !== 0)
       throw new BadRequestException('This course requires checkout.');
     if (course.tutorId.toString() === user.id)
       throw new BadRequestException(
@@ -108,7 +109,10 @@ export class EnrolmentService {
       recipientId: tutorId,
       actorId: learnerId,
       type: NotificationType.COURSE_ENROLLED,
-      title: 'A learner enrolled in your course',
+      title:
+        source === 'paid'
+          ? 'A learner purchased your course'
+          : 'A learner enrolled in your course',
       entityType: 'course',
       entityId: courseId,
       metadata: { source },

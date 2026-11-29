@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { ListQuery, QuestionDto, VoteDto } from './dto/community.dto';
+import { ListQuery, QuestionFeedQuery } from './dto/community-query.dto';
+import { QuestionDto, VoteDto } from './dto/community.dto';
 
 describe('community DTO validation', () => {
   it('rejects duplicate or malformed tag ids', async () => {
@@ -21,4 +22,14 @@ describe('community DTO validation', () => {
     expect(await validate(vote)).toHaveLength(1);
     expect(await validate(query)).toHaveLength(1);
   });
+
+  it.each(['0', '51', '1.5', 'invalid'])(
+    'rejects feed limit %s',
+    async (limit) => {
+      const dto = plainToInstance(QuestionFeedQuery, { limit });
+      expect(await validate(dto)).toEqual([
+        expect.objectContaining({ property: 'limit' }),
+      ]);
+    },
+  );
 });

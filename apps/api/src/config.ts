@@ -28,6 +28,26 @@ export const googleAuthConfigured = (
     'GOOGLE_CALLBACK_URL',
   ]);
 
+export function sepayCallbackOrigin() {
+  try {
+    const url = new URL(process.env.SEPAY_CALLBACK_ORIGIN ?? '');
+    if (url.protocol === 'https:' && url.href === `${url.origin}/`)
+      return url.origin;
+  } catch {
+    return undefined;
+  }
+}
+
+export const sepayConfigured = () =>
+  Boolean(
+    process.env.SEPAY_MERCHANT_ID?.trim() &&
+    process.env.SEPAY_SECRET_KEY?.trim().startsWith('spsk_test_') &&
+    process.env.SEPAY_IPN_SECRET_KEY?.trim() &&
+    process.env.SEPAY_IPN_SECRET_KEY.trim() !==
+      process.env.SEPAY_SECRET_KEY.trim() &&
+    sepayCallbackOrigin(),
+  );
+
 export function validateEnvironment(
   environment: Record<string, unknown>,
 ): Record<string, unknown> {

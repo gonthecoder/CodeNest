@@ -36,6 +36,36 @@ describe('API client errors', () => {
     });
   });
 
+  it('requests an authenticated PDF as a blob and retains structured errors', async () => {
+    const pdf = new Blob(['%PDF-1.7'], { type: 'application/pdf' });
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({ ok: true, blob: async () => pdf } as Response)
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: 'Certificate not found.' }), {
+          status: 404,
+        }),
+      );
+    const path = '/me/certificates/id/pdf';
+    const options = {
+      responseType: 'blob' as const,
+      cache: 'no-store' as const,
+    };
+
+    await expect(request(path, 'owner-token', options)).resolves.toBe(pdf);
+    const init = fetch.mock.calls[0][1];
+    expect(new Headers(init?.headers).get('Authorization')).toBe(
+      'Bearer owner-token',
+    );
+    expect(init?.credentials).toBe('include');
+    expect(init?.cache).toBe('no-store');
+    expect(init).not.toHaveProperty('responseType');
+    await expect(request(path, 'other-token', options)).rejects.toMatchObject({
+      message: 'Certificate not found.',
+      status: 404,
+    });
+  });
+
   it('aborts and identifies requests that exceed their timeout', async () => {
     vi.useFakeTimers();
     vi.spyOn(globalThis, 'fetch').mockImplementation(

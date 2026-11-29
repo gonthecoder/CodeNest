@@ -9,7 +9,7 @@ import { Page } from '../../components/layout/AppShell';
 import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
 import type { Quiz, Recommendation, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
-import { RecommendationList } from './RecommendationList';
+import { QuizRecommendations } from './QuizRecommendations';
 
 export function QuizzesPage() {
   const {
@@ -84,7 +84,7 @@ export function QuizzesPage() {
 }
 export function QuizAttemptPage() {
   const { id = '' } = useParams();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const queryClient = useQueryClient();
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<{
@@ -128,6 +128,7 @@ export function QuizAttemptPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!quiz) return;
+    const ownerId = user?.id;
     setError('');
     setSubmitting(true);
     try {
@@ -145,12 +146,19 @@ export function QuizAttemptPage() {
         },
       );
       setResult(next);
+      if (ownerId) {
+        const query = { queryKey: ['skill-estimates', ownerId] };
+        await queryClient.cancelQueries(query);
+        void queryClient.invalidateQueries(query);
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['quiz-history'] }),
         queryClient.invalidateQueries({ queryKey: ['assessment-performance'] }),
         queryClient.invalidateQueries({ queryKey: ['profile-overview'] }),
         queryClient.invalidateQueries({ queryKey: ['recommendations'] }),
         queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning-roadmap'] }),
+        queryClient.invalidateQueries({ queryKey: ['learning-chat'] }),
       ]);
     } catch (caught) {
       setError(errorText(caught));
@@ -208,7 +216,7 @@ export function QuizAttemptPage() {
             </article>
           ))}
         </div>
-        <RecommendationList items={result.recommendations} />
+        <QuizRecommendations items={result.recommendations} />
       </Page>
     );
   return (

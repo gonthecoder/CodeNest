@@ -5,7 +5,7 @@ import { createConnection, Types } from 'mongoose';
 import { User, UserSchema } from '../auth/schemas/user.schema';
 import { AuthUser } from '../common';
 import { ObjectStorageService } from '../storage/object-storage.service';
-import { ListStudentReviewsQueryDto } from './dto/student-review.dto';
+import { ListStudentReviewsQueryDto } from './dto/student-review-query.dto';
 import {
   CourseStudentReview,
   CourseStudentReviewSchema,
@@ -52,6 +52,7 @@ async function verify() {
     const course = await courses.create({
       tutorId: tutor._id,
       title: 'Integration course',
+      priceVnd: 0,
       summary: 'Rating test course',
       description: 'Disposable course',
       difficulty: 'beginner',

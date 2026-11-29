@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { Search, UserCheck, Users, UserX } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Search, Trash2, UserCheck, Users, UserX } from 'lucide-react';
+import { useState } from 'react';
 import { request } from '../../../api';
 import { Alert, EmptyState, Loading } from '../../../components/ui/Feedback';
 import { Modal } from '../../../components/ui/Modal';
 import { errorText } from '../../../utils/format';
+import { useSearchPaging } from './use-search-paging';
 
 type UserGroup = 'student' | 'tutor';
 type AccountStatus = '' | 'active' | 'deactivated';
@@ -49,6 +50,7 @@ export function UserManagement({
   busy,
   onTutorDecision,
   onStatusChange,
+  onDelete,
 }: {
   token: string | null;
   busy: string;
@@ -60,17 +62,26 @@ export function UserManagement({
     id: string,
     action: 'deactivate' | 'reactivate',
   ) => Promise<boolean>;
+  onDelete: (id: string) => Promise<boolean>;
 }) {
   const [group, setGroup] = useState<UserGroup>('student');
   const [status, setStatus] = useState<AccountStatus>('');
   const [approval, setApproval] = useState<TutorApproval>('');
-  const [searchDraft, setSearchDraft] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const {
+    searchDraft,
+    setSearchDraft,
+    search,
+    page,
+    setPage,
+    submitSearch,
+    clearSearch,
+  } = useSearchPaging();
   const [confirmation, setConfirmation] = useState<StatusConfirmation | null>(
     null,
   );
   const [statusError, setStatusError] = useState(false);
+  const [deleting, setDeleting] = useState<ManagedUser | null>(null);
+  const [deleteError, setDeleteError] = useState(false);
 
   const usersQuery = useQuery({
     queryKey: ['admin-users', group, status, approval, search, page],
@@ -98,18 +109,6 @@ export function UserManagement({
     setPage(1);
   };
 
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSearch(searchDraft.trim());
-    setPage(1);
-  };
-
-  const clearSearch = () => {
-    setSearchDraft('');
-    setSearch('');
-    setPage(1);
-  };
-
   const confirmStatus = async () => {
     if (!confirmation) return;
     setStatusError(false);
@@ -117,6 +116,15 @@ export function UserManagement({
       setConfirmation(null);
       setPage(1);
     } else setStatusError(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setDeleteError(false);
+    if (await onDelete(deleting._id)) {
+      setDeleting(null);
+      setPage(1);
+    } else setDeleteError(true);
   };
 
   return (
@@ -127,7 +135,7 @@ export function UserManagement({
           <h2>User management</h2>
           <p>
             Find student and tutor accounts, review tutor access, or suspend an
-            account without deleting its learning history.
+            account, or permanently delete it together with its data.
           </p>
         </div>
         {pagination && (
@@ -240,98 +248,24 @@ export function UserManagement({
               <span>Actions</span>
             </div>
             {accounts.map((account) => (
-              <article className="admin-user-row" key={account._id}>
-                <div className="user-identity">
-                  <span className="user-initial" aria-hidden="true">
-                    {account.displayName.charAt(0).toUpperCase()}
-                  </span>
-                  <span>
-                    <strong>{account.displayName}</strong>
-                    <small>{account.email}</small>
-                    <small>
-                      Joined {memberDate.format(new Date(account.createdAt))}
-                    </small>
-                  </span>
-                </div>
-
-                <div className="user-access-state">
-                  <span className="mobile-field-label">Access</span>
-                  {group === 'tutor' ? (
-                    <span className={`status-pill ${account.tutorApproval}`}>
-                      {account.tutorApproval === 'pending'
-                        ? 'pending review'
-                        : account.tutorApproval}
-                    </span>
-                  ) : (
-                    <span className="status-pill">student</span>
-                  )}
-                  <small>{account.skillLevel} level</small>
-                </div>
-
-                <div className="user-account-state">
-                  <span className="mobile-field-label">Account</span>
-                  <span
-                    className={`status-pill ${account.deactivated ? 'deactivated' : 'approved'}`}
-                  >
-                    {account.deactivated ? 'deactivated' : 'active'}
-                  </span>
-                  <small>
-                    {account.emailVerified
-                      ? 'Email verified'
-                      : 'Email unverified'}
-                  </small>
-                </div>
-
-                <div className="user-management-actions">
-                  {group === 'tutor' &&
-                    account.tutorApproval === 'pending' &&
-                    !account.deactivated && (
-                      <>
-                        <button
-                          className="button small"
-                          type="button"
-                          disabled={Boolean(busy)}
-                          onClick={() =>
-                            onTutorDecision(account._id, 'approved')
-                          }
-                        >
-                          {busy === account._id ? 'Working…' : 'Approve'}
-                        </button>
-                        <button
-                          className="button small secondary"
-                          type="button"
-                          disabled={Boolean(busy)}
-                          onClick={() =>
-                            onTutorDecision(account._id, 'rejected')
-                          }
-                        >
-                          Reject
-                        </button>
-                      </>
-                    )}
-                  <button
-                    className={`button small ${account.deactivated ? 'secondary' : 'ghost'}`}
-                    type="button"
-                    disabled={Boolean(busy)}
-                    onClick={() => {
-                      setStatusError(false);
-                      setConfirmation({
-                        account,
-                        action: account.deactivated
-                          ? 'reactivate'
-                          : 'deactivate',
-                      });
-                    }}
-                  >
-                    {account.deactivated ? (
-                      <UserCheck size={16} aria-hidden="true" />
-                    ) : (
-                      <UserX size={16} aria-hidden="true" />
-                    )}
-                    {account.deactivated ? 'Reactivate' : 'Deactivate'}
-                  </button>
-                </div>
-              </article>
+              <UserRow
+                key={account._id}
+                account={account}
+                group={group}
+                busy={busy}
+                onTutorDecision={onTutorDecision}
+                onDelete={() => {
+                  setDeleteError(false);
+                  setDeleting(account);
+                }}
+                onToggleStatus={() => {
+                  setStatusError(false);
+                  setConfirmation({
+                    account,
+                    action: account.deactivated ? 'reactivate' : 'deactivate',
+                  });
+                }}
+              />
             ))}
           </div>
 
@@ -367,52 +301,260 @@ export function UserManagement({
         </EmptyState>
       )}
 
-      <Modal
-        open={Boolean(confirmation)}
-        title={
-          confirmation?.action === 'deactivate'
-            ? 'Deactivate account?'
-            : 'Reactivate account?'
-        }
-        onClose={() => !busy && setConfirmation(null)}
-      >
-        {confirmation && (
-          <>
-            <p>
-              {confirmation.action === 'deactivate'
-                ? `${confirmation.account.displayName} will be blocked from signing in, and active refresh sessions will be revoked. Their current access token may remain valid for up to 15 minutes.`
-                : `${confirmation.account.displayName} will be able to sign in again. Previously revoked sessions will stay signed out.`}
-            </p>
-            {statusError && (
-              <Alert>
-                The account status could not be changed. Please try again.
-              </Alert>
-            )}
-            <div className="action-row modal-actions">
+      <StatusDialog
+        confirmation={confirmation}
+        busy={busy}
+        statusError={statusError}
+        onClose={() => setConfirmation(null)}
+        onConfirm={() => void confirmStatus()}
+      />
+      <DeleteDialog
+        account={deleting}
+        busy={busy}
+        failed={deleteError}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => void confirmDelete()}
+      />
+    </section>
+  );
+}
+
+function UserRow({
+  account,
+  group,
+  busy,
+  onTutorDecision,
+  onToggleStatus,
+  onDelete,
+}: {
+  account: ManagedUser;
+  group: UserGroup;
+  busy: string;
+  onTutorDecision: (
+    id: string,
+    decision: 'approved' | 'rejected',
+  ) => Promise<void>;
+  onToggleStatus: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <article className="admin-user-row">
+      <div className="user-identity">
+        <span className="user-initial" aria-hidden="true">
+          {account.displayName.charAt(0).toUpperCase()}
+        </span>
+        <span>
+          <strong>{account.displayName}</strong>
+          <small>{account.email}</small>
+          <small>Joined {memberDate.format(new Date(account.createdAt))}</small>
+        </span>
+      </div>
+
+      <div className="user-access-state">
+        <span className="mobile-field-label">Access</span>
+        {group === 'tutor' ? (
+          <span className={`status-pill ${account.tutorApproval}`}>
+            {account.tutorApproval === 'pending'
+              ? 'pending review'
+              : account.tutorApproval}
+          </span>
+        ) : (
+          <span className="status-pill">student</span>
+        )}
+        <small>{account.skillLevel} level</small>
+      </div>
+
+      <div className="user-account-state">
+        <span className="mobile-field-label">Account</span>
+        <span
+          className={`status-pill ${account.deactivated ? 'deactivated' : 'approved'}`}
+        >
+          {account.deactivated ? 'deactivated' : 'active'}
+        </span>
+        <small>
+          {account.emailVerified ? 'Email verified' : 'Email unverified'}
+        </small>
+      </div>
+
+      <div className="user-management-actions">
+        {group === 'tutor' &&
+          account.tutorApproval === 'pending' &&
+          !account.deactivated && (
+            <>
+              <button
+                className="button small"
+                type="button"
+                disabled={Boolean(busy)}
+                onClick={() => onTutorDecision(account._id, 'approved')}
+              >
+                {busy === account._id ? 'Working…' : 'Approve'}
+              </button>
               <button
                 className="button small secondary"
                 type="button"
                 disabled={Boolean(busy)}
-                onClick={() => setConfirmation(null)}
+                onClick={() => onTutorDecision(account._id, 'rejected')}
               >
-                Cancel
+                Reject
               </button>
-              <button
-                className={`button small ${confirmation.action === 'deactivate' ? 'danger' : ''}`}
-                type="button"
-                disabled={Boolean(busy)}
-                onClick={confirmStatus}
-              >
-                {busy === confirmation.account._id
-                  ? 'Working…'
-                  : confirmation.action === 'deactivate'
-                    ? 'Deactivate account'
-                    : 'Reactivate account'}
-              </button>
-            </div>
-          </>
-        )}
-      </Modal>
-    </section>
+            </>
+          )}
+        <button
+          className={`button small ${account.deactivated ? 'secondary' : 'ghost'}`}
+          type="button"
+          disabled={Boolean(busy)}
+          onClick={onToggleStatus}
+        >
+          {account.deactivated ? (
+            <UserCheck size={16} aria-hidden="true" />
+          ) : (
+            <UserX size={16} aria-hidden="true" />
+          )}
+          {account.deactivated ? 'Reactivate' : 'Deactivate'}
+        </button>
+        <button
+          className="button small danger"
+          type="button"
+          disabled={Boolean(busy)}
+          onClick={onDelete}
+        >
+          <Trash2 size={16} aria-hidden="true" />
+          Delete
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function StatusDialog({
+  confirmation,
+  busy,
+  statusError,
+  onClose,
+  onConfirm,
+}: {
+  confirmation: StatusConfirmation | null;
+  busy: string;
+  statusError: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Modal
+      open={Boolean(confirmation)}
+      title={
+        confirmation?.action === 'deactivate'
+          ? 'Deactivate account?'
+          : 'Reactivate account?'
+      }
+      onClose={() => !busy && onClose()}
+    >
+      {confirmation && (
+        <>
+          <p>
+            {confirmation.action === 'deactivate'
+              ? `${confirmation.account.displayName} will be blocked from signing in, and active refresh sessions will be revoked. Their current access token may remain valid for up to 15 minutes.`
+              : `${confirmation.account.displayName} will be able to sign in again. Previously revoked sessions will stay signed out.`}
+          </p>
+          {statusError && (
+            <Alert>
+              The account status could not be changed. Please try again.
+            </Alert>
+          )}
+          <div className="action-row modal-actions">
+            <button
+              className="button small secondary"
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={() => onClose()}
+            >
+              Cancel
+            </button>
+            <button
+              className={`button small ${confirmation.action === 'deactivate' ? 'danger' : ''}`}
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={onConfirm}
+            >
+              {busy === confirmation.account._id
+                ? 'Working…'
+                : confirmation.action === 'deactivate'
+                  ? 'Deactivate account'
+                  : 'Reactivate account'}
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function DeleteDialog({
+  account,
+  busy,
+  failed,
+  onClose,
+  onConfirm,
+}: {
+  account: ManagedUser | null;
+  busy: string;
+  failed: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const [typed, setTyped] = useState('');
+  const close = () => {
+    setTyped('');
+    onClose();
+  };
+  return (
+    <Modal
+      open={Boolean(account)}
+      title="Delete user permanently?"
+      onClose={() => !busy && close()}
+    >
+      {account && (
+        <>
+          <p>
+            {account.displayName} and everything linked to them will be erased
+            and cannot be recovered: enrolments, progress, certificates,
+            reviews, quiz attempts, community questions, answers, comments and
+            votes, notifications and uploaded files.
+            {account.role === 'tutor' &&
+              ' Their courses are deleted too, including every learner’s enrolment and progress in them.'}{' '}
+            Payment records are kept.
+          </p>
+          <label>
+            Type <strong>{account.email}</strong> to confirm
+            <input
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              autoComplete="off"
+            />
+          </label>
+          {failed && (
+            <Alert>The user could not be deleted. Please try again.</Alert>
+          )}
+          <div className="action-row modal-actions">
+            <button
+              className="button small secondary"
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={close}
+            >
+              Cancel
+            </button>
+            <button
+              className="button small danger"
+              type="button"
+              disabled={Boolean(busy) || typed !== account.email}
+              onClick={onConfirm}
+            >
+              {busy === account._id ? 'Deleting…' : 'Delete permanently'}
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
   );
 }

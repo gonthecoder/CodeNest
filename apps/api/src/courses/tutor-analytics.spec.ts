@@ -39,6 +39,7 @@ describe('TutorAnalyticsService aggregate metrics', () => {
   const attempts = { aggregate: jest.fn() };
   const tags = { find: jest.fn() };
   const reviews = { analytics: jest.fn() };
+  const payments = { aggregate: jest.fn() };
   const service = new TutorAnalyticsService(
     courses as never,
     enrolments as never,
@@ -47,6 +48,7 @@ describe('TutorAnalyticsService aggregate metrics', () => {
     attempts as never,
     tags as never,
     reviews as never,
+    payments as never,
   );
   let progressCursor: ReturnType<typeof cursor>;
   let attemptCursor: ReturnType<typeof cursor>;
@@ -55,6 +57,7 @@ describe('TutorAnalyticsService aggregate metrics', () => {
     jest.clearAllMocks();
     courses.find.mockReturnValue(query([course(1, [10, 11])]));
     enrolments.aggregate.mockResolvedValue([{ courses: [], summary: [] }]);
+    payments.aggregate.mockResolvedValue([]);
     progressCursor = cursor([]);
     attemptCursor = cursor([]);
     lessons.aggregate.mockImplementation(() => ({
@@ -86,6 +89,7 @@ describe('TutorAnalyticsService aggregate metrics', () => {
         quizAttemptCount: 0,
         averageRating: null,
         reviewCount: 0,
+        tutorRevenueVnd: 0,
       },
       courses: [],
       topics: [],
@@ -95,10 +99,32 @@ describe('TutorAnalyticsService aggregate metrics', () => {
       tutorId: tutor.id,
       $expr: { $eq: [{ $type: '$tutorId' }, 'objectId'] },
     });
-    for (const model of [enrolments, lessons, attempts])
+    for (const model of [enrolments, lessons, attempts, payments])
       expect(model.aggregate).not.toHaveBeenCalled();
     expect(reviews.analytics).not.toHaveBeenCalled();
     expect(quizzes.find).not.toHaveBeenCalled();
+  });
+
+  it('sums snapshotted paid Sandbox revenue in the authenticated tutor and course scope', async () => {
+    courses.find.mockReturnValue(query([course(1, []), course(2, [])]));
+    payments.aggregate.mockResolvedValue([{ _id: id(1), amount: 90000 }]);
+    const result = await service.overview(tutor);
+
+    expect(payments.aggregate.mock.calls[0][0]).toMatchObject([
+      {
+        $match: {
+          status: 'paid',
+          currency: 'VND',
+          tutorId: id(100),
+          courseId: { $in: [id(1), id(2)] },
+        },
+      },
+      { $group: { _id: '$courseId', amount: { $sum: '$tutorRevenueVnd' } } },
+    ]);
+    expect(result.summary.tutorRevenueVnd).toBe(90000);
+    expect(result.courses.map((item) => item.tutorRevenueVnd)).toEqual([
+      90000, 0,
+    ]);
   });
 
   it('includes every owned course status and leaves empty course metrics null', async () => {

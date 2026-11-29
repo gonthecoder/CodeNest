@@ -2,7 +2,7 @@ import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Connection } from 'mongoose';
-import { googleAuthConfigured } from '../config';
+import { googleAuthConfigured, sepayConfigured } from '../config';
 import { EmailService } from '../email/email.service';
 import { ObjectStorageService } from '../storage/object-storage.service';
 
@@ -30,11 +30,8 @@ export class HealthController {
       integrations: {
         smtp: this.email.configured,
         google: googleAuthConfigured(),
-        stripe: Boolean(
-          process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET,
-        ),
+        sepay: sepayConfigured(),
         r2: this.storage.configured,
-        gemini: Boolean(process.env.GEMINI_API_KEY),
       },
     };
   }

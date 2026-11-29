@@ -8,7 +8,7 @@
 - Global throttling is enabled; account and AI endpoints have tighter limits.
 - API DTO validation uses whitelist, transform, and `forbidNonWhitelisted`.
 - Tutor-owned learning content cannot be edited by Admin. Admin retains approval, catalogue and moderation authority plus limited Student/Tutor lifecycle controls. User management excludes Admin accounts and sensitive identity/session fields; deactivation revokes active refresh sessions.
-- Stripe price, currency and metadata are compared with server-owned payment state. Only a signed webhook can create paid access, and fulfilment is transactional/idempotent.
+- SePay Sandbox IPN uses a dedicated secret. CodeNest verifies invoice, amount, currency, and payment status against server-owned state before committing payment and paid access in one transaction. Transaction IDs prevent duplicate recognition.
 - R2 is private. Signed URLs are short-lived bearer credentials. Upload records bind owner, target, MIME and expected size; HEAD verification precedes database attachment.
 - Markdown raw HTML is ignored by the client renderer.
 - Production logs are JSON and must not include passwords, tokens, signed URLs or object credentials.

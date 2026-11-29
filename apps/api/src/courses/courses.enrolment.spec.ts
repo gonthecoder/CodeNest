@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { CoursePaymentService } from './services/course-payment.service';
-import { LearningService } from './services/courses.service';
+import { LearningService } from './services/learning.service';
 import { EnrolmentService } from './services/enrolment.service';
 
 describe('LearningService free enrolment notifications', () => {
@@ -16,7 +16,7 @@ describe('LearningService free enrolment notifications', () => {
     updateOne: jest.fn(),
     exists: jest.fn(),
   };
-  const payments = { updateOne: jest.fn() };
+  const payments = { findOneAndUpdate: jest.fn(), updateOne: jest.fn() };
   const progress = { find: jest.fn() };
   const notifications = {
     createNotification: jest.fn(),
@@ -43,6 +43,7 @@ describe('LearningService free enrolment notifications', () => {
     {} as never,
     enrolmentService,
     {} as never,
+    {} as never,
   );
   const student = {
     id: studentId.toString(),
@@ -55,11 +56,16 @@ describe('LearningService free enrolment notifications', () => {
     courses.findOne.mockResolvedValue({
       _id: courseId,
       tutorId,
-      priceCents: 0,
+      priceVnd: 0,
     });
     enrolments.updateOne.mockResolvedValue({ upsertedCount: 1 });
     enrolments.exists.mockResolvedValue(false);
-    payments.updateOne.mockResolvedValue({ upsertedCount: 1 });
+    payments.findOneAndUpdate.mockImplementation(
+      (_filter: unknown, update: { $setOnInsert: unknown }) => ({
+        orFail: () => Promise.resolve(update.$setOnInsert),
+      }),
+    );
+    payments.updateOne.mockResolvedValue({ modifiedCount: 0 });
     progress.find.mockResolvedValue([]);
     notifications.createNotification.mockResolvedValue(undefined);
   });
@@ -115,13 +121,11 @@ describe('LearningService free enrolment notifications', () => {
   });
 
   it('serves the tutor’s own course as a read-only preview', async () => {
+    const course = { _id: courseId, tutorId, status: 'draft', modules: [] };
     courses.findById.mockReturnValue({
-      populate: jest.fn().mockResolvedValue({
-        _id: courseId,
-        tutorId,
-        status: 'draft',
-        modules: [],
-      }),
+      populate: jest
+        .fn()
+        .mockResolvedValue({ ...course, toObject: () => course }),
     });
 
     await expect(
@@ -136,13 +140,11 @@ describe('LearningService free enrolment notifications', () => {
   });
 
   it('serves another tutor’s enrolled course in learning mode', async () => {
+    const course = { _id: courseId, tutorId, status: 'published', modules: [] };
     courses.findById.mockReturnValue({
-      populate: jest.fn().mockResolvedValue({
-        _id: courseId,
-        tutorId,
-        status: 'published',
-        modules: [],
-      }),
+      populate: jest
+        .fn()
+        .mockResolvedValue({ ...course, toObject: () => course }),
     });
     enrolments.exists.mockResolvedValue(true);
 
@@ -162,35 +164,32 @@ describe('LearningService free enrolment notifications', () => {
         _id: courseId,
         tutorId,
         title: 'Paid course',
-        priceCents: 2500,
-        currency: 'USD',
+        priceVnd: 100000,
+        currency: 'VND',
       });
-      jest.spyOn(paymentService as never, 'stripe' as never).mockReturnValue({
-        checkout: {
-          sessions: {
-            create: jest.fn().mockResolvedValue({
-              id: 'cs_learner',
-              url: 'https://checkout.example.test/session',
-            }),
-          },
-        },
-      } as never);
+      jest.replaceProperty(process, 'env', {
+        ...process.env,
+        SEPAY_MERCHANT_ID: 'merchant_fixture',
+        SEPAY_SECRET_KEY: 'spsk_test_fixture',
+        SEPAY_IPN_SECRET_KEY: 'ipn-fixture-secret',
+        SEPAY_CALLBACK_ORIGIN: 'https://callback.example.test',
+      });
 
       await expect(
         paymentService.checkout(courseId.toString(), { ...student, role }),
-      ).resolves.toEqual({
-        checkoutUrl: 'https://checkout.example.test/session',
+      ).resolves.toMatchObject({
+        sessionId: expect.stringMatching(/^CN-[a-f0-9]{24}$/),
       });
-      expect(payments.updateOne).toHaveBeenCalledWith(
-        { sessionId: 'cs_learner' },
-        expect.objectContaining({
+      expect(payments.findOneAndUpdate).toHaveBeenCalledWith(
+        { checkoutKey: `${studentId}:${courseId}` },
+        {
           $setOnInsert: expect.objectContaining({
             userId: studentId,
             courseId,
             status: 'pending',
           }),
-        }),
-        { upsert: true },
+        },
+        expect.objectContaining({ upsert: true }),
       );
     },
   );

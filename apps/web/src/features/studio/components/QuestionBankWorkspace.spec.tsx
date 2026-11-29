@@ -26,7 +26,21 @@ const question: BankItem = {
   source: 'seed',
 };
 
-describe('QuestionBankWorkspace pending moderation', () => {
+function renderBank(usedQuestionIds = new Set<string>()) {
+  const client = new QueryClient();
+  return render(
+    <QueryClientProvider client={client}>
+      <QuestionBankWorkspace
+        items={[question]}
+        tags={[tag]}
+        usedQuestionIds={usedQuestionIds}
+        token="token"
+      />
+    </QueryClientProvider>,
+  );
+}
+
+describe('QuestionBankWorkspace', () => {
   afterEach(() => {
     cleanup();
     vi.resetAllMocks();
@@ -39,12 +53,7 @@ describe('QuestionBankWorkspace pending moderation', () => {
         reject = fail;
       }),
     );
-    const client = new QueryClient();
-    render(
-      <QueryClientProvider client={client}>
-        <QuestionBankWorkspace items={[question]} tags={[tag]} token="token" />
-      </QueryClientProvider>,
-    );
+    renderBank();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(screen.getByRole('button', { name: 'Approving…' })).toBeDisabled();
@@ -57,5 +66,57 @@ describe('QuestionBankWorkspace pending moderation', () => {
       'Approval unavailable',
     );
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  });
+
+  it('requires an explicit answer and saves a manually entered draft', async () => {
+    vi.mocked(request).mockResolvedValueOnce({});
+    renderBank();
+    const user = userEvent.setup();
+    const options = ['useEffect', 'useState', 'useMemo', 'useRef'];
+    await user.selectOptions(screen.getByLabelText('Topic'), tag._id);
+    await user.type(screen.getByLabelText('Learning outcome'), 'Explain state');
+    await user.type(screen.getByLabelText('Question stem'), question.stem);
+    for (const [index, option] of options.entries()) {
+      await user.type(screen.getByLabelText(`Option ${index + 1}`), option);
+    }
+    await user.type(
+      screen.getByLabelText('Explanation', { selector: 'textarea' }),
+      question.explanation,
+    );
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    await user.click(save);
+    expect(request).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole('radio', { name: 'Mark option 2 correct' }),
+    );
+    await user.click(save);
+    expect(request).toHaveBeenCalledWith('/question-bank', 'token', {
+      method: 'POST',
+      body: JSON.stringify({
+        tagId: tag._id,
+        learningOutcome: 'Explain state',
+        difficulty: 'beginner',
+        stem: question.stem,
+        options,
+        answerIndex: 1,
+        explanation: question.explanation,
+      }),
+    });
+    expect(await screen.findByText(/Question saved as a draft/)).toBeVisible();
+    expect(
+      screen.getByRole('radio', { name: 'Mark option 2 correct' }),
+    ).not.toBeChecked();
+  });
+
+  it('keeps quiz questions visible while preventing changes to them', async () => {
+    renderBank(new Set([question._id]));
+    expect(screen.getByText(/Used in a quiz/)).toBeVisible();
+    const user = userEvent.setup();
+    for (const name of ['Edit', 'Approve', 'Reject']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toBeDisabled();
+      await user.click(button);
+    }
+    expect(request).not.toHaveBeenCalled();
   });
 });

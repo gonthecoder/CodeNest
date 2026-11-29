@@ -1,8 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { certificateListQueryKey } from '../certificates/certificates';
 import { LearnCoursePage } from './LearnCoursePage';
 
 const mocks = vi.hoisted(() => ({
@@ -20,6 +28,10 @@ vi.mock('../../api', () => ({
 vi.mock('../../auth', () => ({
   useAuth: () => ({
     token: 'access-token',
+    captureSession: () => {
+      const ownerId = mocks.userId;
+      return () => ownerId === mocks.userId;
+    },
     user: {
       id: mocks.userId,
       role: mocks.role,
@@ -38,8 +50,8 @@ const course = {
   summary: 'Learn TypeScript',
   description: 'Course description',
   difficulty: 'beginner',
-  priceCents: 0,
-  currency: 'USD',
+  priceVnd: 0,
+  currency: 'VND',
   tagIds: [],
   tutorId: { _id: 'tutor-1', displayName: 'Tutor', role: 'tutor' },
   modules: [
@@ -122,23 +134,26 @@ describe('LearnCoursePage progress controls', () => {
         if (
           path === '/courses/course-1/lessons/lesson-2/progress' &&
           init?.method === 'PATCH'
-        )
-          return mocks.completionFails
-            ? Promise.reject(new Error('Progress update failed.'))
-            : Promise.resolve({
-                ...initialProgress,
-                status: 'COMPLETED',
-                progressPercentage: 100,
-                completedLessonsCount: 2,
-                completedLessons: [
-                  ...initialProgress.completedLessons,
-                  {
-                    lessonId: 'lesson-2',
-                    completedAt: '2026-09-19T00:01:00.000Z',
-                  },
-                ],
+        ) {
+          if (mocks.completionFails)
+            return Promise.reject(new Error('Progress update failed.'));
+          if (init.body === JSON.stringify({ completed: false }))
+            return Promise.resolve(initialProgress);
+          return Promise.resolve({
+            ...initialProgress,
+            status: 'COMPLETED',
+            progressPercentage: 100,
+            completedLessonsCount: 2,
+            completedLessons: [
+              ...initialProgress.completedLessons,
+              {
+                lessonId: 'lesson-2',
                 completedAt: '2026-09-19T00:01:00.000Z',
-              });
+              },
+            ],
+            completedAt: '2026-09-19T00:01:00.000Z',
+          });
+        }
         return Promise.resolve(initialProgress);
       },
     );
@@ -182,15 +197,15 @@ describe('LearnCoursePage progress controls', () => {
       'Course progress unavailable.',
     );
     expect(
-      screen.queryByRole('button', { name: 'Mark as completed' }),
+      screen.queryByRole('checkbox', { name: 'Lesson completed' }),
     ).not.toBeInTheDocument();
     mocks.progressFails = false;
     await userEvent.click(
       screen.getByRole('button', { name: 'Retry learning space' }),
     );
     expect(
-      await screen.findByRole('button', {
-        name: /Mark as (completed|incomplete)/,
+      await screen.findByRole('checkbox', {
+        name: 'Lesson completed',
       }),
     ).toBeEnabled();
   });
@@ -201,7 +216,7 @@ describe('LearnCoursePage progress controls', () => {
     });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     renderPage(client);
-    await screen.findByRole('button', { name: 'Mark as completed' });
+    await screen.findByRole('checkbox', { name: 'Lesson completed' });
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({
         queryKey: ['learning-progress'],
@@ -211,34 +226,199 @@ describe('LearnCoursePage progress controls', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['tutor-analytics'] });
   });
 
-  it('marks a lesson completed and updates the course progress without reload', async () => {
+  it('checks and unchecks lesson completion without reloading', async () => {
     const user = userEvent.setup();
-    renderPage();
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const roadmapKey = ['learning-roadmap', 'student-1'];
+    const historyKey = ['learning-chat', 'student-1', 'conversation-1'];
+    const active = { active: { id: 'accepted-plan', version: 1 } };
+    const certificateKey = certificateListQueryKey('student-1');
+    const otherCertificateKey = certificateListQueryKey('student-2');
+    client.setQueryData(roadmapKey, active);
+    client.setQueryData(historyKey, { pages: [] });
+    client.setQueryData(certificateKey, []);
+    client.setQueryData(otherCertificateKey, []);
+    renderPage(client);
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Mark as completed' }),
-    );
+    const completion = await screen.findByRole('checkbox', {
+      name: 'Lesson completed',
+    });
+    expect(completion).not.toBeChecked();
+    await user.click(completion);
 
-    expect(
-      await screen.findByRole('button', { name: 'Mark as incomplete' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Lesson marked as completed.',
-    );
+    const completedToast = await screen.findByRole('status');
+    expect(completedToast).toHaveTextContent('Lesson marked as completed.');
+    expect(completion).toBeChecked();
     expect(mocks.request).toHaveBeenCalledWith(
       '/courses/course-1/lessons/lesson-2/progress',
       'access-token',
-      expect.objectContaining({ method: 'PATCH' }),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ completed: true }),
+      }),
     );
+    await waitFor(() =>
+      expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
+    );
+    expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(certificateKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(otherCertificateKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryData(roadmapKey)).toEqual(active);
+    await waitFor(() => expect(completion).toBeEnabled());
+    await user.click(completion);
+    await waitFor(() => expect(completion).toBeEnabled());
+    expect(completion).not.toBeChecked();
+    expect(completedToast).toBeVisible();
+    const toasts = await screen.findAllByRole('status');
+    expect(toasts).toHaveLength(2);
+    expect(toasts[0]).toBe(completedToast);
+    expect(toasts[1]).toHaveTextContent('Lesson marked as incompleted.');
+    expect(toasts[1]).toBeVisible();
+    await user.click(
+      within(toasts[1]).getByRole('button', {
+        name: 'Dismiss success message',
+      }),
+    );
+    expect(toasts[1]).not.toBeInTheDocument();
+    expect(completedToast).toBeVisible();
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/courses/course-1/lessons/lesson-2/progress',
+      'access-token',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ completed: false }),
+      }),
+    );
+    expect(
+      mocks.request.mock.calls.some(
+        ([path]) =>
+          path === '/me/learning-roadmap/proposals' ||
+          path === '/me/learning-chat/messages',
+      ),
+    ).toBe(false);
+  });
+
+  it('refreshes roadmap evidence only when a watch update changes canonical progress, without generating a proposal', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const roadmapKey = ['learning-roadmap', 'student-1'];
+    const historyKey = ['learning-chat', 'student-1', 'conversation-1'];
+    const active = { active: { id: 'accepted-plan', version: 1 } };
+    const certificateKey = certificateListQueryKey('student-1');
+    client.setQueryData(roadmapKey, active);
+    client.setQueryData(historyKey, { pages: [] });
+    client.setQueryData(certificateKey, []);
+    let watchResponse = initialProgress;
+    const original = mocks.request.getMockImplementation()!;
+    mocks.request.mockImplementation(
+      (path: string, token: string, init?: RequestInit) => {
+        if (path === '/courses/course-1/learn')
+          return Promise.resolve({
+            course: {
+              ...course,
+              modules: course.modules.map((module) => ({
+                ...module,
+                lessons: module.lessons.map((lesson) => ({
+                  ...lesson,
+                  hasVideo: true,
+                })),
+              })),
+            },
+            preview: false,
+          });
+        if (path.endsWith('/video-url'))
+          return Promise.resolve({
+            videoUrl: 'https://media.example.test/lesson.mp4',
+          });
+        if (
+          path === '/courses/course-1/lessons/lesson-2/progress' &&
+          init?.method === 'POST'
+        )
+          return Promise.resolve(watchResponse);
+        return original(path, token, init);
+      },
+    );
+    renderPage(client);
+    await waitFor(() => expect(document.querySelector('video')).not.toBeNull());
+    const video = document.querySelector('video')!;
+    Object.defineProperty(video, 'duration', { value: 40 });
+    video.currentTime = 30;
+    fireEvent.timeUpdate(video);
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/courses/course-1/lessons/lesson-2/progress',
+        'access-token',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            watchedSeconds: 30,
+            videoDurationSeconds: 40,
+          }),
+        },
+      ),
+    );
+    await waitFor(() =>
+      expect(client.getQueryData(['course-progress', 'course-1'])).toEqual(
+        initialProgress,
+      ),
+    );
+    expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(historyKey)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(certificateKey)?.isInvalidated).toBe(false);
+    watchResponse = {
+      ...initialProgress,
+      status: 'COMPLETED',
+      progressPercentage: 100,
+      completedLessonsCount: 2,
+      completedLessons: [
+        ...initialProgress.completedLessons,
+        { lessonId: 'lesson-2', completedAt: '2026-09-19T00:01:00.000Z' },
+      ],
+    };
+    video.currentTime = 32;
+    fireEvent.timeUpdate(video);
+    expect(
+      await screen.findByText('Lesson marked as completed.'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('checkbox', { name: 'Lesson completed' }),
+    ).toBeChecked();
+    expect(mocks.request).toHaveBeenCalledWith(
+      '/courses/course-1/lessons/lesson-2/progress',
+      'access-token',
+      {
+        method: 'POST',
+        body: JSON.stringify({ watchedSeconds: 32, videoDurationSeconds: 40 }),
+      },
+    );
+    await waitFor(() =>
+      expect(client.getQueryState(roadmapKey)?.isInvalidated).toBe(true),
+    );
+    expect(client.getQueryState(historyKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(certificateKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryData(roadmapKey)).toEqual(active);
+    expect(
+      mocks.request.mock.calls.some(
+        ([path]) =>
+          path === '/me/learning-roadmap/proposals' ||
+          path === '/me/learning-chat/messages',
+      ),
+    ).toBe(false);
   });
 
   it('rolls an optimistic completion back when the server rejects it', async () => {
     mocks.completionFails = true;
     const user = userEvent.setup();
-    renderPage();
+    const client = new QueryClient();
+    const certificateKey = certificateListQueryKey('student-1');
+    client.setQueryData(certificateKey, []);
+    renderPage(client);
 
     await user.click(
-      await screen.findByRole('button', { name: 'Mark as completed' }),
+      await screen.findByRole('checkbox', { name: 'Lesson completed' }),
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -246,9 +426,10 @@ describe('LearnCoursePage progress controls', () => {
     );
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Mark as completed' }),
-      ).toBeInTheDocument(),
+        screen.getByRole('checkbox', { name: 'Lesson completed' }),
+      ).not.toBeChecked(),
     );
+    expect(client.getQueryState(certificateKey)?.isInvalidated).toBe(false);
   });
 
   it.each([
@@ -263,7 +444,7 @@ describe('LearnCoursePage progress controls', () => {
       renderPage();
 
       await user.click(
-        await screen.findByRole('button', { name: 'Mark as completed' }),
+        await screen.findByRole('checkbox', { name: 'Lesson completed' }),
       );
 
       expect(mocks.request).toHaveBeenCalledWith(
@@ -288,7 +469,7 @@ describe('LearnCoursePage progress controls', () => {
     await user.click(screen.getByRole('button', { name: /Functions/ }));
 
     expect(
-      screen.queryByRole('button', { name: 'Mark as completed' }),
+      screen.queryByRole('checkbox', { name: 'Lesson completed' }),
     ).not.toBeInTheDocument();
     expect(
       mocks.request.mock.calls.some(([path]) => path.includes('/progress')),

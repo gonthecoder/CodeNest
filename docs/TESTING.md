@@ -63,7 +63,7 @@ Phase 7 and final verification results are recorded in [checkpoint history](REFA
 - Contracts: 16 controllers, 40 DTOs, 20 schemas, 18 registered model tokens/collections, guards/roles/routes/status/parameters/throttle/Swagger and validation metadata; real Nest HTTP serialization/error fixtures. Swagger alone is not the contract oracle.
 - Real Nest provider compilation; canonical schema identity, embedded schemas, defaults/refs/indexes and decorator definitions. The 20 ownership cases no longer depend on a compatibility barrel.
 - Course review/curriculum/progress, retained embedded IDs/media paths, upload lifecycle and cleanup/rollback failures, concurrent replacement, access/enrolment matrix across roles and course states, tutor preview isolation, completion/resume and notification failures.
-- Payment amount/currency/metadata/signature/body validation, checkout/status ownership, replay/expiry/unrelated events, conditional writes, single-session transaction and notification ordering/failures.
+- SePay checkout signing and ownership, fee snapshots, IPN key/body/amount/currency checks, return outcomes, replay, transaction rollback and deduplicated notifications.
 - Authentication/security/OAuth/email/reset/privacy/session behavior; overview aggregation across domains, missing records, score-map representations and public-field privacy.
 - Community votes/comments/answers/reports; assessment generation request/parser/errors, safe quiz payload, scoring/tagScores and submit side effects.
 - Notification dedupe/bulk emit-only-new, recipients, entity availability, avatar-signing failures, read ownership and private Socket.IO transport.
@@ -71,13 +71,46 @@ Phase 7 and final verification results are recorded in [checkpoint history](REFA
 
 Most API unit tests still instantiate services using mocked models. They are supplemented, not replaced, by Nest wiring, real HTTP fixtures, actual REST/Socket.IO smoke and real MongoDB transaction checks. They do not prove every database/provider behavior.
 
+## All real MongoDB checks at once
+
+Start the one-node replica set from the "Public course security check" section below, then run all four checks (course security, payment transaction, student reviews, tutor analytics) with one URI:
+
+```bash
+INTEGRATION_TEST_MONGODB_URI='mongodb://127.0.0.1:27117/?replicaSet=rs0' pnpm --filter @codenest/api test:integration
+```
+
+The runner derives the disposable database name each check requires, so every check's own guard still applies. It runs them in order and exits non-zero if any fails.
+
+Without Docker, a locally installed MongoDB server works too. Start a separate throwaway `mongod`, on another port than the installed service and with its own empty data folder, then initiate it once (`rs.initiate(...)` as below, or the equivalent `replSetInitiate` admin command):
+
+```bash
+mongod --replSet rs0 --port 27117 --bind_ip 127.0.0.1 --dbpath <empty-temp-folder>
+```
+
+Stop it with the `shutdown` admin command and delete the folder afterwards.
+
 ## Real MongoDB payment checks
 
 ```text
 pnpm --filter @codenest/api exec ts-node src/courses/courses.payment-transaction.integration.ts
 ```
 
-Set REFACTOR_TEST_MONGODB_URI explicitly to a loopback codenest_refactor_test_* replica-set database. This check fails when prerequisites are missing. It creates and drops its own uniquely named fixture database, disables automatic index creation and performs no migrations or index synchronization. It proves payment rollback on an actual enrolment insert failure, both writes committing before notifications, and replay retaining one enrolment with existing notification retry behavior. It uses an offline SDK-generated Stripe signature; it is not live Checkout/webhook acceptance.
+Set `REFACTOR_TEST_MONGODB_URI` to a loopback `codenest_refactor_test_*` replica-set database. The check creates and drops its own fixture database. A MongoDB validator rejects the enrolment insert to verify rollback. A second attempt verifies that both writes commit before notifications and that the fee split remains 90,000 ₫ for the tutor and 10,000 ₫ for CodeNest. Replaying the SePay IPN fixture leaves one enrolment and one persisted notification per recipient. Provider delivery is covered separately through SePay Sandbox.
+
+## Public course security check
+
+`pnpm --filter @codenest/api test:course-security` starts the real Nest app against a disposable MongoDB replica set and checks that public, profile, enrolment and learning responses never contain transcripts, storage keys or moderation fields, and that revoked courses are closed to enrolled learners.
+
+Start a one-node replica set (needs Docker), run the check, then remove it:
+
+```bash
+docker run -d --name codenest-rs -p 27117:27117 mongo:7 mongod --replSet rs0 --port 27117 --bind_ip_all
+docker exec codenest-rs mongosh --port 27117 --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27117'}]})"
+COURSE_SECURITY_TEST_MONGODB_URI='mongodb://127.0.0.1:27117/codenest_test_course_security?replicaSet=rs0' pnpm --filter @codenest/api test:course-security
+docker rm -f codenest-rs
+```
+
+The script refuses any other URI shape, creates its own random database and drops it at the end. It prints `PASS ...` on success.
 
 ## Local smoke and existing issues
 
@@ -93,9 +126,9 @@ A real partial PATCH /admin/tags/:id omitting slug/description still returns HTT
 
 - Google redirects and verified ID tokens with a real OAuth client on localhost/staging.
 - SMTP/Resend domain SPF/DKIM, verification/password-reset delivery and completion at real mailbox providers.
-- Stripe test Checkout, CLI/live webhook delivery, cancellation and replay.
+- SePay Sandbox checkout, callback outcomes and IPN delivery from SePay.
 - R2 multipart/CORS/ETag/HEAD/replacement and enrolled playback.
-- Gemini valid/malformed/outage checks and tutor evaluation.
+- Local Ollama and Qwen live evaluation for Learning Advisor and accepted-roadmap suggestions, plus the rule-based fallback check.
 - Manual UI smoke, staging acceptance, eight-participant UAT, SUS/task completion and recommendation relevance.
 
 Google, SMTP, Stripe, R2 and Gemini credentials were disabled in the isolated refactor environment. Mock/offline tests, unavailable responses and development verification links are not live provider passes. Record later live results in docs/TRACEABILITY.md. See [baseline](REFACTOR-BASELINE.md), [test discovery](REFACTOR-TEST-DISCOVERY.md) and [checkpoint history](REFACTOR-CHECKPOINTS.md) for reproducible evidence and limitations.

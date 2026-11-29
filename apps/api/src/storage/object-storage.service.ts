@@ -302,19 +302,23 @@ export class ObjectStorageService {
       courseId,
       lessonId,
     );
-    await this.storageOperation(() =>
-      this.client().send(
-        new AbortMultipartUploadCommand({
-          Bucket: this.bucket,
-          Key: upload.objectPath,
-          UploadId: upload.providerUploadId,
-        }),
-      ),
-    );
+    await this.abortMultipart(upload.objectPath, upload.providerUploadId!);
     upload.status = 'aborted';
     await upload.save();
     this.logger.warn(`media.upload.aborted kind=video uploadId=${uploadId}`);
     return { message: 'Upload aborted.' };
+  }
+
+  async abortMultipart(objectPath: string, uploadId: string) {
+    await this.storageOperation(() =>
+      this.client().send(
+        new AbortMultipartUploadCommand({
+          Bucket: this.bucket,
+          Key: objectPath,
+          UploadId: uploadId,
+        }),
+      ),
+    );
   }
 
   async delete(objectPath: string) {

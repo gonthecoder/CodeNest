@@ -1,17 +1,10 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'crypto';
-import type { Request, Response } from 'express';
-import { OAuth2Client } from 'google-auth-library';
+import type { Response } from 'express';
 import { Model, Types } from 'mongoose';
-import { QuizAttempt } from '../assessment/schemas/quiz-attempt.schema';
 import {
   AccountUnavailableException,
   EmailAlreadyExistsException,
@@ -21,14 +14,9 @@ import {
   InvalidEmailVerificationTokenException,
   InvalidPasswordResetTokenException,
   InvalidRefreshSessionException,
-  MemberProfileNotFoundException,
-  TutorProfileNotFoundException,
 } from '../common/exceptions';
-import { googleAuthConfigured } from '../config';
-import { CourseProgress } from '../courses/schemas/course-progress.schema';
-import { Course } from '../courses/schemas/course.schema';
-import { LessonProgress } from '../courses/schemas/lesson-progress.schema';
-import { Tag } from '../database/schemas/tag.schema';
+import { isDuplicateKeyError } from '../common/utils/mongo-errors';
+import { googleAuthConfigured, sepayConfigured } from '../config';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/types/notification.types';
@@ -39,67 +27,33 @@ import {
   RegisterDto,
   ResetPasswordDto,
 } from './dto/authentication.dto';
-import { AvatarConfirmDto, AvatarUploadDto } from './dto/avatar.dto';
-import { ProfileDto } from './dto/profile.dto';
+import { toPublicUser } from './public-user';
 import { RefreshSession } from './schemas/refresh-session.schema';
 import { User } from './schemas/user.schema';
-import { ProfileOverviewService } from './services/profile-overview.service';
-type GoogleErrorCode =
-  | 'oauth_cancelled'
-  | 'invalid_google_response'
-  | 'account_requires_password'
-  | 'account_unavailable'
-  | 'email_verification_required'
-  | 'email_verification_delivery_failed'
-  | 'google_unavailable';
 
-class GoogleFlowError extends Error {
-  constructor(readonly code: GoogleErrorCode) {
-    super(code);
-  }
+/** Options for the auth cookies (refresh session and Google transaction). */
+export function authCookieOptions() {
+  const production = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: production,
+    sameSite: production ? ('none' as const) : ('lax' as const),
+    path: '/auth',
+  };
 }
 
+/** Credentials, email verification, password reset and refresh sessions. */
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     @InjectModel(RefreshSession.name)
     private readonly refreshSessions: Model<RefreshSession>,
-    @InjectModel(Tag.name) private readonly tags: Model<Tag>,
-    @InjectModel(LessonProgress.name)
-    private readonly progress: Model<LessonProgress>,
-    @InjectModel(QuizAttempt.name)
-    private readonly attempts: Model<QuizAttempt>,
-    @InjectModel(Course.name) private readonly courses: Model<Course>,
     private readonly jwt: JwtService,
     private readonly storage: ObjectStorageService,
     private readonly email: EmailService,
     private readonly notifications: NotificationsService,
-    @InjectModel(CourseProgress.name)
-    private readonly courseProgress: Model<CourseProgress>,
-    private readonly profileOverviewData: ProfileOverviewService,
   ) {}
-
-  private publicUser(user: User & { _id: Types.ObjectId }) {
-    return {
-      id: user._id.toString(),
-      displayName: user.displayName,
-      email: user.email,
-      emailVerified: user.emailVerified,
-      role: user.role,
-      requestedRole: user.requestedRole,
-      tutorApproval: user.tutorApproval,
-      followedTags: user.followedTags?.map(String) || [],
-      skillLevel: user.skillLevel,
-      shortBio: user.shortBio || '',
-      institution: user.institution || '',
-      fieldOfStudy: user.fieldOfStudy || '',
-      areasOfExpertise: user.areasOfExpertise || [],
-      hasAvatar: Boolean(user.avatarPath),
-    };
-  }
 
   async register(dto: RegisterDto) {
     const existing = await this.users.exists({
@@ -118,12 +72,12 @@ export class AuthService {
         tutorApproval: dto.requestedRole === 'tutor' ? 'pending' : 'none',
       });
     } catch (error) {
-      if (this.isDuplicateKey(error)) throw new EmailAlreadyExistsException();
+      if (isDuplicateKeyError(error)) throw new EmailAlreadyExistsException();
       throw error;
     }
     const delivery = await this.sendVerificationEmail(user);
     return {
-      user: this.publicUser(user),
+      user: toPublicUser(user),
       message:
         delivery.status === 'sent'
           ? 'Check your email to verify your CodeNest account.'
@@ -171,9 +125,8 @@ export class AuthService {
     return {
       google: googleAuthConfigured(),
       smtp: this.email.configured,
-      stripe: Boolean(process.env.STRIPE_SECRET_KEY),
+      sepay: sepayConfigured(),
       r2: this.storage.configured,
-      gemini: Boolean(process.env.GEMINI_API_KEY),
     };
   }
 
@@ -307,34 +260,18 @@ export class AuthService {
   private async notifyAdminsOfTutorApplication(
     user: User & { _id: Types.ObjectId },
   ) {
-    try {
-      const adminIds = await this.notifications.activeAdminIds();
-      await this.notifications.createManyNotifications(
-        adminIds.map((recipientId) => ({
-          recipientId,
-          actorId: user._id.toString(),
-          type: NotificationType.TUTOR_APPLICATION_PENDING,
-          title: 'Review the pending tutor application',
-          entityType: 'system' as const,
-          entityId: user._id.toString(),
-          dedupeKey: `tutor-application-pending:${user._id.toString()}`,
-        })),
-      );
-    } catch {
-      this.logger.warn(
-        `notification.tutor-application.failed applicantId=${user._id.toString()}`,
-      );
-    }
-  }
-
-  private cookieOptions() {
-    const production = process.env.NODE_ENV === 'production';
-    return {
-      httpOnly: true,
-      secure: production,
-      sameSite: production ? ('none' as const) : ('lax' as const),
-      path: '/auth',
-    };
+    const adminIds = await this.notifications.activeAdminIds();
+    await this.notifications.createManyNotifications(
+      adminIds.map((recipientId) => ({
+        recipientId,
+        actorId: user._id.toString(),
+        type: NotificationType.TUTOR_APPLICATION_PENDING,
+        title: 'Review the pending tutor application',
+        entityType: 'system' as const,
+        entityId: user._id.toString(),
+        dedupeKey: `tutor-application-pending:${user._id.toString()}`,
+      })),
+    );
   }
 
   async createSession(
@@ -355,11 +292,11 @@ export class AuthService {
       'codenest_refresh',
       `${refreshSession._id.toString()}.${refreshSecret}`,
       {
-        ...this.cookieOptions(),
+        ...authCookieOptions(),
         maxAge: 1000 * 60 * 60 * 24 * 14,
       },
     );
-    return { accessToken, user: this.publicUser(user) };
+    return { accessToken, user: toPublicUser(user) };
   }
 
   async login(dto: LoginDto, response: Response) {
@@ -409,7 +346,7 @@ export class AuthService {
           { $set: { revokedAt: new Date() } },
         );
     }
-    response.clearCookie('codenest_refresh', this.cookieOptions());
+    response.clearCookie('codenest_refresh', authCookieOptions());
     return { message: 'Signed out.' };
   }
 
@@ -422,385 +359,5 @@ export class AuthService {
     const secret = value.slice(separator + 1);
     if (!Types.ObjectId.isValid(id) || secret.length < 32) return undefined;
     return { id, secret };
-  }
-
-  async profile(userId: string) {
-    const user = await this.users.findById(userId);
-    if (!user) throw new AccountUnavailableException();
-    return {
-      ...this.publicUser(user),
-      avatarUrl: await this.signedAvatarUrl(user.avatarPath),
-    };
-  }
-
-  async updateProfile(userId: string, dto: ProfileDto) {
-    if (dto.followedTagIds) {
-      const validTagCount = await this.tags.countDocuments({
-        _id: { $in: dto.followedTagIds },
-        active: true,
-      });
-      if (validTagCount !== dto.followedTagIds.length)
-        throw new BadRequestException(
-          'One or more selected tags are unavailable.',
-        );
-    }
-    const { followedTagIds, areasOfExpertise, ...fields } = dto;
-    const update: Record<string, unknown> = { ...fields };
-    if (followedTagIds) update.followedTags = followedTagIds;
-    if (areasOfExpertise)
-      update.areasOfExpertise = [
-        ...new Set(
-          areasOfExpertise
-            .map((item) => item.trim())
-            .filter((item) => item.length >= 2),
-        ),
-      ];
-    const user = await this.users.findByIdAndUpdate(userId, update, {
-      new: true,
-    });
-    if (!user) throw new AccountUnavailableException();
-    return this.profile(userId);
-  }
-
-  async profileOverview(userId: string) {
-    return this.profileOverviewData.profileOverview(userId);
-  }
-
-  async clearLearningData(
-    userId: string,
-    scope: 'progress' | 'assessments' | 'subjects' | 'all' = 'all',
-  ) {
-    if (!['progress', 'assessments', 'subjects', 'all'].includes(scope))
-      throw new BadRequestException('Choose a valid learning-data category.');
-    const tasks: Promise<unknown>[] = [];
-    if (scope === 'progress' || scope === 'all')
-      tasks.push(
-        this.progress.deleteMany({ userId }),
-        this.courseProgress.deleteMany({ userId }),
-      );
-    if (scope === 'assessments' || scope === 'all')
-      tasks.push(
-        this.attempts.deleteMany({ studentId: userId }),
-        this.notifications.clearAssessmentResults(userId),
-      );
-    if (scope === 'subjects' || scope === 'all')
-      tasks.push(this.users.findByIdAndUpdate(userId, { followedTags: [] }));
-    await Promise.all(tasks);
-    const messages = {
-      progress: 'Course progress reset. Your enrolments are unchanged.',
-      assessments: 'Assessment history cleared.',
-      subjects: 'Followed subjects cleared.',
-      all: 'Course progress, assessment history, and followed subjects cleared. Your enrolments are unchanged.',
-    };
-    return { message: messages[scope] };
-  }
-
-  private async signedAvatarUrl(path?: string) {
-    if (!path) return undefined;
-    try {
-      return (await this.storage.signedGet(path, 60 * 60)).url;
-    } catch {
-      return undefined;
-    }
-  }
-
-  async avatarUploadUrl(userId: string, dto: AvatarUploadDto) {
-    const extension =
-      dto.contentType === 'image/png'
-        ? 'png'
-        : dto.contentType === 'image/webp'
-          ? 'webp'
-          : 'jpg';
-    const safeName =
-      dto.fileName.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 48) || 'profile';
-    const objectPath = `avatars/${userId}/${Date.now()}-${safeName}.${extension}`;
-    return this.storage.createAvatarUpload({
-      ownerId: userId,
-      objectPath,
-      contentType: dto.contentType,
-      sizeBytes: dto.sizeBytes,
-    });
-  }
-
-  async confirmAvatar(userId: string, dto: AvatarConfirmDto) {
-    const upload = await this.storage.confirmAvatarUpload(dto.uploadId, userId);
-    const user = await this.users.findById(userId);
-    if (!user) throw new AccountUnavailableException();
-    const previousPath = user.avatarPath;
-    user.avatarPath = upload.objectPath;
-    try {
-      await user.save();
-    } catch (error) {
-      user.avatarPath = previousPath;
-      await this.storage
-        .delete(upload.objectPath)
-        .catch(() =>
-          this.logger.warn(
-            `media.cleanup.incomplete kind=avatar userId=${userId}`,
-          ),
-        );
-      throw error;
-    }
-    if (previousPath && previousPath !== upload.objectPath)
-      this.storage
-        .delete(previousPath)
-        .catch(() =>
-          this.logger.warn(
-            `media.cleanup.incomplete kind=avatar userId=${userId}`,
-          ),
-        );
-    return this.profile(userId);
-  }
-
-  async publicUserProfile(userId: string) {
-    if (!Types.ObjectId.isValid(userId))
-      throw new MemberProfileNotFoundException(userId);
-    const user = await this.users.findOne({
-      _id: userId,
-      deactivated: false,
-    });
-    if (!user || (user.role === 'tutor' && user.tutorApproval !== 'approved'))
-      throw new MemberProfileNotFoundException(userId);
-
-    const [courses, contributions] = await Promise.all([
-      user.role === 'tutor'
-        ? this.courses
-            .find({ tutorId: userId, status: 'published' })
-            .populate('tagIds', 'name slug description')
-            .sort({ createdAt: -1 })
-        : Promise.resolve([]),
-      this.profileOverviewData.communityContributions(userId),
-    ]);
-    return {
-      id: user._id.toString(),
-      displayName: user.displayName,
-      role: user.role,
-      tutorApproval: user.role === 'tutor' ? user.tutorApproval : undefined,
-      shortBio: user.shortBio || '',
-      institution: user.institution || '',
-      fieldOfStudy: user.fieldOfStudy || '',
-      areasOfExpertise: user.areasOfExpertise || [],
-      avatarUrl: await this.signedAvatarUrl(user.avatarPath),
-      courses,
-      contributions,
-    };
-  }
-
-  async publicTutorProfile(tutorId: string) {
-    const profile = await this.publicUserProfile(tutorId);
-    if (profile.role !== 'tutor')
-      throw new TutorProfileNotFoundException(tutorId);
-    return profile;
-  }
-
-  async googleStart(
-    response: Response,
-    requestedRole: 'student' | 'tutor' = 'student',
-  ) {
-    if (!googleAuthConfigured())
-      throw new ServiceUnavailableException(
-        'Google sign-in is not configured.',
-      );
-    const state = randomBytes(24).toString('base64url');
-    const nonce = randomBytes(24).toString('base64url');
-    const transaction = this.jwt.sign(
-      { type: 'google-oauth', state, nonce, requestedRole },
-      { expiresIn: '10m' },
-    );
-    response.cookie('codenest_google_transaction', transaction, {
-      ...this.cookieOptions(),
-      maxAge: 10 * 60 * 1000,
-    });
-    const params = new URLSearchParams({
-      client_id: process.env.GOOGLE_CLIENT_ID || '',
-      redirect_uri: process.env.GOOGLE_CALLBACK_URL || '',
-      response_type: 'code',
-      scope: 'openid email profile',
-      state,
-      nonce,
-    });
-    response.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
-  }
-
-  async googleCallback(
-    code: string | undefined,
-    state: string | undefined,
-    providerError: string | undefined,
-    request: Request,
-    response: Response,
-  ) {
-    const transactionCookie = request.cookies?.codenest_google_transaction as
-      string | undefined;
-    response.clearCookie('codenest_google_transaction', this.cookieOptions());
-
-    if (providerError)
-      return this.redirectGoogleError(
-        response,
-        providerError === 'access_denied'
-          ? 'oauth_cancelled'
-          : 'google_unavailable',
-      );
-
-    try {
-      if (!googleAuthConfigured())
-        throw new GoogleFlowError('google_unavailable');
-      if (!transactionCookie || !code || !state)
-        throw new GoogleFlowError('invalid_google_response');
-      const transaction = this.jwt.verify<{
-        type: string;
-        state: string;
-        nonce: string;
-        requestedRole: 'student' | 'tutor';
-      }>(transactionCookie);
-      if (
-        transaction.type !== 'google-oauth' ||
-        transaction.state !== state ||
-        !['student', 'tutor'].includes(transaction.requestedRole)
-      )
-        throw new GoogleFlowError('invalid_google_response');
-
-      const body = new URLSearchParams({
-        code,
-        client_id: process.env.GOOGLE_CLIENT_ID || '',
-        client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
-        redirect_uri: process.env.GOOGLE_CALLBACK_URL || '',
-        grant_type: 'authorization_code',
-      });
-      let tokenResponse: globalThis.Response;
-      try {
-        tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body,
-          signal: AbortSignal.timeout(15_000),
-        });
-      } catch {
-        throw new GoogleFlowError('google_unavailable');
-      }
-      if (!tokenResponse.ok) throw new GoogleFlowError('google_unavailable');
-      const token = (await tokenResponse.json()) as { id_token?: string };
-      if (!token.id_token) throw new GoogleFlowError('invalid_google_response');
-      const ticket = await new OAuth2Client().verifyIdToken({
-        idToken: token.id_token,
-        audience: process.env.GOOGLE_CLIENT_ID,
-      });
-      const profile = ticket.getPayload();
-      if (
-        !profile?.sub ||
-        !profile.email ||
-        !profile.email_verified ||
-        profile.nonce !== transaction.nonce
-      )
-        throw new GoogleFlowError('invalid_google_response');
-
-      const user = await this.resolveGoogleUser({
-        googleId: profile.sub,
-        email: profile.email.toLowerCase(),
-        displayName: profile.name,
-        requestedRole: transaction.requestedRole,
-      });
-      if (!user.emailVerified) {
-        const delivery = await this.sendVerificationEmail(user);
-        return this.redirectGoogleError(
-          response,
-          delivery.status === 'sent'
-            ? 'email_verification_required'
-            : 'email_verification_delivery_failed',
-        );
-      }
-      const session = await this.createSession(user, response);
-      return response.redirect(
-        `${this.webOrigin()}/auth/callback#access_token=${encodeURIComponent(session.accessToken)}`,
-      );
-    } catch (error) {
-      const code =
-        error instanceof GoogleFlowError
-          ? error.code
-          : 'invalid_google_response';
-      this.logger.warn(`auth.google.failed code=${code}`);
-      return this.redirectGoogleError(response, code);
-    }
-  }
-
-  private async resolveGoogleUser(input: {
-    googleId: string;
-    email: string;
-    displayName?: string;
-    requestedRole: 'student' | 'tutor';
-  }) {
-    const linked = await this.users.findOne({ googleId: input.googleId });
-    if (linked) return this.assertGoogleAccountAllowed(linked);
-
-    const existing = await this.users.findOne({ email: input.email });
-    if (existing) {
-      this.assertGoogleAccountAllowed(existing);
-      if (existing.googleId && existing.googleId !== input.googleId)
-        throw new GoogleFlowError('account_requires_password');
-      const linkedUser = await this.users.findOneAndUpdate(
-        { _id: existing._id, googleId: { $exists: false } },
-        { $set: { googleId: input.googleId } },
-        { new: true },
-      );
-      if (linkedUser) return linkedUser;
-      const racedUser = await this.users.findOne({
-        _id: existing._id,
-        googleId: input.googleId,
-      });
-      if (racedUser) return this.assertGoogleAccountAllowed(racedUser);
-      throw new GoogleFlowError('account_requires_password');
-    }
-
-    try {
-      return await this.users.create({
-        displayName: (input.displayName || input.email.split('@')[0]).slice(
-          0,
-          80,
-        ),
-        email: input.email,
-        googleId: input.googleId,
-        emailVerified: false,
-        role: 'student',
-        requestedRole: input.requestedRole,
-        tutorApproval: input.requestedRole === 'tutor' ? 'pending' : 'none',
-        skillLevel: 'beginner',
-      });
-    } catch (error) {
-      if (!this.isDuplicateKey(error)) throw error;
-      const racedUser = await this.users.findOne({
-        $or: [{ googleId: input.googleId }, { email: input.email }],
-      });
-      if (racedUser?.googleId === input.googleId)
-        return this.assertGoogleAccountAllowed(racedUser);
-      throw new GoogleFlowError('account_requires_password');
-    }
-  }
-
-  private assertGoogleAccountAllowed<T extends User>(user: T): T {
-    if (user.deactivated) throw new GoogleFlowError('account_unavailable');
-    if (user.role === 'admin')
-      throw new GoogleFlowError('account_requires_password');
-    return user;
-  }
-
-  private isDuplicateKey(error: unknown) {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      (error as { code?: number }).code === 11000
-    );
-  }
-
-  private webOrigin() {
-    return (process.env.WEB_ORIGIN || 'http://localhost:5173').replace(
-      /\/$/,
-      '',
-    );
-  }
-
-  private redirectGoogleError(response: Response, code: GoogleErrorCode) {
-    return response.redirect(
-      `${this.webOrigin()}/auth/callback?error=${encodeURIComponent(code)}`,
-    );
   }
 }

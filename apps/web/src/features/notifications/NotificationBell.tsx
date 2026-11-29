@@ -12,24 +12,14 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import {
-  Bell,
-  BellRing,
-  BadgeCheck,
-  BookOpen,
-  CheckCheck,
-  CircleAlert,
-  CircleHelp,
-  CircleX,
-  EyeOff,
-  MessageCircleReply,
-  Sparkles,
-} from 'lucide-react';
+import { Bell, BellRing, CheckCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { io } from 'socket.io-client';
-import { apiUrl, request } from '../../api';
+import { request } from '../../api';
+import { useSessionSocket } from '../../socket';
 import { useAuth } from '../../auth';
 import type { Notification, NotificationType } from '../../types/models';
+import { resetAssessmentQueries } from '../assessment/assessment-queries';
+import { iconFor, routeFor } from './notification-routes';
 
 type NotificationPage = {
   items: Notification[];
@@ -53,71 +43,12 @@ const labels: Record<NotificationType, (actor?: string) => string> = {
   COURSE_UPDATED: (actor) => `${actor || 'A tutor'} updated your course`,
   QUIZ_AVAILABLE: (actor) => `${actor || 'A tutor'} published a new quiz`,
   QUIZ_RESULT: () => 'Your quiz result is available',
+  SKILL_ESTIMATE_IMPROVED: () => 'Skill estimate updated',
   PAYMENT_SUCCESS: () => 'Your payment was confirmed',
   PAYMENT_FAILED: () => 'Your course checkout expired',
   AI_RECOMMENDATION: () => 'A new course recommendation is ready',
   SYSTEM: () => 'CodeNest system notification',
 };
-
-function iconFor(type: NotificationType) {
-  if (type === 'QUESTION_ANSWERED' || type === 'ANSWER_REPLIED')
-    return <MessageCircleReply size={17} aria-hidden="true" />;
-  if (type === 'COURSE_APPROVED')
-    return <BadgeCheck size={17} aria-hidden="true" />;
-  if (type === 'COURSE_REJECTED')
-    return <CircleX size={17} aria-hidden="true" />;
-  if (type === 'COURSE_HIDDEN') return <EyeOff size={17} aria-hidden="true" />;
-  if (
-    type === 'COURSE_REVIEW_PENDING' ||
-    type === 'COURSE_ENROLLED' ||
-    type === 'COURSE_PUBLISHED' ||
-    type === 'COURSE_UPDATED'
-  )
-    return <BookOpen size={17} aria-hidden="true" />;
-  if (type === 'QUIZ_AVAILABLE' || type === 'QUIZ_RESULT')
-    return <CircleHelp size={17} aria-hidden="true" />;
-  if (type === 'PAYMENT_FAILED')
-    return <CircleAlert size={17} aria-hidden="true" />;
-  return <Sparkles size={17} aria-hidden="true" />;
-}
-
-function routeFor(notification: Notification) {
-  if (!notification.isAvailable) return null;
-  if (notification.type === 'TUTOR_APPLICATION_PENDING') return '/admin';
-  if (notification.type === 'COURSE_REVIEW_PENDING')
-    return notification.entityId
-      ? `/admin?course=${notification.entityId}`
-      : '/admin';
-  if (
-    notification.type === 'QUESTION_ANSWERED' ||
-    notification.type === 'ANSWER_REPLIED'
-  )
-    return notification.entityId ? `/questions/${notification.entityId}` : null;
-  if (notification.type === 'QUIZ_AVAILABLE')
-    return notification.entityId ? `/quizzes/${notification.entityId}` : null;
-  if (notification.type === 'QUIZ_RESULT') return '/learning/assessments';
-  if (
-    notification.type === 'COURSE_APPROVED' ||
-    notification.type === 'COURSE_REJECTED' ||
-    notification.type === 'COURSE_HIDDEN'
-  )
-    return notification.entityId
-      ? `/studio?course=${notification.entityId}`
-      : '/studio';
-  if (notification.type === 'PAYMENT_SUCCESS')
-    return notification.entityId
-      ? `/courses/${notification.entityId}/learn`
-      : null;
-  if (
-    notification.type === 'COURSE_ENROLLED' ||
-    notification.type === 'COURSE_PUBLISHED' ||
-    notification.type === 'COURSE_UPDATED' ||
-    notification.type === 'PAYMENT_FAILED'
-  )
-    return notification.entityId ? `/courses/${notification.entityId}` : null;
-  if (notification.type === 'AI_RECOMMENDATION') return '/learning';
-  return null;
-}
 
 function detailFor(notification: Notification) {
   const label = notification.entityLabel || notification.title;
@@ -137,7 +68,7 @@ function NotificationAvatar({ item }: { item: Notification }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const url = item.actor?.avatarUrl;
   return url && url !== failedUrl ? (
-    <img src={url} alt="" onError={() => setFailedUrl(url)} />
+    <img src={url} alt="" loading="lazy" onError={() => setFailedUrl(url)} />
   ) : item.actor ? (
     item.actor.displayName.slice(0, 1).toUpperCase()
   ) : (
@@ -183,6 +114,7 @@ const groupOrder = ['New', 'Today', 'Yesterday', 'Earlier'];
 
 export function NotificationBell() {
   const { token, user } = useAuth();
+  const socket = useSessionSocket();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -204,17 +136,20 @@ export function NotificationBell() {
 
   const unread = useQuery({
     queryKey: ['notification-count', user?.id],
-    queryFn: () =>
-      request<{ count: number }>('/notifications/unread-count', token),
+    queryFn: ({ signal }) =>
+      request<{ count: number }>('/notifications/unread-count', token, {
+        signal,
+      }),
     enabled: Boolean(token && user),
     staleTime: 30_000,
   });
   const notifications = useInfiniteQuery({
     queryKey: ['notifications', user?.id, filter],
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam, signal }) =>
       request<NotificationPage>(
         `/notifications?filter=${filter}&page=${pageParam}&limit=20`,
         token,
+        { signal },
       ),
     initialPageParam: 1,
     getNextPageParam: (last) =>
@@ -237,21 +172,32 @@ export function NotificationBell() {
   }, [items]);
 
   useEffect(() => {
-    if (!token || !userId) return;
-    const socket = io(apiUrl(''), {
-      auth: { token },
-      transports: ['websocket', 'polling'],
-    });
-    socket.on('notification:new', () => {
+    if (!socket || !userId) return;
+    const refresh = () => {
       void refreshNotifications();
-    });
-    socket.on('connect', () => {
-      void refreshNotifications();
-    });
-    return () => {
-      socket.disconnect();
     };
-  }, [refreshNotifications, token, userId]);
+    const refreshAfterAssessment = (reason?: string) => {
+      if (reason === 'assessments-cleared') {
+        void resetAssessmentQueries(queryClient, userId);
+        return;
+      }
+      void Promise.all([
+        queryClient.cancelQueries({ queryKey: ['notifications', userId] }),
+        queryClient.cancelQueries({
+          queryKey: ['notification-count', userId],
+        }),
+      ]).then(refresh);
+    };
+    socket.on('notification:new', refresh);
+    socket.on('notifications:changed', refreshAfterAssessment);
+    socket.on('connect', refresh);
+    if (socket.connected) refresh();
+    return () => {
+      socket.off('notification:new', refresh);
+      socket.off('notifications:changed', refreshAfterAssessment);
+      socket.off('connect', refresh);
+    };
+  }, [queryClient, refreshNotifications, socket, userId]);
 
   useEffect(() => {
     if (!open) return;
@@ -418,7 +364,10 @@ export function NotificationBell() {
                       </span>
                       <span className="notification-copy">
                         <strong>
-                          {labels[item.type](item.actor?.displayName)}
+                          {item.type === 'COURSE_ENROLLED' &&
+                          item.metadata.source === 'paid'
+                            ? `${item.actor?.displayName || 'A student'} bought your course`
+                            : labels[item.type](item.actor?.displayName)}
                         </strong>
                         <span>
                           {item.isAvailable

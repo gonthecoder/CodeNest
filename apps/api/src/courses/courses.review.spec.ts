@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { LearningService } from './services/courses.service';
+import { LearningService } from './services/learning.service';
 
 describe('LearningService course review submission', () => {
   const tutorId = new Types.ObjectId();
@@ -18,6 +18,7 @@ describe('LearningService course review submission', () => {
     tags as never,
     storage as never,
     notifications as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -142,7 +143,7 @@ describe('LearningService course review submission', () => {
         summary: 'An updated course summary',
         description: 'An updated course description',
         difficulty: 'beginner',
-        priceCents: 0,
+        priceVnd: 0,
         tagIds: [tagId.toString()],
         modules: [
           {

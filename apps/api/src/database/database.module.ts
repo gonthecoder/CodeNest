@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
+  ComprehensiveAssessmentAttempt,
+  ComprehensiveAssessmentAttemptSchema,
+} from '../assessment/schemas/comprehensive-assessment-attempt.schema';
+import {
   QuestionBankItem,
   QuestionBankItemSchema,
 } from '../assessment/schemas/question-bank-item.schema';
@@ -14,6 +18,7 @@ import {
   RefreshSessionSchema,
 } from '../auth/schemas/refresh-session.schema';
 import { User, UserSchema } from '../auth/schemas/user.schema';
+import { Certificate, CertificateSchema } from '../certificates/certificate.schema';
 import { Answer, AnswerSchema } from '../community/schemas/answer.schema';
 import { Comment, CommentSchema } from '../community/schemas/comment.schema';
 import { Question, QuestionSchema } from '../community/schemas/question.schema';
@@ -46,6 +51,18 @@ import {
   MediaUploadSchema,
 } from '../storage/schemas/media-upload.schema';
 import { Tag, TagSchema } from './schemas/tag.schema';
+import {
+  CourseKnowledge,
+  CourseKnowledgeSchema,
+} from '../learning-roadmap/schemas/course-knowledge.schema';
+import {
+  LearningRoadmap,
+  LearningRoadmapSchema,
+} from '../learning-roadmap/schemas/learning-roadmap.schema';
+import {
+  LearningMessage,
+  LearningMessageSchema,
+} from '../learning-roadmap/schemas/learning-message.schema';
 
 const models = [
   { name: User.name, schema: UserSchema },
@@ -66,7 +83,12 @@ const models = [
   { name: QuestionBankItem.name, schema: QuestionBankItemSchema },
   { name: Quiz.name, schema: QuizSchema },
   { name: QuizAttempt.name, schema: QuizAttemptSchema },
+  { name: ComprehensiveAssessmentAttempt.name, schema: ComprehensiveAssessmentAttemptSchema },
+  { name: Certificate.name, schema: CertificateSchema },
   { name: Notification.name, schema: NotificationSchema },
+  { name: CourseKnowledge.name, schema: CourseKnowledgeSchema },
+  { name: LearningRoadmap.name, schema: LearningRoadmapSchema },
+  { name: LearningMessage.name, schema: LearningMessageSchema },
 ];
 
 @Module({

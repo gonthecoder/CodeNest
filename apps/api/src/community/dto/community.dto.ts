@@ -1,4 +1,3 @@
-import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   ArrayUnique,
@@ -6,15 +5,9 @@ import {
   IsIn,
   IsInt,
   IsMongoId,
-  IsOptional,
   IsString,
   Length,
-  Max,
-  MaxLength,
-  Min,
 } from 'class-validator';
-
-
 
 export class QuestionDto {
   @IsString() @Length(8, 180) title!: string;
@@ -40,12 +33,4 @@ export class VoteDto {
 
 export class ReportDto {
   @IsString() @Length(4, 500) reason!: string;
-}
-
-export class ListQuery {
-  @IsOptional() @IsString() @MaxLength(160) q?: string;
-  @IsOptional() @IsMongoId() tag?: string;
-  @IsOptional() @IsIn(['newest', 'votes', 'unanswered']) sort?:
-    'newest' | 'votes' | 'unanswered';
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) page?: number;
 }

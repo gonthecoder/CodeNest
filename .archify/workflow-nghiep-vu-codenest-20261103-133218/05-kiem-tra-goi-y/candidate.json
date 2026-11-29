@@ -1,0 +1,615 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "CodeNest · Bài kiểm tra, chấm điểm và gợi ý có dự phòng",
+    "output": ".archify/workflow-nghiep-vu-codenest-20261103-133218/05-kiem-tra-goi-y/05-kiem-tra-goi-y.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/gonthecoder/CodeNest.git",
+      "revision": "a3d511d2b6cfde248ac3f219129c961af61bcfeb",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Thao tác người dùng"
+        },
+        "backend": {
+          "label": "Xử lý nghiệp vụ"
+        },
+        "security": {
+          "label": "Điều kiện / quyền"
+        },
+        "database": {
+          "label": "Kết quả được lưu"
+        },
+        "cloud": {
+          "label": "Dịch vụ bên ngoài"
+        },
+        "external": {
+          "label": "Tác nhân"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "author",
+      "label": "Giảng viên soạn bài kiểm tra"
+    },
+    {
+      "id": "aierr",
+      "label": "AI và dữ liệu bị từ chối",
+      "variant": "exception"
+    },
+    {
+      "id": "take",
+      "label": "Người học làm bài"
+    },
+    {
+      "id": "answererr",
+      "label": "Nhánh bài làm",
+      "variant": "exception"
+    },
+    {
+      "id": "recommend",
+      "label": "Tính gợi ý khóa học"
+    },
+    {
+      "id": "explain",
+      "label": "Diễn giải có dự phòng"
+    },
+    {
+      "id": "output",
+      "label": "Gợi ý được hiển thị"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "generate",
+      "lane": "author",
+      "col": 0,
+      "type": "frontend",
+      "label": "Yêu cầu tạo câu hỏi",
+      "sublabel": "Chủ đề, mục tiêu, độ khó",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 51,
+          "end_line": 59
+        }
+      ]
+    },
+    {
+      "id": "ai",
+      "lane": "author",
+      "col": 1,
+      "type": "cloud",
+      "label": "Gemini tạo câu hỏi",
+      "sublabel": "Hệ thống kiểm tra cấu trúc",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/question-generation.service.ts",
+          "line": 24,
+          "end_line": 85
+        },
+        {
+          "path": "apps/api/src/assessment/services/question-generation.service.ts",
+          "line": 87,
+          "end_line": 97
+        }
+      ]
+    },
+    {
+      "id": "draft",
+      "lane": "author",
+      "col": 2,
+      "type": "database",
+      "label": "Lưu câu hỏi nháp",
+      "sublabel": "Thuộc giảng viên yêu cầu",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 59,
+          "end_line": 89
+        }
+      ]
+    },
+    {
+      "id": "approve",
+      "lane": "author",
+      "col": 3,
+      "type": "security",
+      "label": "Giảng viên duyệt câu hỏi",
+      "sublabel": "Chỉ nội dung mình sở hữu",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 43,
+          "end_line": 49
+        },
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 91,
+          "end_line": 94
+        }
+      ]
+    },
+    {
+      "id": "publish",
+      "lane": "author",
+      "col": 4,
+      "type": "backend",
+      "label": "Công khai bài kiểm tra",
+      "sublabel": "Câu hỏi đã duyệt, chủ đề hợp lệ",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 97,
+          "end_line": 134
+        }
+      ]
+    },
+    {
+      "id": "aifail",
+      "lane": "aierr",
+      "col": 1,
+      "type": "security",
+      "label": "Không có câu hỏi mới",
+      "sublabel": "AI lỗi / chưa cấu hình / sai dữ liệu",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/question-generation.service.ts",
+          "line": 19,
+          "end_line": 28
+        },
+        {
+          "path": "apps/api/src/assessment/services/question-generation.service.ts",
+          "line": 65,
+          "end_line": 96
+        }
+      ],
+      "width": 188
+    },
+    {
+      "id": "reject",
+      "lane": "aierr",
+      "col": 3,
+      "type": "security",
+      "label": "Loại hoặc sửa câu hỏi",
+      "sublabel": "Sửa đưa câu hỏi về bản nháp",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 80,
+          "end_line": 94
+        }
+      ]
+    },
+    {
+      "id": "badquiz",
+      "lane": "aierr",
+      "col": 4,
+      "type": "security",
+      "label": "Không xuất bản",
+      "sublabel": "Thiếu dữ liệu / sai chủ sở hữu",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 97,
+          "end_line": 129
+        }
+      ]
+    },
+    {
+      "id": "take",
+      "lane": "take",
+      "col": 0,
+      "type": "frontend",
+      "label": "Chọn bài công khai",
+      "sublabel": "Yêu cầu đăng nhập để làm",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/controllers/assessment.controller.ts",
+          "line": 60,
+          "end_line": 84
+        },
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 158,
+          "end_line": 184
+        }
+      ]
+    },
+    {
+      "id": "load",
+      "lane": "take",
+      "col": 1,
+      "type": "backend",
+      "label": "Nạp câu hỏi đã duyệt",
+      "sublabel": "Chưa gửi đáp án đúng",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 158,
+          "end_line": 184
+        }
+      ]
+    },
+    {
+      "id": "submit",
+      "lane": "take",
+      "col": 2,
+      "type": "frontend",
+      "label": "Nộp bài",
+      "sublabel": "Một lựa chọn mỗi câu",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 187,
+          "end_line": 220
+        }
+      ],
+      "width": 116
+    },
+    {
+      "id": "score",
+      "lane": "take",
+      "col": 3,
+      "type": "database",
+      "label": "Chấm điểm và lưu lượt",
+      "sublabel": "Điểm tổng, điểm theo chủ đề",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 221,
+          "end_line": 247
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "lane": "take",
+      "col": 4,
+      "type": "frontend",
+      "label": "Trả kết quả và phản hồi",
+      "sublabel": "Giải thích và đáp án từng câu",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 248,
+          "end_line": 268
+        }
+      ]
+    },
+    {
+      "id": "unavailable",
+      "lane": "answererr",
+      "col": 1,
+      "type": "security",
+      "label": "Bài không khả dụng",
+      "sublabel": "Không công khai / hết câu đã duyệt",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 158,
+          "end_line": 172
+        }
+      ]
+    },
+    {
+      "id": "invalidanswers",
+      "lane": "answererr",
+      "col": 2,
+      "type": "security",
+      "label": "Yêu cầu sửa bài nộp",
+      "sublabel": "Thiếu / trùng câu / lựa chọn sai",
+      "sources": [
+        {
+          "path": "apps/api/src/assessment/services/assessment.service.ts",
+          "line": 201,
+          "end_line": 220
+        }
+      ]
+    },
+    {
+      "id": "inputs",
+      "lane": "recommend",
+      "col": 3,
+      "type": "backend",
+      "label": "Đọc dữ liệu học tập",
+      "sublabel": "Chủ đề, trình độ, bài làm, tương tác",
+      "sources": [
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 97,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "rank",
+      "lane": "recommend",
+      "col": 4,
+      "type": "backend",
+      "label": "Xếp hạng theo công thức",
+      "sublabel": "Lấy tối đa ba khóa phù hợp",
+      "sources": [
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 132,
+          "end_line": 170
+        },
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 185,
+          "end_line": 202
+        },
+        {
+          "path": "apps/api/src/recommendations/recommendation.logic.ts",
+          "line": 13,
+          "end_line": 20
+        }
+      ]
+    },
+    {
+      "id": "aiexplain",
+      "lane": "explain",
+      "col": 4,
+      "type": "cloud",
+      "label": "Gemini diễn giải",
+      "sublabel": "Không thay đổi điểm xếp hạng",
+      "sources": [
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 64,
+          "end_line": 94
+        }
+      ]
+    },
+    {
+      "id": "fallback",
+      "lane": "explain",
+      "col": 3,
+      "type": "backend",
+      "label": "Giải thích cố định",
+      "sublabel": "Không phụ thuộc Gemini",
+      "sources": [
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 53,
+          "end_line": 61
+        },
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 69,
+          "end_line": 94
+        }
+      ]
+    },
+    {
+      "id": "suggest",
+      "lane": "output",
+      "col": 4,
+      "type": "frontend",
+      "label": "Hiển thị gợi ý",
+      "sublabel": "Có điểm và bằng chứng",
+      "sources": [
+        {
+          "path": "apps/api/src/recommendations/recommendation.service.ts",
+          "line": 200,
+          "end_line": 229
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "generate-ai",
+      "from": "generate",
+      "to": "ai",
+      "role": "main",
+      "label": "Hợp lệ",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ai-draft",
+      "from": "ai",
+      "to": "draft",
+      "role": "main",
+      "label": "Phản hồi hợp lệ",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ai-aifail",
+      "from": "ai",
+      "to": "aifail",
+      "role": "error",
+      "label": "Thiếu cấu hình / lỗi",
+      "variant": "security"
+    },
+    {
+      "id": "draft-approve",
+      "from": "draft",
+      "to": "approve",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "approve-publish",
+      "from": "approve",
+      "to": "publish",
+      "role": "main",
+      "label": "Câu hỏi được duyệt",
+      "variant": "emphasis"
+    },
+    {
+      "id": "approve-reject",
+      "from": "approve",
+      "to": "reject",
+      "role": "branch",
+      "label": "Không đạt / cần sửa"
+    },
+    {
+      "id": "reject-draft",
+      "from": "reject",
+      "to": "draft",
+      "role": "return",
+      "label": "Sửa câu hỏi của mình"
+    },
+    {
+      "id": "publish-badquiz",
+      "from": "publish",
+      "to": "badquiz",
+      "role": "error",
+      "label": "Dữ liệu không hợp lệ",
+      "variant": "security"
+    },
+    {
+      "id": "take-load",
+      "from": "take",
+      "to": "load",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "load-submit",
+      "from": "load",
+      "to": "submit",
+      "role": "main",
+      "label": "Còn câu hỏi được duyệt",
+      "variant": "emphasis"
+    },
+    {
+      "id": "load-unavailable",
+      "from": "load",
+      "to": "unavailable",
+      "role": "error",
+      "label": "Không khả dụng",
+      "variant": "security"
+    },
+    {
+      "id": "submit-score",
+      "from": "submit",
+      "to": "score",
+      "role": "main",
+      "label": "Bài nộp hợp lệ",
+      "variant": "emphasis"
+    },
+    {
+      "id": "submit-invalidanswers",
+      "from": "submit",
+      "to": "invalidanswers",
+      "role": "error",
+      "label": "Bài nộp lỗi",
+      "variant": "security"
+    },
+    {
+      "id": "invalidanswers-submit",
+      "from": "invalidanswers",
+      "to": "submit",
+      "role": "return",
+      "label": "Sửa rồi nộp lại"
+    },
+    {
+      "id": "score-result",
+      "from": "score",
+      "to": "result",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "result-inputs",
+      "from": "result",
+      "to": "inputs",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "inputs-rank",
+      "from": "inputs",
+      "to": "rank",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "rank-aiexplain",
+      "from": "rank",
+      "to": "aiexplain",
+      "role": "branch",
+      "label": "Có cấu hình AI"
+    },
+    {
+      "id": "rank-fallback",
+      "from": "rank",
+      "to": "fallback",
+      "role": "branch",
+      "label": "Không dùng AI"
+    },
+    {
+      "id": "aiexplain-fallback",
+      "from": "aiexplain",
+      "to": "fallback",
+      "role": "branch",
+      "label": "Lỗi / sai diễn giải"
+    },
+    {
+      "id": "aiexplain-suggest",
+      "from": "aiexplain",
+      "to": "suggest",
+      "role": "main",
+      "label": "Diễn giải hợp lệ",
+      "variant": "emphasis"
+    },
+    {
+      "id": "fallback-suggest",
+      "from": "fallback",
+      "to": "suggest",
+      "role": "main",
+      "variant": "emphasis"
+    }
+  ],
+  "mainPath": [
+    "take",
+    "load",
+    "submit",
+    "score",
+    "result"
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "AI cần người duyệt",
+      "items": [
+        "Giảng viên duyệt câu hỏi của mình; quản trị không phải người duyệt câu hỏi trong luồng này. Chỉnh câu hỏi đưa về bản nháp, cần duyệt lại trước khi dùng.",
+        "AI lỗi không tự sinh câu hỏi thay thế. Câu hỏi đã duyệt có sẵn vẫn có thể được chọn để tạo bài kiểm tra."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Gợi ý không quyết định quyền học",
+      "items": [
+        "Công thức: khoảng trống kiến thức 45%, khớp chủ đề 30%, khớp trình độ 15%, tương tác 10%. Chỉ chọn khóa công khai, chưa ghi danh và không do chính người học sở hữu.",
+        "Gemini chỉ diễn giải; không xếp hạng thay công thức và không chấm bài. Không có ứng viên phù hợp thì trả danh sách gợi ý rỗng.",
+        "Bài kiểm tra không bắt buộc mua khóa hoặc hoàn tất bài học. Lượt bài làm và thông báo kết quả được lưu trước khi tính gợi ý."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Những nhánh đã được ghi nhận",
+      "items": [
+        "Thiếu cấu hình, mạng lỗi, AI trả cấu trúc sai; câu hỏi chưa duyệt hoặc sai sở hữu; bài công khai không còn câu hợp lệ; bài nộp thiếu, trùng hoặc sai lựa chọn; diễn giải AI phải dùng dự phòng."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Cách đọc và phạm vi",
+      "items": [
+        "Mũi tên xanh lá: luồng chính. Mũi tên xám: nhánh có điều kiện hoặc quay lại. Đường đỏ: điều kiện bị từ chối; đường tím: thông báo/sự kiện bất đồng bộ.",
+        "Các mũi tên có điều kiện không tự chạy: người dùng hoặc quản trị viên phải thực hiện thao tác tương ứng. Sơ đồ mô tả nghiệp vụ từ mã nguồn tại commit a3d511d, chưa xác nhận trạng thái triển khai.",
+        "Nội dung nghiệp vụ bằng tiếng Việt. Các điều khiển cố định của trình xem Archify vẫn dùng tiếng Anh."
+      ]
+    }
+  ]
+}

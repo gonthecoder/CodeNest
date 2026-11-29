@@ -8,7 +8,6 @@ import { GlobalExceptionFilter } from './common/filters/global-exception.filter'
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
-    rawBody: true,
     logger: new ConsoleLogger({ json: process.env.NODE_ENV === 'production' }),
   });
   const origin = process.env.WEB_ORIGIN || 'http://localhost:5173';

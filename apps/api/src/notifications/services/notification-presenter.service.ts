@@ -15,6 +15,18 @@ const TUTOR_COURSE_DECISION_TYPES = new Set<NotificationType>([
   NotificationType.COURSE_HIDDEN,
 ]);
 
+const LOADABLE_TYPES = ['question', 'course', 'quiz'] as const;
+// Entities without a row to look up: always shown as available.
+const ALWAYS_AVAILABLE = new Set(['system', 'payment', 'recommendation']);
+
+type LinkedEntity = { _id: Types.ObjectId; title: string; status?: string };
+
+/** Which course state each kind of course notification still makes sense for. */
+const courseIsAvailable = (type: NotificationType, status?: string) =>
+  type === NotificationType.COURSE_REVIEW_PENDING
+    ? status === 'pending_review'
+    : TUTOR_COURSE_DECISION_TYPES.has(type) || status === 'published';
+
 type ActorSummary = {
   id: string;
   displayName: string;
@@ -84,88 +96,64 @@ export class NotificationPresenterService {
   }
 
   private async entityDetails(records: StoredNotification[]) {
-    const available = new Set(
-      records
-        .filter((item) => !item.entityId || item.entityType === 'system')
-        .map((item) => item._id.toString()),
+    const pending = LOADABLE_TYPES.map((type) =>
+      records.filter((item) => item.entityType === type && item.entityId),
     );
-    const questionItems = records.filter(
-      (item) => item.entityType === 'question' && item.entityId,
+    const loaded = await Promise.all(
+      LOADABLE_TYPES.map((type, index) =>
+        this.loadEntities(
+          type,
+          pending[index].map((item) => item.entityId as Types.ObjectId),
+        ),
+      ),
     );
-    const courseItems = records.filter(
-      (item) => item.entityType === 'course' && item.entityId,
+    const entities = new Map(
+      LOADABLE_TYPES.map((type, index) => [
+        type as string,
+        new Map(loaded[index].map((item) => [item._id.toString(), item])),
+      ]),
     );
-    const quizItems = records.filter(
-      (item) => item.entityType === 'quiz' && item.entityId,
-    );
-    const [questions, courses, quizzes] = await Promise.all([
-      questionItems.length
-        ? this.questions
-            .find({
-              _id: { $in: questionItems.map((item) => item.entityId) },
-              status: 'visible',
-            })
-            .select('_id title')
-            .lean<{ _id: Types.ObjectId; title: string }[]>()
-        : [],
-      courseItems.length
-        ? this.courses
-            .find({
-              _id: { $in: courseItems.map((item) => item.entityId) },
-            })
-            .select('_id title status')
-            .lean<{ _id: Types.ObjectId; title: string; status: string }[]>()
-        : [],
-      quizItems.length
-        ? this.quizzes
-            .find({
-              _id: { $in: quizItems.map((item) => item.entityId) },
-              published: true,
-            })
-            .select('_id title')
-            .lean<{ _id: Types.ObjectId; title: string }[]>()
-        : [],
-    ]);
-    const courseMap = new Map(
-      courses.map((item) => [item._id.toString(), item]),
-    );
-    const entitiesByType = new Map([
-      [
-        'question',
-        new Map(questions.map((item) => [item._id.toString(), item.title])),
-      ],
-      [
-        'course',
-        new Map(courses.map((item) => [item._id.toString(), item.title])),
-      ],
-      [
-        'quiz',
-        new Map(quizzes.map((item) => [item._id.toString(), item.title])),
-      ],
-    ]);
+    const available = new Set<string>();
     const labels = new Map<string, string>();
-    for (const item of [...questionItems, ...courseItems, ...quizItems])
-      if (item.entityId) {
-        const label = entitiesByType
-          .get(item.entityType)
-          ?.get(item.entityId.toString());
-        if (!label) continue;
-        const course =
-          item.entityType === 'course'
-            ? courseMap.get(item.entityId.toString())
-            : undefined;
-        const courseIsAvailable =
-          item.type === NotificationType.COURSE_REVIEW_PENDING
-            ? course?.status === 'pending_review'
-            : TUTOR_COURSE_DECISION_TYPES.has(item.type)
-              ? Boolean(course)
-              : course?.status === 'published';
-        if (!course || courseIsAvailable) available.add(item._id.toString());
-        labels.set(item._id.toString(), label);
+    for (const item of records) {
+      const id = item._id.toString();
+      if (!item.entityId || ALWAYS_AVAILABLE.has(item.entityType)) {
+        available.add(id);
+        continue;
       }
-    for (const item of records)
-      if (item.entityType === 'payment' || item.entityType === 'recommendation')
-        available.add(item._id.toString());
+      const entity = entities
+        .get(item.entityType)
+        ?.get(item.entityId.toString());
+      if (!entity) continue;
+      labels.set(id, entity.title);
+      if (
+        item.entityType !== 'course' ||
+        courseIsAvailable(item.type, entity.status)
+      )
+        available.add(id);
+    }
     return { available, labels };
+  }
+
+  /** Only the entities a notification may still link to; an empty id list sends no query. */
+  private loadEntities(
+    type: (typeof LOADABLE_TYPES)[number],
+    ids: Types.ObjectId[],
+  ): Promise<LinkedEntity[]> {
+    if (!ids.length) return Promise.resolve([]);
+    if (type === 'question')
+      return this.questions
+        .find({ _id: { $in: ids }, status: 'visible' })
+        .select('_id title')
+        .lean<LinkedEntity[]>();
+    if (type === 'course')
+      return this.courses
+        .find({ _id: { $in: ids } })
+        .select('_id title status')
+        .lean<LinkedEntity[]>();
+    return this.quizzes
+      .find({ _id: { $in: ids }, published: true })
+      .select('_id title')
+      .lean<LinkedEntity[]>();
   }
 }

@@ -12,6 +12,9 @@ export class LessonProgress {
   @Prop({ min: 0, default: 0 }) watchedSeconds!: number;
   @Prop({ default: false }) completed!: boolean;
   @Prop() completedAt?: Date;
+  // Set by `timestamps: true`; declared for typing only, not as schema paths.
+  createdAt!: Date;
+  updatedAt!: Date;
 }
 
 export const LessonProgressSchema =

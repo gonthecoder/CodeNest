@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  Header,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -19,15 +21,12 @@ import {
   Roles,
   RolesGuard,
 } from '../../common';
-import {
-  AttemptDto,
-  GenerateDto,
-  QuestionEditDto,
-  QuizDto,
-} from '../dto/assessment.dto';
+import { AttemptDto } from '../dto/attempt.dto';
+import { QuestionCreateDto, QuestionEditDto } from '../dto/question.dto';
+import { QuizDto } from '../dto/quiz.dto';
 import { AssessmentService } from '../services/assessment.service';
 import { AssessmentAnalyticsService } from '../services/assessment-analytics.service';
-import { AssessmentHistoryQueryDto } from '../dto/assessment-history.dto';
+import { AssessmentHistoryQueryDto } from '../dto/assessment-history-query.dto';
 
 @ApiTags('assessment')
 @Controller()
@@ -50,6 +49,13 @@ export class AssessmentController {
   @Get('me/assessment-performance')
   performance(@CurrentUser() user: AuthUser) {
     return this.analytics.performance(user.id);
+  }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get('me/skill-estimates')
+  @Header('Cache-Control', 'private, no-store')
+  skillEstimates(@CurrentUser() user: AuthUser) {
+    return this.analytics.skillEstimates(user.id);
   }
   @Get('quizzes') quizzes() {
     return this.assessment.listQuizzes();
@@ -80,9 +86,12 @@ export class AssessmentController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('tutor')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @Post('question-bank/generate')
-  generate(@CurrentUser() user: AuthUser, @Body() dto: GenerateDto) {
-    return this.assessment.generate(user, dto);
+  @Post('question-bank')
+  createQuestion(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: QuestionCreateDto,
+  ) {
+    return this.assessment.createQuestion(user, dto);
   }
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -116,5 +125,23 @@ export class AssessmentController {
   @Post('quizzes')
   create(@CurrentUser() user: AuthUser, @Body() dto: QuizDto) {
     return this.assessment.createQuiz(user, dto);
+  }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('tutor')
+  @Get('me/tutor-quizzes')
+  tutorQuizzes(@CurrentUser() user: AuthUser) {
+    return this.assessment.listTutorQuizzes(user);
+  }
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('tutor')
+  @Post('quizzes/:id/archive')
+  @HttpCode(200)
+  archiveQuiz(
+    @Param('id', ParseMongoIdPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.assessment.archiveQuiz(id, user);
   }
 }

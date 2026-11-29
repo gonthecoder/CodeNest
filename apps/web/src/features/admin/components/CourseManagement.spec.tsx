@@ -21,8 +21,10 @@ const course = {
   summary: 'Build reliable interfaces with accessible React patterns.',
   description: 'A detailed course description for an administrator to review.',
   difficulty: 'intermediate',
-  priceCents: 0,
-  currency: 'USD',
+  priceVnd: 100000,
+  currency: 'VND',
+  platformFeePercent: 10,
+  platformFeeVnd: 10000,
   status: 'pending_review',
   submittedAt: '2026-09-12T00:00:00.000Z',
   tutorId: {
@@ -58,6 +60,7 @@ const course = {
 
 const response = {
   items: [course],
+  totalPlatformFeeVnd: 25000,
   pagination: { page: 1, limit: 8, total: 1, totalPages: 1 },
 };
 
@@ -71,6 +74,18 @@ function renderManagement(initialEntry = '/admin') {
         <CourseManagement token="admin-token" />
       </QueryClientProvider>
     </MemoryRouter>,
+  );
+}
+
+function listCourse(overrides: Record<string, unknown>) {
+  const next = { ...course, ...overrides };
+  mocks.request.mockImplementation(
+    (path: string, _token: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') return Promise.resolve(next);
+      if (path.startsWith('/admin/courses?'))
+        return Promise.resolve({ ...response, items: [next] });
+      return Promise.reject(new Error('Unexpected request'));
+    },
   );
 }
 
@@ -98,6 +113,37 @@ describe('CourseManagement', () => {
   });
 
   afterEach(cleanup);
+
+  it('shows total and per-course fees and sends an explicit rate update', async () => {
+    renderManagement();
+    const user = userEvent.setup();
+    expect(
+      await screen.findByRole('region', { name: 'Total platform fees' }),
+    ).toHaveTextContent(/25\.000\s₫/);
+    const course = within(screen.getByRole('article'));
+    expect(course.getByText('Course price').parentElement).toHaveTextContent(
+      /100\.000\s₫/,
+    );
+    expect(
+      course.getByText('Platform fee rate').parentElement,
+    ).toHaveTextContent('10%');
+    expect(course.getByText('Fees collected').parentElement).toHaveTextContent(
+      /10\.000\s₫/,
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit platform fee' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const fee = dialog.getByRole('combobox', { name: 'Platform fee' });
+    expect(fee).toHaveValue('10');
+    await user.selectOptions(fee, '5');
+    await user.click(dialog.getByRole('button', { name: 'Save fee' }));
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/admin/courses/course-1/platform-fee',
+        'admin-token',
+        { method: 'PATCH', body: JSON.stringify({ platformFeePercent: 5 }) },
+      ),
+    );
+  });
 
   it('loads the pending queue and approves a submitted course', async () => {
     renderManagement();
@@ -176,5 +222,85 @@ describe('CourseManagement', () => {
       'Needs a complete transcript',
     );
     expect(dialog.getByRole('button', { name: 'Reject course' })).toBeEnabled();
+  });
+
+  it.each([
+    { ticked: false, revokeAccess: false },
+    { ticked: true, revokeAccess: true },
+  ])(
+    'hides a published course with revokeAccess=$revokeAccess',
+    async ({ ticked, revokeAccess }) => {
+      listCourse({ status: 'published' });
+      renderManagement();
+      const user = userEvent.setup();
+      await screen.findByText('Accessible React');
+      await user.click(screen.getByRole('button', { name: 'Hide course' }));
+      const dialog = within(screen.getByRole('dialog'));
+      if (ticked)
+        await user.click(
+          dialog.getByRole('checkbox', { name: /end access for learners/i }),
+        );
+      await user.type(
+        dialog.getByRole('textbox', { name: 'Reason' }),
+        'Policy issue',
+      );
+      await user.click(dialog.getByRole('button', { name: 'Hide course' }));
+
+      await waitFor(() =>
+        expect(mocks.request).toHaveBeenCalledWith(
+          '/admin/courses/course-1',
+          'admin-token',
+          expect.objectContaining({
+            body: JSON.stringify({
+              action: 'hide',
+              note: 'Policy issue',
+              revokeAccess,
+            }),
+          }),
+        ),
+      );
+    },
+  );
+
+  it('revokes learner access for an already hidden course', async () => {
+    listCourse({ status: 'hidden' });
+    renderManagement();
+    const user = userEvent.setup();
+    await screen.findByText('Accessible React');
+    await user.click(
+      screen.getByRole('button', { name: 'Revoke learner access' }),
+    );
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
+    await user.type(
+      dialog.getByRole('textbox', { name: 'Reason' }),
+      'Confirmed violation',
+    );
+    await user.click(dialog.getByRole('button', { name: 'Revoke access' }));
+
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith(
+        '/admin/courses/course-1',
+        'admin-token',
+        expect.objectContaining({
+          body: JSON.stringify({
+            action: 'hide',
+            note: 'Confirmed violation',
+            revokeAccess: true,
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('labels a course whose learner access is revoked and offers no second revoke', async () => {
+    listCourse({ status: 'hidden', accessRevoked: true });
+    renderManagement();
+    await screen.findByText('Accessible React');
+
+    expect(screen.getByText('Learner access revoked')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Revoke learner access' }),
+    ).not.toBeInTheDocument();
   });
 });

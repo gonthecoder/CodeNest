@@ -1,0 +1,449 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "CodeNest · Cấp quyền giảng viên và vòng duyệt khóa học",
+    "output": ".archify/workflow-nghiep-vu-codenest-20261103-133218/04-giang-vien-duyet-khoa/04-giang-vien-duyet-khoa.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/gonthecoder/CodeNest.git",
+      "revision": "a3d511d2b6cfde248ac3f219129c961af61bcfeb",
+      "link_mode": "local-only"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Thao tác người dùng"
+        },
+        "backend": {
+          "label": "Xử lý nghiệp vụ"
+        },
+        "security": {
+          "label": "Điều kiện / quyền"
+        },
+        "database": {
+          "label": "Kết quả được lưu"
+        },
+        "cloud": {
+          "label": "Dịch vụ bên ngoài"
+        },
+        "external": {
+          "label": "Tác nhân"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "role",
+      "label": "Cấp quyền giảng viên"
+    },
+    {
+      "id": "roleerr",
+      "label": "Quyết định quyền giảng viên",
+      "variant": "exception"
+    },
+    {
+      "id": "author",
+      "label": "Soạn và gửi khóa học"
+    },
+    {
+      "id": "moderate",
+      "label": "Quản trị xét khóa học"
+    },
+    {
+      "id": "revision",
+      "label": "Từ chối, chỉnh sửa và ẩn",
+      "variant": "exception"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "apply",
+      "lane": "role",
+      "col": 0,
+      "type": "frontend",
+      "label": "Xin làm giảng viên",
+      "sublabel": "Tài khoản đã xác minh",
+      "sources": [
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 104,
+          "end_line": 124
+        },
+        {
+          "path": "apps/api/src/auth/auth.service.ts",
+          "line": 211,
+          "end_line": 215
+        }
+      ]
+    },
+    {
+      "id": "reviewrole",
+      "lane": "role",
+      "col": 1,
+      "type": "security",
+      "label": "Quản trị xét hồ sơ",
+      "sublabel": "Tài khoản phải đang hoạt động",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/services/admin-users.service.ts",
+          "line": 24,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "studio",
+      "lane": "role",
+      "col": 2,
+      "type": "frontend",
+      "label": "Được quyền giảng viên",
+      "sublabel": "Vào khu vực soạn nội dung",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/services/admin-users.service.ts",
+          "line": 41,
+          "end_line": 44
+        },
+        {
+          "path": "apps/api/src/courses/controllers/learning.controller.ts",
+          "line": 68,
+          "end_line": 89
+        }
+      ]
+    },
+    {
+      "id": "student",
+      "lane": "roleerr",
+      "col": 1,
+      "type": "database",
+      "label": "Giữ quyền người học",
+      "sublabel": "Hồ sơ bị từ chối",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/services/admin-users.service.ts",
+          "line": 41,
+          "end_line": 44
+        }
+      ]
+    },
+    {
+      "id": "locked",
+      "lane": "roleerr",
+      "col": 0,
+      "type": "security",
+      "label": "Chưa xét hồ sơ",
+      "sublabel": "Tài khoản đang bị khóa",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/services/admin-users.service.ts",
+          "line": 35,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "draft",
+      "lane": "author",
+      "col": 2,
+      "type": "frontend",
+      "label": "Soạn bản nháp",
+      "sublabel": "Chủ đề, mô-đun, bài học, video",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 78,
+          "end_line": 94
+        }
+      ]
+    },
+    {
+      "id": "submit",
+      "lane": "author",
+      "col": 3,
+      "type": "security",
+      "label": "Gửi yêu cầu duyệt",
+      "sublabel": "Kiểm tra sở hữu và có bài học",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 183,
+          "end_line": 206
+        }
+      ]
+    },
+    {
+      "id": "pending",
+      "lane": "author",
+      "col": 4,
+      "type": "database",
+      "label": "Chờ quản trị duyệt",
+      "sublabel": "Lưu yêu cầu, thông báo quản trị",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 201,
+          "end_line": 234
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "lane": "moderate",
+      "col": 4,
+      "type": "security",
+      "label": "Quản trị quyết định",
+      "sublabel": "Chỉ khóa đang chờ duyệt",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 70,
+          "end_line": 98
+        },
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 121,
+          "end_line": 133
+        }
+      ]
+    },
+    {
+      "id": "published",
+      "lane": "moderate",
+      "col": 5,
+      "type": "database",
+      "label": "Công khai khóa học",
+      "sublabel": "Hiển thị và nhận ghi danh",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 86,
+          "end_line": 98
+        },
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 41,
+          "end_line": 67
+        }
+      ]
+    },
+    {
+      "id": "invalid",
+      "lane": "revision",
+      "col": 3,
+      "type": "security",
+      "label": "Không gửi được",
+      "sublabel": "Không sở hữu / chưa có bài học",
+      "sources": [
+        {
+          "path": "apps/api/src/courses/services/courses.service.ts",
+          "line": 183,
+          "end_line": 190
+        }
+      ]
+    },
+    {
+      "id": "rejected",
+      "lane": "revision",
+      "col": 4,
+      "type": "database",
+      "label": "Từ chối kèm lý do",
+      "sublabel": "Giảng viên sửa rồi gửi lại",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 80,
+          "end_line": 98
+        }
+      ]
+    },
+    {
+      "id": "hidden",
+      "lane": "revision",
+      "col": 5,
+      "type": "database",
+      "label": "Ẩn khóa kèm lý do",
+      "sublabel": "Chỉ khóa đang công khai",
+      "sources": [
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 80,
+          "end_line": 98
+        },
+        {
+          "path": "apps/api/src/admin/admin-courses.service.ts",
+          "line": 124,
+          "end_line": 125
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "apply-reviewrole",
+      "from": "apply",
+      "to": "reviewrole",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "reviewrole-studio",
+      "from": "reviewrole",
+      "to": "studio",
+      "role": "main",
+      "label": "Được duyệt",
+      "variant": "emphasis"
+    },
+    {
+      "id": "reviewrole-student",
+      "from": "reviewrole",
+      "to": "student",
+      "role": "error",
+      "label": "Bị từ chối",
+      "variant": "security"
+    },
+    {
+      "id": "reviewrole-locked",
+      "from": "reviewrole",
+      "to": "locked",
+      "role": "error",
+      "label": "Tài khoản bị khóa",
+      "variant": "security"
+    },
+    {
+      "id": "studio-draft",
+      "from": "studio",
+      "to": "draft",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "draft-submit",
+      "from": "draft",
+      "to": "submit",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "submit-pending",
+      "from": "submit",
+      "to": "pending",
+      "role": "main",
+      "label": "Có ít nhất một bài học",
+      "variant": "emphasis"
+    },
+    {
+      "id": "submit-invalid",
+      "from": "submit",
+      "to": "invalid",
+      "role": "error",
+      "label": "Thiếu điều kiện",
+      "variant": "security"
+    },
+    {
+      "id": "invalid-draft",
+      "from": "invalid",
+      "to": "draft",
+      "role": "return",
+      "label": "Chủ khóa bổ sung bài học"
+    },
+    {
+      "id": "pending-check",
+      "from": "pending",
+      "to": "check",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "id": "check-published",
+      "from": "check",
+      "to": "published",
+      "role": "main",
+      "label": "Đồng ý",
+      "variant": "emphasis"
+    },
+    {
+      "id": "check-rejected",
+      "from": "check",
+      "to": "rejected",
+      "role": "error",
+      "label": "Không đồng ý + lý do",
+      "variant": "security"
+    },
+    {
+      "id": "rejected-draft",
+      "from": "rejected",
+      "to": "draft",
+      "role": "return",
+      "label": "Sửa rồi gửi lại"
+    },
+    {
+      "id": "published-hidden",
+      "from": "published",
+      "to": "hidden",
+      "role": "branch",
+      "label": "Quản trị ẩn + lý do"
+    },
+    {
+      "id": "published-pending",
+      "from": "published",
+      "to": "pending",
+      "role": "return",
+      "label": "Sửa nội dung có ý nghĩa"
+    },
+    {
+      "id": "hidden-draft",
+      "from": "hidden",
+      "to": "draft",
+      "role": "return",
+      "label": "Sửa rồi gửi duyệt lại"
+    }
+  ],
+  "mainPath": [
+    "apply",
+    "reviewrole",
+    "studio",
+    "draft",
+    "submit",
+    "pending",
+    "check",
+    "published"
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Không bỏ qua vòng duyệt",
+      "items": [
+        "Bấm xuất bản ở phía giảng viên chỉ gửi duyệt. Khóa chỉ công khai sau khi quản trị đồng ý.",
+        "Khóa công khai có chỉnh sửa nội dung có ý nghĩa sẽ trở lại hàng chờ. Khóa bị từ chối hoặc ẩn có thể được chủ khóa sửa và gửi lại."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Ràng buộc và thao tác lặp",
+      "items": [
+        "Gửi một khóa đang chờ duyệt không tạo trạng thái công khai; có thể nhắc lại thông báo quản trị. Gửi khóa đã công khai và không sửa trả lại chính khóa đó.",
+        "Quản trị chỉ duyệt/từ chối khóa đang chờ và chỉ ẩn khóa công khai. Thiếu lý do khi từ chối/ẩn hoặc sai trạng thái thì từ chối thao tác, giữ trạng thái hiện tại.",
+        "Đường quay lại soạn bài chỉ áp dụng cho chủ khóa có quyền. Người không sở hữu không được dùng nhánh bổ sung bài học để sửa khóa khác."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Phân quyền khác nhau",
+      "items": [
+        "Giảng viên tạo và sửa nội dung của mình. Quản trị quản lý quyền giảng viên, tài khoản, chủ đề và kiểm duyệt; không thay giảng viên soạn nội dung.",
+        "Người xin quyền giảng viên vẫn có thể học theo quyền người học trước khi được duyệt."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Cách đọc và phạm vi",
+      "items": [
+        "Mũi tên xanh lá: luồng chính. Mũi tên xám: nhánh có điều kiện hoặc quay lại. Đường đỏ: điều kiện bị từ chối; đường tím: thông báo/sự kiện bất đồng bộ.",
+        "Các mũi tên có điều kiện không tự chạy: người dùng hoặc quản trị viên phải thực hiện thao tác tương ứng. Sơ đồ mô tả nghiệp vụ từ mã nguồn tại commit a3d511d, chưa xác nhận trạng thái triển khai.",
+        "Nội dung nghiệp vụ bằng tiếng Việt. Các điều khiển cố định của trình xem Archify vẫn dùng tiếng Anh."
+      ]
+    }
+  ]
+}

@@ -8,14 +8,21 @@ import {
   IsString,
   Length,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { DIFFICULTIES, Level } from '../../common/types/domain.types';
-
-
 
 export class ProfileDto {
   @IsOptional() @IsString() @Length(2, 80) displayName?: string;
   @IsOptional() @IsIn(DIFFICULTIES) skillLevel?: Level;
+  @ValidateIf((_object, value) => value !== undefined)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(500)
+  learningGoal?: string;
   @IsOptional()
   @IsArray()
   @ArrayUnique()

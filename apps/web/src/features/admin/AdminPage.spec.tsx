@@ -56,6 +56,7 @@ describe('AdminPage feedback and confirmations', () => {
         )
           return {
             items: [],
+            totalPlatformFeeVnd: 0,
             pagination: { page: 1, totalPages: 1, total: 0 },
           };
         return [];

@@ -1,10 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, CircleHelp, ListChecks } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { request } from '../../../api';
-import { EmptyState, Toast } from '../../../components/ui/Feedback';
-import type { BankItem, Course, Quiz, Tag } from '../../../types/models';
+import { Alert, EmptyState, Toast } from '../../../components/ui/Feedback';
+import { Modal } from '../../../components/ui/Modal';
+import type { BankItem, Course, Tag, TutorQuiz } from '../../../types/models';
 import { errorText } from '../../../utils/format';
+import { quizCopyDraft } from './quiz-draft';
 
 export function QuizBuilder({
   items,
@@ -12,24 +14,55 @@ export function QuizBuilder({
   tags,
   quizzes,
   token,
+  ownerId,
 }: {
   items: BankItem[];
   courses: Course[];
   tags: Tag[];
-  quizzes: Quiz[];
+  quizzes: TutorQuiz[];
   token: string | null;
+  ownerId: string | undefined;
 }) {
   const queryClient = useQueryClient();
-  const approved = items.filter((item) => item.status === 'approved');
+  const activeTags = tags.filter((tag) => tag.active !== false);
+  const activeTagIds = new Set(activeTags.map((tag) => tag._id));
+  const approved = items.filter(
+    (item) => item.status === 'approved' && activeTagIds.has(item.tagId?._id),
+  );
+  const approvedIds = new Set(approved.map((item) => item._id));
+  const titleInput = useRef<HTMLInputElement>(null);
+  const [title, setTitle] = useState('');
+  const [courseId, setCourseId] = useState('');
   const [questionIds, setQuestionIds] = useState<string[]>([]);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [copyNotice, setCopyNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const selectedQuestions = useMemo(
-    () => approved.filter((item) => questionIds.includes(item._id)),
-    [approved, questionIds],
+  const [confirmation, setConfirmation] = useState<QuizConfirmation | null>(
+    null,
   );
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState('');
+  const selectedQuestions = questionIds.filter((id) => approvedIds.has(id));
+  const selectedTags = tagIds.filter((id) => activeTagIds.has(id));
+  const requiredTags = new Set(
+    approved
+      .filter((item) => selectedQuestions.includes(item._id))
+      .map((item) => item.tagId._id),
+  );
+  const refreshQuizzes = async () => {
+    if (ownerId) {
+      const estimates = { queryKey: ['skill-estimates', ownerId], exact: true };
+      await queryClient.cancelQueries(estimates);
+      void queryClient.invalidateQueries(estimates);
+    }
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['tutor-quizzes'] }),
+      queryClient.invalidateQueries({ queryKey: ['quizzes'] }),
+      queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
+    ]);
+  };
   const toggleQuestion = (item: BankItem) => {
     setQuestionIds((current) =>
       current.includes(item._id)
@@ -42,8 +75,8 @@ export function QuizBuilder({
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
+    if (busy || archiving || !selectedQuestions.length || !selectedTags.length)
+      return;
     setBusy(true);
     setError('');
     setMessage('');
@@ -51,24 +84,56 @@ export function QuizBuilder({
       await request('/quizzes', token, {
         method: 'POST',
         body: JSON.stringify({
-          title: form.get('title'),
-          courseId: form.get('courseId') || undefined,
-          tagIds,
-          questionIds,
+          title,
+          courseId: courseId || undefined,
+          tagIds: selectedTags,
+          questionIds: selectedQuestions,
         }),
       });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['quizzes'] }),
-        queryClient.invalidateQueries({ queryKey: ['tutor-analytics'] }),
-      ]);
+      await refreshQuizzes();
+      setTitle('');
+      setCourseId('');
       setQuestionIds([]);
       setTagIds([]);
-      formElement.reset();
+      setCopyNotice('');
       setMessage('Quiz published. Students can now take it from Assessments.');
     } catch (caught) {
       setError(errorText(caught));
     } finally {
       setBusy(false);
+    }
+  };
+  const duplicate = (quiz: TutorQuiz) => {
+    const copy = quizCopyDraft(quiz, { approved, activeTagIds, courses });
+    setTitle(copy.title);
+    setCourseId(copy.courseId);
+    setQuestionIds(copy.questionIds);
+    setTagIds(copy.tagIds);
+    setMessage('');
+    setError('');
+    setCopyNotice(
+      copy.skipped
+        ? 'Unavailable questions, topics or course links were skipped. Review the selections before publishing.'
+        : 'Quiz copied to the builder. Review it before publishing a new quiz.',
+    );
+    setConfirmation(null);
+    window.requestAnimationFrame(() => titleInput.current?.focus());
+  };
+  const archive = async (quiz: TutorQuiz) => {
+    if (archiving) return;
+    setArchiving(true);
+    setArchiveError('');
+    setError('');
+    setMessage('');
+    try {
+      await request(`/quizzes/${quiz._id}/archive`, token, { method: 'POST' });
+      await refreshQuizzes();
+      setConfirmation(null);
+      setMessage('Quiz archived. Previous results are still available.');
+    } catch (caught) {
+      setArchiveError(errorText(caught));
+    } finally {
+      setArchiving(false);
     }
   };
   return (
@@ -96,19 +161,36 @@ export function QuizBuilder({
           onDismiss={() => setMessage('')}
         />
         <Toast message={error} tone="error" onDismiss={() => setError('')} />
+        {copyNotice && <p role="status">{copyNotice}</p>}
+        {(selectedQuestions.length !== questionIds.length ||
+          selectedTags.length !== tagIds.length) && (
+          <Alert>
+            Some selections are no longer available. Review the quiz before
+            publishing.
+          </Alert>
+        )}
         <label>
           Quiz title
           <input
+            ref={titleInput}
             name="title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
             disabled={busy}
             required
             minLength={3}
+            maxLength={140}
             placeholder="e.g. React state readiness check"
           />
         </label>
         <label>
           Related course (optional)
-          <select name="courseId" disabled={busy}>
+          <select
+            name="courseId"
+            value={courseId}
+            onChange={(event) => setCourseId(event.target.value)}
+            disabled={busy}
+          >
             <option value="">No specific course</option>
             {courses.map((course) => (
               <option key={course._id} value={course._id}>
@@ -124,7 +206,7 @@ export function QuizBuilder({
             includes its topic automatically.
           </p>
           <div className="studio-topic-grid">
-            {tags.map((tag) => (
+            {activeTags.map((tag) => (
               <label
                 key={tag._id}
                 className={
@@ -135,7 +217,7 @@ export function QuizBuilder({
               >
                 <input
                   type="checkbox"
-                  disabled={busy}
+                  disabled={busy || requiredTags.has(tag._id)}
                   checked={tagIds.includes(tag._id)}
                   onChange={() =>
                     setTagIds((current) =>
@@ -197,31 +279,69 @@ export function QuizBuilder({
         <div className="quiz-selection-summary">
           <strong>{selectedQuestions.length}</strong>
           <span>questions selected</span>
-          <strong>{tagIds.length}</strong>
+          <strong>{selectedTags.length}</strong>
           <span>topics included</span>
         </div>
         <button
           className="button"
-          disabled={busy || !questionIds.length || !tagIds.length}
+          disabled={busy || !selectedQuestions.length || !selectedTags.length}
         >
           {busy ? 'Publishing quiz…' : 'Publish quiz'}
         </button>
       </form>
       <aside className="published-quizzes">
         <div>
-          <p className="eyebrow">Live assessments</p>
-          <h2>Published quizzes</h2>
+          <p className="eyebrow">Assessments</p>
+          <h2>Your quizzes</h2>
           <p>
-            These assessments are immediately available to signed-in learners.
+            Duplicate a quiz to revise it. Archive a quiz to stop new attempts
+            and keep existing results.
           </p>
         </div>
         {quizzes.map((quiz) => (
           <article key={quiz._id}>
             <CircleHelp aria-hidden="true" />
-            <span>
-              <strong>{quiz.title}</strong>
-              <small>{quiz.tagIds?.map((tag) => tag.name).join(' · ')}</small>
-            </span>
+            <div>
+              <span>
+                <strong>{quiz.title}</strong>
+                <small>{quiz.tagIds.map((tag) => tag.name).join(' · ')}</small>
+                <small>{quiz.published ? 'Published' : 'Archived'}</small>
+              </span>
+              <div className="action-row">
+                <button
+                  className="button secondary small"
+                  type="button"
+                  aria-label={`Duplicate ${quiz.title}`}
+                  disabled={busy || archiving}
+                  onClick={() => {
+                    if (
+                      title ||
+                      courseId ||
+                      questionIds.length ||
+                      tagIds.length
+                    )
+                      setConfirmation({ action: 'duplicate', quiz });
+                    else duplicate(quiz);
+                  }}
+                >
+                  Duplicate
+                </button>
+                {quiz.published && (
+                  <button
+                    className="button ghost small"
+                    type="button"
+                    aria-label={`Archive ${quiz.title}`}
+                    disabled={busy || archiving}
+                    onClick={() => {
+                      setArchiveError('');
+                      setConfirmation({ action: 'archive', quiz });
+                    }}
+                  >
+                    Archive
+                  </button>
+                )}
+              </div>
+            </div>
           </article>
         ))}
         {!quizzes.length && (
@@ -230,6 +350,80 @@ export function QuizBuilder({
           </EmptyState>
         )}
       </aside>
+      <QuizConfirmDialog
+        confirmation={confirmation}
+        archiving={archiving}
+        archiveError={archiveError}
+        onClose={() => setConfirmation(null)}
+        onConfirm={(confirmed) =>
+          confirmed.action === 'archive'
+            ? void archive(confirmed.quiz)
+            : duplicate(confirmed.quiz)
+        }
+      />
     </section>
+  );
+}
+
+type QuizConfirmation = { action: 'archive' | 'duplicate'; quiz: TutorQuiz };
+
+function QuizConfirmDialog({
+  confirmation,
+  archiving,
+  archiveError,
+  onClose,
+  onConfirm,
+}: {
+  confirmation: QuizConfirmation | null;
+  archiving: boolean;
+  archiveError: string;
+  onClose: () => void;
+  onConfirm: (confirmation: QuizConfirmation) => void;
+}) {
+  return (
+    <Modal
+      open={Boolean(confirmation)}
+      title={
+        confirmation?.action === 'duplicate'
+          ? 'Replace the current draft?'
+          : 'Archive quiz?'
+      }
+      onClose={() => !archiving && onClose()}
+    >
+      {confirmation && (
+        <div className="modal-form">
+          <p>
+            {confirmation.action === 'archive'
+              ? `Students can no longer take ${confirmation.quiz.title}. Previous attempts and scores are kept.`
+              : 'Duplicating this quiz replaces your unsaved selections in the builder.'}
+          </p>
+          {confirmation.action === 'archive' && archiveError && (
+            <Alert>{archiveError}</Alert>
+          )}
+          <div className="action-row">
+            <button
+              className="button secondary"
+              type="button"
+              disabled={archiving}
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              className="button"
+              type="button"
+              disabled={archiving}
+              onClick={() => onConfirm(confirmation)}
+            >
+              {confirmation.action === 'archive'
+                ? archiving
+                  ? 'Archiving…'
+                  : 'Archive quiz'
+                : 'Replace draft'}
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
   );
 }

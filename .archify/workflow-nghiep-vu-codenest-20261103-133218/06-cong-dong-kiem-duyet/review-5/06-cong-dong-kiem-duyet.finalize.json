@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "workflow",
+  "quality": "showcase",
+  "startedAt": "2026-11-03T07:00:03.919Z",
+  "specification": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\candidate.json",
+    "sha256": "e5a9aa7942676ca233d65d86e444b98e4420f9609d710328679f11e301d28d1b",
+    "bytes": 16801
+  },
+  "artifact": {
+    "path": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\06-cong-dong-kiem-duyet.html"
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "C:\\nvm4w\\nodejs\\node.exe",
+        "C:\\Users\\Admin\\AppData\\Local\\Temp\\codenest-archify-20261103\\package\\archify\\bin\\archify.mjs",
+        "deliver",
+        "workflow",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\candidate.json",
+        "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\06-cong-dong-kiem-duyet.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "C:\\CodeNest",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "8ecabf80-a0de-4009-a335-a831a3168486",
+        "stage": "render",
+        "type": "workflow",
+        "input": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\candidate.json",
+        "output": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\06-cong-dong-kiem-duyet.html",
+        "error": "Workflow layout validation failed",
+        "diagnostics": [
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Chưa có bình chọn trước\" needs ~107px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"newvote\" provides 84px — shorten the sublabel while preserving its role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "newvote",
+              "path": "/nodes/7/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 7.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1187,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 106.25999999999999,
+              "availableTextWidthPx": 84
+            },
+            "supportedFixes": [
+              "shorten node \"newvote\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Đã bình chọn chiều ngược lại\" needs ~130px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"change\" provides 116px — shorten the sublabel while preserving its role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "change",
+              "path": "/nodes/9/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 7.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1187,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 129.35999999999999,
+              "availableTextWidthPx": 116
+            },
+            "supportedFixes": [
+              "shorten node \"change\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Nội dung còn hiển thị\" needs ~98px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"report\" provides 84px — shorten the sublabel while preserving its role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "report",
+              "path": "/nodes/10/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 7.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1187,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 97.02000000000001,
+              "availableTextWidthPx": 84
+            },
+            "supportedFixes": [
+              "shorten node \"report\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Trùng trả lại báo cáo đã có\" needs ~125px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"dedupe\" provides 112px — shorten the sublabel while preserving its role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "dedupe",
+              "path": "/nodes/11/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 7.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1187,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 124.74,
+              "availableTextWidthPx": 112
+            },
+            "supportedFixes": [
+              "shorten node \"dedupe\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Chủ đề thiếu / không hoạt động\" needs ~139px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"invalid\" provides 112px — shorten the sublabel while preserving its role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "invalid",
+              "path": "/nodes/15/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 7.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1187,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 138.6,
+              "availableTextWidthPx": 112
+            },
+            "supportedFixes": [
+              "shorten node \"invalid\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+            ]
+          },
+          {
+            "code": "workflow/sublabel-readability",
+            "severity": "error",
+            "message": "Sublabel \"Sai sở hữu / tự bình chọn\" needs ~116px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"forbidden\" provides 96px — shorten the sublabel while preserving its role or protocol.",
+            "subject": {
+              "diagramType": "workflow",
+              "node": "forbidden",
+              "path": "/nodes/17/sublabel"
+            },
+            "evidence": {
+              "requiredFontPx": 7.7,
+              "maximumSlotFontPx": 8,
+              "canvasWidthPx": 1187,
+              "maximumCanvasWidthPx": 1240,
+              "requiredTextWidthPx": 115.5,
+              "availableTextWidthPx": 96
+            },
+            "supportedFixes": [
+              "shorten node \"forbidden\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+            ]
+          }
+        ],
+        "provenance": "absent",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Chưa có bình chọn trước\" needs ~107px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"newvote\" provides 84px — shorten the sublabel while preserving its role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "newvote",
+        "path": "/nodes/7/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 7.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1187,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 106.25999999999999,
+        "availableTextWidthPx": 84
+      },
+      "supportedFixes": [
+        "shorten node \"newvote\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Đã bình chọn chiều ngược lại\" needs ~130px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"change\" provides 116px — shorten the sublabel while preserving its role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "change",
+        "path": "/nodes/9/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 7.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1187,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 129.35999999999999,
+        "availableTextWidthPx": 116
+      },
+      "supportedFixes": [
+        "shorten node \"change\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Nội dung còn hiển thị\" needs ~98px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"report\" provides 84px — shorten the sublabel while preserving its role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "report",
+        "path": "/nodes/10/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 7.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1187,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 97.02000000000001,
+        "availableTextWidthPx": 84
+      },
+      "supportedFixes": [
+        "shorten node \"report\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Trùng trả lại báo cáo đã có\" needs ~125px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"dedupe\" provides 112px — shorten the sublabel while preserving its role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "dedupe",
+        "path": "/nodes/11/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 7.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1187,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 124.74,
+        "availableTextWidthPx": 112
+      },
+      "supportedFixes": [
+        "shorten node \"dedupe\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Chủ đề thiếu / không hoạt động\" needs ~139px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"invalid\" provides 112px — shorten the sublabel while preserving its role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "invalid",
+        "path": "/nodes/15/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 7.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1187,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 138.6,
+        "availableTextWidthPx": 112
+      },
+      "supportedFixes": [
+        "shorten node \"invalid\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+      ]
+    },
+    {
+      "code": "workflow/sublabel-readability",
+      "severity": "error",
+      "message": "Sublabel \"Sai sở hữu / tự bình chọn\" needs ~116px at the 7.7px minimum that stays readable on this 1187px canvas, but node \"forbidden\" provides 96px — shorten the sublabel while preserving its role or protocol.",
+      "subject": {
+        "diagramType": "workflow",
+        "node": "forbidden",
+        "path": "/nodes/17/sublabel"
+      },
+      "evidence": {
+        "requiredFontPx": 7.7,
+        "maximumSlotFontPx": 8,
+        "canvasWidthPx": 1187,
+        "maximumCanvasWidthPx": 1240,
+        "requiredTextWidthPx": 115.5,
+        "availableTextWidthPx": 96
+      },
+      "supportedFixes": [
+        "shorten node \"forbidden\" sublabel while preserving its role or protocol; move supplementary facts into a card"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\review-5\\06-cong-dong-kiem-duyet.finalize.json",
+    "summaryReceipt": "C:\\CodeNest\\.archify\\workflow-nghiep-vu-codenest-20261103-133218\\06-cong-dong-kiem-duyet\\review-5\\06-cong-dong-kiem-duyet.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-03T07:00:12.990Z",
+  "durationMs": 9070,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-03T06:27:11.546Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

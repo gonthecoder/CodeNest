@@ -1,59 +1,138 @@
-import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
-  ArrowRight,
-  MessageCircleQuestion,
-  Plus,
-} from 'lucide-react';
-import { useState, type FormEvent, type MouseEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { ArrowRight, MessageCircleQuestion, Plus } from 'lucide-react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from 'react';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router-dom';
 import { request } from '../../api';
 import { useAuth } from '../../auth';
 import { AuthorProfileLink, TagPills } from '../../components/content/Content';
 import { Page } from '../../components/layout/AppShell';
 import { ProtectedRoute } from '../../components/routing/ProtectedRoute';
 import { Alert, EmptyState, Loading } from '../../components/ui/Feedback';
+import { useSearchFilters } from '../../hooks/useSearchFilters';
 import type { Question, Tag } from '../../types/models';
 import { errorText } from '../../utils/format';
 import { QuestionTopics } from './QuestionTopics';
-
-type QuestionPage = {
-  items: Question[];
-  total: number;
-  page: number;
-  pageCount: number;
-};
+import {
+  feedFilters,
+  useFeedScrollRestoration,
+  type QuestionFeedPage,
+} from './question-feed';
+import { useNewQuestions } from './useNewQuestions';
 
 export function QuestionsPage() {
-  const [search, setSearch] = useState('');
-  const [tag, setTag] = useState('');
-  const [sort, setSort] = useState<'newest' | 'votes' | 'unanswered'>('newest');
-  const [page, setPage] = useState(1);
-  const { data: tags = [] } = useQuery({
-    queryKey: ['tags'],
-    queryFn: () => request<Tag[]>('/tags'),
+  const location = useLocation();
+  const navigation = useNavigationType();
+  const queryClient = useQueryClient();
+  const { params, tags, q, search, setSearch, setFilter } = useSearchFilters();
+  const { tag, sort, page, filterKey } = feedFilters(params, q);
+  const queryKey = useMemo(
+    () => ['questions', 'feed', filterKey, page] as const,
+    [filterKey, page],
+  );
+  const firstPage = page > 1 ? '&page=' + page : '';
+  const endpoint = `/questions/feed?${filterKey}`;
+  const feed = useInfiniteQuery({
+    queryKey,
+    queryFn: ({ signal, pageParam }) =>
+      request<QuestionFeedPage>(
+        endpoint +
+          (pageParam ? '&cursor=' + encodeURIComponent(pageParam) : firstPage),
+        undefined,
+        { signal },
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    staleTime: 30_000,
+    refetchOnMount: (query) =>
+      query.state.isInvalidated || navigation !== 'POP',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
-  const params = new URLSearchParams({
-    ...(search ? { q: search } : {}),
-    ...(tag ? { tag } : {}),
-    sort,
-    page: String(page),
+  const { available, clearNotice } = useNewQuestions(
+    filterKey,
+    tag,
+    feed.data?.pages[0]?.headCursor,
+  );
+  const currentQuery = useRef(queryKey);
+  useLayoutEffect(() => {
+    currentQuery.current = queryKey;
+  }, [queryKey]);
+  const refresh = useMutation({
+    mutationFn: (filters: string) =>
+      request<QuestionFeedPage>(`/questions/feed?${filters}`),
+    onSuccess: async (head, refreshedFilters) => {
+      const key = ['questions', 'feed', refreshedFilters, 1] as const;
+      await queryClient.cancelQueries({ queryKey: key, exact: true });
+      queryClient.setQueryData(key, { pages: [head], pageParams: [null] });
+    },
   });
-  const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ['questions', search, tag, sort, page],
-    queryFn: () => request<QuestionPage>(`/questions?${params}`),
-  });
+  const loadMore = useRef<HTMLButtonElement>(null);
+  const { fetchNextPage, hasNextPage, isFetching, isFetchNextPageError } = feed;
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  const items = Array.from(
+    new Map(
+      feed.data?.pages.flatMap((result) =>
+        result.items.map((item) => [item._id, item] as const),
+      ),
+    ).values(),
+  );
+
+  useFeedScrollRestoration(Boolean(feed.data), location.key, navigation);
+
+  useEffect(() => {
+    if (
+      !loadMore.current ||
+      !hasNextPage ||
+      isFetching ||
+      isFetchNextPageError ||
+      refresh.isPending ||
+      typeof IntersectionObserver === 'undefined'
+    )
+      return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+      },
+      { rootMargin: '0px 0px 320px' },
+    );
+    observer.observe(loadMore.current);
+    return () => observer.disconnect();
+  }, [
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    refresh.isPending,
+  ]);
 
   return (
     <Page>
       <div className="page-heading">
         <div>
           <p className="eyebrow">Community</p>
-          <h1>Programming questions, explained</h1>
-          <p>
-            Search focused questions and answers from fellow learners and
-            tutors.
-          </p>
+          <h1 ref={heading} tabIndex={-1}>
+            Programming questions, explained
+          </h1>
+          <p>Browse discussions from fellow learners and tutors.</p>
         </div>
         <Link className="button" to="/questions/ask">
           <Plus size={18} aria-hidden="true" /> Ask a question
@@ -61,20 +140,16 @@ export function QuestionsPage() {
       </div>
       <div className="filter-bar community-filters">
         <input
+          type="search"
           value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-          placeholder="Search by title or detail"
+          maxLength={160}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search by question title or topic"
           aria-label="Search questions"
         />
         <select
           value={tag}
-          onChange={(event) => {
-            setTag(event.target.value);
-            setPage(1);
-          }}
+          onChange={(event) => setFilter('tag', event.target.value)}
           aria-label="Filter by topic"
         >
           <option value="">All topics</option>
@@ -86,42 +161,74 @@ export function QuestionsPage() {
         </select>
         <select
           value={sort}
-          onChange={(event) => {
-            setSort(event.target.value as typeof sort);
-            setPage(1);
-          }}
+          onChange={(event) =>
+            setFilter(
+              'sort',
+              event.target.value === 'newest' ? '' : event.target.value,
+            )
+          }
           aria-label="Sort questions"
         >
           <option value="newest">Newest</option>
-          <option value="votes">Top voted</option>
+          <option value="votes">Popular</option>
           <option value="unanswered">Unanswered</option>
         </select>
       </div>
-      {error ? (
-        <>
-          <Alert>{errorText(error)}</Alert>
+      {available && (
+        <div className="question-feed-actions">
+          <div role="status">New questions available</div>
           <button
             className="button secondary"
-            disabled={isFetching}
-            onClick={() => void refetch()}
+            type="button"
+            disabled={refresh.isPending}
+            onClick={() =>
+              refresh.mutate(filterKey, {
+                onSuccess: () => {
+                  if (
+                    currentQuery.current[2] !== filterKey ||
+                    currentQuery.current[3] !== page
+                  )
+                    return;
+                  if (page > 1) setFilter('page', '');
+                  clearNotice();
+                  window.scrollTo(0, 0);
+                  heading.current?.focus({ preventScroll: true });
+                },
+              })
+            }
+          >
+            {refresh.isPending ? 'Refreshing questions…' : 'Show new questions'}
+          </button>
+          {refresh.error && refresh.variables === filterKey && (
+            <Alert>{errorText(refresh.error)}</Alert>
+          )}
+        </div>
+      )}
+      {feed.error && !feed.data ? (
+        <>
+          <Alert>{errorText(feed.error)}</Alert>
+          <button
+            className="button secondary"
+            disabled={feed.isFetching}
+            onClick={() => void feed.refetch()}
           >
             Retry questions
           </button>
         </>
-      ) : isLoading ? (
+      ) : feed.isLoading ? (
         <Loading />
       ) : (
         <>
-          {Boolean(data?.items.length) && (
+          {items.length > 0 && (
             <p className="results-meta" aria-live="polite">
-              Showing {data?.items.length} of {data?.total ?? 0} questions
+              Showing {items.length} questions
             </p>
           )}
           <div className="question-list">
-            {data?.items.map((question) => (
-              <QuestionCard key={question._id} question={question} />
+            {items.map((question) => (
+              <QuestionCard key={question._id} question={question} fromFeed />
             ))}
-            {!data?.items.length && (
+            {!items.length && (
               <EmptyState
                 icon={<MessageCircleQuestion />}
                 title="No matching questions"
@@ -136,36 +243,71 @@ export function QuestionsPage() {
               </EmptyState>
             )}
           </div>
-          {(data?.pageCount || 1) > 1 && (
-            <nav className="pagination" aria-label="Question pages">
+          <div className="question-feed-actions">
+            {feed.isRefetchError && !feed.isFetchNextPageError && (
+              <>
+                <Alert>{errorText(feed.error)}</Alert>
+                <button
+                  className="button secondary"
+                  disabled={feed.isFetching}
+                  onClick={() => void feed.refetch()}
+                >
+                  Retry questions
+                </button>
+              </>
+            )}
+            {feed.isFetchNextPageError && (
+              <Alert>{errorText(feed.error)}</Alert>
+            )}
+            {feed.hasNextPage ? (
               <button
-                className="button secondary small"
-                disabled={page <= 1}
-                onClick={() => setPage((value) => value - 1)}
+                ref={loadMore}
+                type="button"
+                className="button secondary"
+                disabled={feed.isFetching || refresh.isPending}
+                onClick={() =>
+                  void feed.fetchNextPage({ cancelRefetch: false })
+                }
               >
-                <ArrowLeft size={16} aria-hidden="true" /> Previous
+                {feed.isFetchingNextPage
+                  ? 'Loading more questions…'
+                  : feed.isFetchNextPageError
+                    ? 'Retry loading questions'
+                    : 'Load more questions'}
               </button>
-              <span>
-                Page {data?.page} of {data?.pageCount}
-              </span>
+            ) : (
+              items.length > 0 && (
+                <p className="muted" role="status">
+                  You’ve reached the end of the feed.
+                </p>
+              )
+            )}
+            {page > 1 && (
               <button
-                className="button secondary small"
-                disabled={page >= (data?.pageCount || 1)}
-                onClick={() => setPage((value) => value + 1)}
+                type="button"
+                className="button secondary"
+                onClick={() => setFilter('page', '')}
               >
-                Next <ArrowRight size={16} aria-hidden="true" />
+                Back to first questions
               </button>
-            </nav>
-          )}
+            )}
+          </div>
         </>
       )}
     </Page>
   );
 }
 
-export function QuestionCard({ question }: { question: Question }) {
+export function QuestionCard({
+  question,
+  fromFeed,
+}: {
+  question: Question;
+  fromFeed?: boolean;
+}) {
   const navigate = useNavigate();
   const questionPath = `/questions/${question._id}`;
+  const state = fromFeed ? { fromQuestionFeed: true } : undefined;
 
   const openQuestionFromCard = (event: MouseEvent<HTMLElement>) => {
     const target = event.target;
@@ -177,7 +319,7 @@ export function QuestionCard({ question }: { question: Question }) {
       return;
     }
 
-    navigate(questionPath);
+    navigate(questionPath, { state });
   };
 
   return (
@@ -190,7 +332,7 @@ export function QuestionCard({ question }: { question: Question }) {
       </div>
       <div>
         <h2>
-          <Link className="question-title-link" to={questionPath}>
+          <Link className="question-title-link" to={questionPath} state={state}>
             {question.title}
           </Link>
         </h2>
@@ -210,6 +352,7 @@ export function QuestionCard({ question }: { question: Question }) {
 export function AskQuestionPage() {
   const { token } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -231,6 +374,10 @@ export function AskQuestionPage() {
           body: form.get('body'),
           tagIds: selected,
         }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['questions'],
+        refetchType: 'none',
       });
       navigate(`/questions/${result._id}`);
     } catch (caught) {

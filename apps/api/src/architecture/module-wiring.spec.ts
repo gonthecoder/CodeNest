@@ -10,14 +10,16 @@ import { AdminUsersService } from '../admin/services/admin-users.service';
 import { AppModule } from '../app.module';
 import { AssessmentService } from '../assessment/services/assessment.service';
 import { AssessmentAnalyticsService } from '../assessment/services/assessment-analytics.service';
-import { QuestionGenerationService } from '../assessment/services/question-generation.service';
+import { ComprehensiveAssessmentService } from '../assessment/services/comprehensive-assessment.service';
 import { AuthService } from '../auth/auth.service';
 import { ProfileOverviewService } from '../auth/services/profile-overview.service';
+import { CertificateSchema } from '../certificates/certificate.schema';
+import { CertificateService } from '../certificates/certificate.service';
 import { GlobalExceptionFilter } from '../common/filters/global-exception.filter';
 import { CommunityService } from '../community/services/community.service';
 import { CoursePaymentService } from '../courses/services/course-payment.service';
 import { CourseUploadService } from '../courses/services/course-upload.service';
-import { LearningService } from '../courses/services/courses.service';
+import { LearningService } from '../courses/services/learning.service';
 import { CourseStudentReviewsService } from '../courses/services/course-student-reviews.service';
 import { EnrolmentService } from '../courses/services/enrolment.service';
 import { LearningProgressService } from '../courses/services/learning-progress.service';
@@ -25,6 +27,17 @@ import { TutorAnalyticsService } from '../courses/services/tutor-analytics.servi
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationPresenterService } from '../notifications/services/notification-presenter.service';
 import { RecommendationService } from '../recommendations/recommendation.service';
+import { LearningRoadmapSchema } from '../learning-roadmap/schemas/learning-roadmap.schema';
+import { LearningMessageSchema } from '../learning-roadmap/schemas/learning-message.schema';
+import { LearningAssistantStore } from '../learning-roadmap/services/learning-assistant.store';
+import { LearningAssistantService } from '../learning-roadmap/services/learning-assistant.service';
+import { LearningAssistantAi } from '../learning-roadmap/services/learning-assistant.ai';
+import { CourseKnowledgeSchema } from '../learning-roadmap/schemas/course-knowledge.schema';
+import { CourseCatalogService } from '../learning-roadmap/services/course-catalog.service';
+import { CourseIndexService } from '../learning-roadmap/services/course-index.service';
+import { LearningSourcesService } from '../learning-roadmap/services/learning-sources.service';
+import { OllamaProvider } from '../learning-roadmap/providers/ollama.provider';
+import { LearningContextService } from '../learning-roadmap/services/learning-context.service';
 import { UserSchema } from '../auth/schemas/user.schema';
 import { RefreshSessionSchema } from '../auth/schemas/refresh-session.schema';
 import { TagSchema } from '../database/schemas/tag.schema';
@@ -43,10 +56,14 @@ import { LessonProgressSchema } from '../courses/schemas/lesson-progress.schema'
 import { QuestionBankItemSchema } from '../assessment/schemas/question-bank-item.schema';
 import { QuizSchema } from '../assessment/schemas/quiz.schema';
 import { QuizAttemptSchema } from '../assessment/schemas/quiz-attempt.schema';
+import { ComprehensiveAssessmentAttemptSchema } from '../assessment/schemas/comprehensive-assessment-attempt.schema';
 import { NotificationSchema } from '../notifications/schemas/notification.schema';
 import { ObjectStorageService } from '../storage/object-storage.service';
 
 const registeredSchemas = {
+  LearningRoadmapSchema,
+  LearningMessageSchema,
+  CourseKnowledgeSchema,
   UserSchema,
   RefreshSessionSchema,
   TagSchema,
@@ -65,11 +82,13 @@ const registeredSchemas = {
   QuestionBankItemSchema,
   QuizSchema,
   QuizAttemptSchema,
+  ComprehensiveAssessmentAttemptSchema,
+  CertificateSchema,
   NotificationSchema,
 };
 
 describe('Nest feature/provider wiring', () => {
-  it('compiles and initializes the real module graph with unchanged model tokens, without connecting to a database', async () => {
+  it('compiles and initializes the real module graph without connecting to a database', async () => {
     const connection = createConnection();
     const app = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(getConnectionToken())
@@ -96,7 +115,12 @@ describe('Nest feature/provider wiring', () => {
         'QuestionBankItem',
         'Quiz',
         'QuizAttempt',
+        'ComprehensiveAssessmentAttempt',
+        'Certificate',
         'Notification',
+        'CourseKnowledge',
+        'LearningRoadmap',
+        'LearningMessage',
       ];
       expect(Object.keys(connection.models).sort()).toEqual([...names].sort());
       for (const name of names)
@@ -122,8 +146,17 @@ describe('Nest feature/provider wiring', () => {
         ProfileOverviewService,
         AssessmentService,
         AssessmentAnalyticsService,
-        QuestionGenerationService,
+        ComprehensiveAssessmentService,
+        CertificateService,
         RecommendationService,
+        LearningContextService,
+        CourseCatalogService,
+        CourseIndexService,
+        LearningSourcesService,
+        OllamaProvider,
+        LearningAssistantStore,
+        LearningAssistantService,
+        LearningAssistantAi,
         NotificationsService,
         NotificationPresenterService,
         ObjectStorageService,
@@ -163,12 +196,13 @@ describe('Nest feature/provider wiring', () => {
       status: 'published',
       tagIds: [],
       difficulty: 'beginner',
-      priceCents: 0,
+      priceVnd: 0,
       modules: [],
       createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-01T00:00:00Z'),
     });
     const query = {
+      select: jest.fn().mockReturnThis(),
       populate: jest.fn().mockReturnThis(),
       sort: jest.fn().mockResolvedValue([course]),
     };
@@ -179,6 +213,7 @@ describe('Nest feature/provider wiring', () => {
       .spyOn(connection.models.CourseStudentReview, 'aggregate')
       .mockResolvedValue([]);
     const missing = Object.assign(Promise.resolve(null), {
+      select: jest.fn().mockReturnThis(),
       populate: jest.fn().mockReturnThis(),
     });
     jest

@@ -1,12 +1,12 @@
-import { BadRequestException } from '@nestjs/common';
-import { Types } from 'mongoose';
 import {
-  CourseNotFoundException,
-  GeminiInvalidResponseException,
-  GeminiUnavailableException,
-} from '../common/exceptions';
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ValidationPipe,
+} from '@nestjs/common';
+import { mongo, Types } from 'mongoose';
+import { QuestionCreateDto } from './dto/question.dto';
 import { AssessmentService } from './services/assessment.service';
-import { QuestionGenerationService } from './services/question-generation.service';
 
 const id = (value: number) =>
   new Types.ObjectId(value.toString(16).padStart(24, '0'));
@@ -15,9 +15,12 @@ const query = <T>(value: T) => {
   return {
     then: promise.then.bind(promise),
     populate: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    session: jest.fn().mockReturnThis(),
+    sort: jest.fn().mockReturnThis(),
   };
 };
-const generatedItem = {
+const questionContent = {
   stem: 'Which value is returned?',
   options: ['One', 'Two', 'Three', 'Four'],
   answerIndex: 0,
@@ -33,7 +36,7 @@ function fixture() {
     tagId: id(20).toString(),
     learningOutcome: 'Understand return values',
     difficulty: 'beginner' as const,
-    count: 1,
+    ...questionContent,
   };
   const items = [0, 1, 2].map((index) => ({
     _id: id(30 + index),
@@ -57,21 +60,35 @@ function fixture() {
     questionIds: items,
   };
   const quizQuery = query(quiz);
+  const session = { id: 'assessment-transaction' };
+  const question = { ...items[0], save: jest.fn().mockResolvedValue('saved') };
+  const editableQuestion = query(question);
   const dependencies = {
     questions: {
-      insertMany: jest.fn().mockResolvedValue(['stored']),
-      find: jest.fn().mockResolvedValue(items),
+      create: jest.fn().mockResolvedValue('stored'),
+      find: jest.fn().mockReturnValue(query(items)),
+      findOne: jest.fn().mockReturnValue(editableQuestion),
+      updateMany: jest.fn().mockResolvedValue({ modifiedCount: items.length }),
     },
     quizzes: {
+      find: jest.fn().mockReturnValue(query([quiz])),
       findOne: jest.fn().mockReturnValue(quizQuery),
-      create: jest.fn().mockResolvedValue(quiz),
+      findOneAndUpdate: jest
+        .fn()
+        .mockResolvedValue({ ...quiz, published: false }),
+      exists: jest.fn().mockReturnValue(query(null)),
+      create: jest.fn().mockResolvedValue([quiz]),
     },
-    attempts: { create: jest.fn().mockResolvedValue({ _id: id(50) }) },
+    attempts: {
+      create: jest.fn(async ([{ _id }]: { _id: Types.ObjectId }[]) => [{ _id }]),
+    },
     tags: {
       exists: jest.fn().mockResolvedValue(true),
-      countDocuments: jest.fn().mockResolvedValue(2),
+      countDocuments: jest.fn().mockReturnValue(query(2)),
     },
     courses: { findById: jest.fn().mockResolvedValue({ tutorId: id(1) }) },
+    users: { updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }) },
+    analytics: { skillEstimateImprovement: jest.fn().mockResolvedValue(null) },
     recommendations: {
       forUser: jest.fn().mockResolvedValue({ courses: ['recommendation'] }),
     },
@@ -79,7 +96,13 @@ function fixture() {
       courseEnrolleeIds: jest.fn().mockResolvedValue([id(2).toString()]),
       recipientsFollowingTags: jest.fn().mockResolvedValue([id(3).toString()]),
       createManyNotifications: jest.fn().mockResolvedValue([]),
-      createNotification: jest.fn().mockResolvedValue({}),
+      storeNotifications: jest.fn().mockResolvedValue([id(56)]),
+      notifyChanged: jest.fn(),
+    },
+    connection: {
+      transaction: jest.fn(
+        (work: (session: { id: string }) => Promise<unknown>) => work(session),
+      ),
     },
   };
   const service = new AssessmentService(
@@ -88,9 +111,11 @@ function fixture() {
     dependencies.attempts as never,
     dependencies.tags as never,
     dependencies.courses as never,
+    dependencies.users as never,
+    dependencies.analytics as never,
     dependencies.recommendations as never,
     dependencies.notifications as never,
-    new QuestionGenerationService(),
+    dependencies.connection as never,
   );
   const quizDto = {
     title: 'Quiz fixture',
@@ -110,217 +135,168 @@ function fixture() {
     items,
     quiz,
     quizQuery,
+    editableQuestion,
+    question,
+    session,
     quizDto,
     answers,
   };
 }
-function geminiText(text: string) {
-  return {
-    ok: true,
-    json: jest
-      .fn()
-      .mockResolvedValue({
-        candidates: [
-          {
-            content: {
-              parts: [{ text: text.slice(0, 15) }, { text: text.slice(15) }],
-            },
-          },
-        ],
-      }),
-  };
-}
-
-describe('Assessment contracts before generation extraction', () => {
-  const originalFetch = global.fetch;
-  const originalEnvironment = process.env;
-  beforeEach(() => {
-    process.env = { ...originalEnvironment, GEMINI_API_KEY: 'test key/%' };
-    delete process.env.GEMINI_MODEL;
-  });
-  afterEach(() => {
-    global.fetch = originalFetch;
-    process.env = originalEnvironment;
-    jest.restoreAllMocks();
-  });
-
-  it('preserves the Gemini endpoint, prompt, structured response contract, timeout and inserted ownership fields', async () => {
+describe('Assessment contracts', () => {
+  it('stores a manual draft for the authenticated tutor and an active topic', async () => {
     const f = fixture();
-    global.fetch = jest
-      .fn()
-      .mockResolvedValue(geminiText(JSON.stringify([generatedItem]))) as never;
-    const signal = new AbortController().signal;
-    const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(signal);
-    await expect(
-      f.service.generate(f.user, { ...f.dto, courseId: id(10).toString() }),
-    ).resolves.toEqual(['stored']);
-    expect(global.fetch).toHaveBeenCalledWith(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=test%20key%2F%25',
-      expect.objectContaining({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal,
-      }),
+    await expect(f.service.createQuestion(f.user, f.dto)).resolves.toBe(
+      'stored',
     );
-    const init = (global.fetch as jest.Mock).mock.calls[0][1] as RequestInit;
-    const body = JSON.parse(init.body as string);
-    expect(body.contents).toEqual([
-      {
-        parts: [
-          {
-            text: `Create exactly 1 formative programming multiple-choice questions. Topic tag: ${f.dto.tagId}. Learning outcome: Understand return values. Difficulty: beginner. Each item must have one unambiguous correct answer, four distinct plausible options, and a concise explanation. Return only JSON matching the provided schema. Do not include personal data.`,
-          },
-        ],
-      },
-    ]);
-    expect(body.generationConfig).toMatchObject({
-      responseMimeType: 'application/json',
-      responseJsonSchema: {
-        type: 'array',
-        minItems: 1,
-        maxItems: 1,
-        items: {
-          required: ['stem', 'options', 'answerIndex', 'explanation'],
-          properties: {
-            options: { minItems: 4, maxItems: 4 },
-            answerIndex: { minimum: 0, maximum: 3 },
-          },
-        },
-      },
-    });
-    expect(timeout).toHaveBeenCalledWith(15_000);
-    expect(f.dependencies.questions.insertMany).toHaveBeenCalledWith([
-      {
-        ...generatedItem,
-        tutorId: f.user.id,
-        tagId: f.dto.tagId,
-        courseId: id(10).toString(),
-        learningOutcome: f.dto.learningOutcome,
-        difficulty: f.dto.difficulty,
-        status: 'draft',
-        source: 'gemini',
-      },
-    ]);
     expect(f.dependencies.tags.exists).toHaveBeenCalledWith({
       _id: f.dto.tagId,
       active: true,
     });
-    expect(f.dependencies.courses.findById).toHaveBeenCalledWith(
-      id(10).toString(),
+    expect(f.dependencies.questions.create).toHaveBeenCalledWith({
+      ...f.dto,
+      tutorId: f.user.id,
+      source: 'manual',
+      status: 'draft',
+    });
+  });
+
+  it('rejects an inactive topic before saving a manual question', async () => {
+    const f = fixture();
+    f.dependencies.tags.exists.mockResolvedValue(false);
+    await expect(f.service.createQuestion(f.user, f.dto)).rejects.toThrow(
+      'Select an active tag.',
     );
+    expect(f.dependencies.questions.create).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['invalid JSON', 'not json'],
-    ['object', '{}'],
-    ['null', 'null'],
-    ['wrong count', '[]'],
-    [
-      'empty option',
-      JSON.stringify([
-        { ...generatedItem, options: ['', 'Two', 'Three', 'Four'] },
-      ]),
-    ],
-    [
-      'whitespace option',
-      JSON.stringify([
-        { ...generatedItem, options: [' ', 'Two', 'Three', 'Four'] },
-      ]),
-    ],
-    [
-      'duplicate normalized option',
-      JSON.stringify([
-        { ...generatedItem, options: ['One', ' one ', 'Three', 'Four'] },
-      ]),
-    ],
-    ['invalid answer', JSON.stringify([{ ...generatedItem, answerIndex: 4 }])],
-    [
-      'wrong option count',
-      JSON.stringify([{ ...generatedItem, options: ['One', 'Two', 'Three'] }]),
-    ],
-    [
-      'short explanation',
-      JSON.stringify([{ ...generatedItem, explanation: 'x' }]),
-    ],
-  ])('stores nothing for a %s response', async (_name, text) => {
-    const f = fixture();
-    global.fetch = jest.fn().mockResolvedValue(geminiText(text)) as never;
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBeInstanceOf(
-      GeminiInvalidResponseException,
-    );
-    expect(f.dependencies.questions.insertMany).not.toHaveBeenCalled();
-  });
-
-  it.each(['inactive tag', 'missing course', 'other tutor course'])(
-    'rejects %s before requesting Gemini',
-    async (condition) => {
+    ['One', ' one ', 'Three', 'Four'],
+    [' ', 'Two', 'Three', 'Four'],
+  ])(
+    'rejects blank or duplicate choices in both create and edit',
+    async (...options) => {
       const f = fixture();
-      global.fetch = jest.fn() as never;
-      if (condition === 'inactive tag')
-        f.dependencies.tags.exists.mockResolvedValue(false);
-      else
-        f.dependencies.courses.findById.mockResolvedValue(
-          condition === 'missing course' ? null : { tutorId: id(2) },
-        );
       await expect(
-        f.service.generate(f.user, { ...f.dto, courseId: id(10).toString() }),
-      ).rejects.toBeInstanceOf(
-        condition === 'inactive tag'
-          ? BadRequestException
-          : CourseNotFoundException,
-      );
-      expect(global.fetch).not.toHaveBeenCalled();
-      expect(f.dependencies.questions.insertMany).not.toHaveBeenCalled();
+        f.service.createQuestion(f.user, { ...f.dto, options }),
+      ).rejects.toThrow('Provide four distinct options.');
+      await expect(
+        f.service.edit(id(30).toString(), f.user, { ...f.dto, options }),
+      ).rejects.toThrow('Provide four distinct options.');
+      expect(f.dependencies.questions.create).not.toHaveBeenCalled();
+      expect(f.dependencies.connection.transaction).not.toHaveBeenCalled();
     },
   );
 
-  it('checks ownership before reporting missing configuration', async () => {
-    const f = fixture();
-    delete process.env.GEMINI_API_KEY;
-    global.fetch = jest.fn() as never;
+  it('validates manual question fields at the HTTP boundary', async () => {
+    const { dto } = fixture();
+    const pipe = new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    const metadata = { type: 'body' as const, metatype: QuestionCreateDto };
     await expect(
-      f.service.generate(f.user, { ...f.dto, courseId: id(10).toString() }),
-    ).rejects.toBeInstanceOf(GeminiUnavailableException);
-    expect(f.dependencies.courses.findById).toHaveBeenCalled();
-    expect(global.fetch).not.toHaveBeenCalled();
+      pipe.transform({ ...dto, stem: '  ' + dto.stem + '  ' }, metadata),
+    ).resolves.toMatchObject(dto);
+    for (const invalid of [
+      { answerIndex: 4 },
+      { answerIndex: '0' },
+      { stem: '        ' },
+      { options: ['Only one'] },
+      { tagId: 'not-a-mongo-id' },
+      { tutorId: id(2).toString() },
+      { status: 'approved' },
+      { source: 'seed' },
+    ]) {
+      await expect(
+        pipe.transform({ ...dto, ...invalid }, metadata),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
   });
 
-  it('preserves network/status error mapping without reading an unsuccessful response', async () => {
+  it('checks ownership and all quiz references before writing changes within the transaction', async () => {
     const f = fixture();
-    global.fetch = jest.fn().mockRejectedValue(new Error('timeout')) as never;
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBeInstanceOf(
-      GeminiUnavailableException,
+    const questionId = f.question._id.toString();
+    await expect(f.service.edit(questionId, f.user, f.dto)).resolves.toBe(
+      'saved',
     );
-    const response = { ok: false, status: 429, json: jest.fn() };
-    global.fetch = jest.fn().mockResolvedValue(response) as never;
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBeInstanceOf(
-      GeminiUnavailableException,
-    );
-    expect(response.json).not.toHaveBeenCalled();
-    expect(f.dependencies.questions.insertMany).not.toHaveBeenCalled();
+    expect(f.dependencies.questions.findOne).toHaveBeenCalledWith({
+      _id: questionId,
+      tutorId: f.user.id,
+    });
+    expect(f.editableQuestion.session).toHaveBeenCalledWith(f.session);
+    expect(f.dependencies.quizzes.exists).toHaveBeenCalledWith({
+      questionIds: questionId,
+    });
+    expect(f.question.save).toHaveBeenCalledWith({ session: f.session });
+    expect(f.question.status).toBe('draft');
+    await expect(
+      f.service.setStatus(questionId, f.user, 'approved'),
+    ).resolves.toBe('saved');
+    expect(f.question.status).toBe('approved');
   });
 
-  it('propagates a response body read failure with its existing semantics', async () => {
-    const f = fixture(),
-      failure = new Error('response read failed');
-    global.fetch = jest
-      .fn()
-      .mockResolvedValue({
-        ok: true,
-        json: jest.fn().mockRejectedValue(failure),
-      }) as never;
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBe(failure);
-    expect(f.dependencies.questions.insertMany).not.toHaveBeenCalled();
+  it('rejects edits and status changes to a question used by an archived quiz', async () => {
+    const f = fixture();
+    const questionId = f.question._id.toString();
+    const archived = query({ _id: f.quiz._id, published: false });
+    f.dependencies.quizzes.exists.mockReturnValue(archived);
+    await expect(
+      f.service.edit(questionId, f.user, f.dto),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      f.service.setStatus(questionId, f.user, 'rejected'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(archived.session).toHaveBeenCalledWith(f.session);
+    expect(f.question.save).not.toHaveBeenCalled();
   });
 
-  it('propagates insertion failure after generated-item validation', async () => {
-    const f = fixture(),
-      failure = new Error('insert failed');
-    global.fetch = jest
-      .fn()
-      .mockResolvedValue(geminiText(JSON.stringify([generatedItem]))) as never;
-    f.dependencies.questions.insertMany.mockRejectedValue(failure);
-    await expect(f.service.generate(f.user, f.dto)).rejects.toBe(failure);
+  it('lists both tutor quiz states and archives only a quiz owned by the tutor', async () => {
+    const f = fixture();
+    const quizId = f.quiz._id.toString();
+    const bothStates = [f.quiz, { ...f.quiz, _id: id(41), published: false }];
+    f.dependencies.quizzes.find.mockReturnValue(query(bothStates));
+    await expect(f.service.listTutorQuizzes(f.user)).resolves.toEqual(
+      bothStates,
+    );
+    expect(f.dependencies.quizzes.find).toHaveBeenCalledWith({
+      tutorId: f.user.id,
+    });
+    await expect(f.service.archiveQuiz(quizId, f.user)).resolves.toEqual({
+      _id: f.quiz._id,
+      published: false,
+    });
+    expect(f.dependencies.quizzes.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: quizId, tutorId: f.user.id },
+      { $set: { published: false } },
+      { new: true },
+    );
+    f.dependencies.quizzes.findOneAndUpdate.mockResolvedValue(null);
+    await expect(
+      f.service.archiveQuiz(quizId, { ...f.user, id: id(2).toString() }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(f.dependencies.attempts.create).not.toHaveBeenCalled();
+  });
+
+  it('returns unavailable when a student opens or submits an archived quiz', async () => {
+    const f = fixture();
+    f.dependencies.quizzes.findOne.mockReturnValue(query(null));
+    const quizId = f.quiz._id.toString();
+    await expect(f.service.takeQuiz(quizId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(
+      f.service.submit(
+        quizId,
+        { ...f.user, role: 'student' },
+        { answers: f.answers },
+      ),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(f.dependencies.quizzes.findOne.mock.calls).toEqual([
+      [{ _id: quizId, published: true }],
+      [{ _id: quizId, published: true }],
+    ]);
+    expect(f.dependencies.attempts.create).not.toHaveBeenCalled();
   });
 
   it('returns only approved questions and never exposes answers, explanations or author fields while loading a quiz', async () => {
@@ -331,14 +307,12 @@ describe('Assessment contracts before generation extraction', () => {
       id: id(40).toString(),
       title: 'Quiz fixture',
       tags: f.quiz.tagIds,
-      questions: f.items
-        .slice(0, 3)
-        .map((item) => ({
-          id: item._id.toString(),
-          stem: item.stem,
-          options: item.options,
-          difficulty: item.difficulty,
-        })),
+      questions: f.items.slice(0, 3).map((item) => ({
+        id: item._id.toString(),
+        stem: item.stem,
+        options: item.options,
+        difficulty: item.difficulty,
+      })),
     });
     expect(f.dependencies.quizzes.findOne).toHaveBeenCalledWith({
       _id: id(40).toString(),
@@ -363,13 +337,22 @@ describe('Assessment contracts before generation extraction', () => {
   });
 
   it.each([false, true])(
-    'saves a quiz before selecting recipients and notifying (course=%s)',
+    'commits the quiz and question fence before notifying (course=%s)',
     async (courseSpecific) => {
       const f = fixture(),
         order: string[] = [];
+      f.dependencies.connection.transaction.mockImplementation(async (work) => {
+        const created = await work(f.session);
+        order.push('commit');
+        return created;
+      });
+      f.dependencies.questions.updateMany.mockImplementation(async () => {
+        order.push('fence');
+        return { modifiedCount: f.items.length };
+      });
       f.dependencies.quizzes.create.mockImplementation(async () => {
         order.push('save');
-        return f.quiz;
+        return [f.quiz];
       });
       f.dependencies.notifications.courseEnrolleeIds.mockImplementation(
         async () => {
@@ -395,15 +378,21 @@ describe('Assessment contracts before generation extraction', () => {
       };
       await expect(f.service.createQuiz(f.user, dto)).resolves.toBe(f.quiz);
       expect(order).toEqual([
+        'fence',
         'save',
+        'commit',
         courseSpecific ? 'course recipients' : 'tag recipients',
         'notify',
       ]);
-      expect(f.dependencies.quizzes.create).toHaveBeenCalledWith({
-        ...dto,
-        tutorId: f.user.id,
-        published: true,
-      });
+      expect(f.dependencies.questions.updateMany).toHaveBeenCalledWith(
+        { _id: { $in: dto.questionIds }, status: 'approved' },
+        { $inc: { __v: 1 } },
+        { session: f.session, timestamps: false },
+      );
+      expect(f.dependencies.quizzes.create).toHaveBeenCalledWith(
+        [{ ...dto, tutorId: f.user.id, published: true }],
+        { session: f.session },
+      );
       expect(
         f.dependencies.notifications.createManyNotifications,
       ).toHaveBeenCalledWith([
@@ -427,9 +416,9 @@ describe('Assessment contracts before generation extraction', () => {
   ])('does not publish a quiz with %s', async (condition) => {
     const f = fixture();
     if (condition === 'missing tags')
-      f.dependencies.tags.countDocuments.mockResolvedValue(1);
+      f.dependencies.tags.countDocuments.mockReturnValue(query(1));
     if (condition === 'missing questions')
-      f.dependencies.questions.find.mockResolvedValue([]);
+      f.dependencies.questions.find.mockReturnValue(query([]));
     if (condition === 'other tutor') f.items[0].tutorId = id(2);
     if (condition === 'unselected topic') f.items[0].tagId = id(99);
     await expect(
@@ -441,20 +430,32 @@ describe('Assessment contracts before generation extraction', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('keeps score/tagScores, feedback ordering and attempt → notification → recommendation order', async () => {
+  it('commits the score and result notification before notifying the owner and returning recommendations', async () => {
     const f = fixture(),
       order: string[] = [],
       user = { ...f.user, role: 'student' as const };
-    f.dependencies.attempts.create.mockImplementation(async () => {
+    f.dependencies.attempts.create.mockImplementation(async ([{ _id }]) => {
       order.push('attempt');
-      return { _id: id(50) };
+      return [{ _id }];
     });
-    f.dependencies.notifications.createNotification.mockImplementation(
+    f.dependencies.users.updateOne.mockImplementation(async () => {
+      order.push('lock');
+      return { matchedCount: 1 };
+    });
+    f.dependencies.notifications.storeNotifications.mockImplementation(
       async () => {
         order.push('notification');
-        return {};
+        return [id(56)];
       },
     );
+    f.dependencies.connection.transaction.mockImplementation(async (work) => {
+      const result = await work(f.session);
+      order.push('commit');
+      return result;
+    });
+    f.dependencies.notifications.notifyChanged.mockImplementation(() => {
+      order.push('socket');
+    });
     f.dependencies.recommendations.forUser.mockImplementation(async () => {
       order.push('recommendation');
       return { courses: ['recommendation'] };
@@ -462,19 +463,31 @@ describe('Assessment contracts before generation extraction', () => {
     const result = await f.service.submit(id(40).toString(), user, {
       answers: f.answers,
     });
-    expect(order).toEqual(['attempt', 'notification', 'recommendation']);
-    expect(result.attempt).toEqual({
-      id: id(50).toString(),
+    expect(order).toEqual([
+      'lock', 'attempt', 'notification', 'commit', 'socket', 'recommendation',
+    ]);
+    expect(result.attempt).toMatchObject({
       score: 67,
       tagScores: { [id(20).toString()]: 50, [id(21).toString()]: 100 },
     });
-    expect(f.dependencies.attempts.create).toHaveBeenCalledWith({
-      studentId: user.id,
-      quizId: id(40).toString(),
-      answers: f.answers,
-      score: 67,
-      tagScores: result.attempt.tagScores,
-    });
+    expect(f.dependencies.attempts.create).toHaveBeenCalledWith(
+      [
+        {
+          _id: new Types.ObjectId(result.attempt.id),
+          studentId: user.id,
+          quizId: id(40).toString(),
+          answers: f.answers,
+          score: 67,
+          tagScores: result.attempt.tagScores,
+        },
+      ],
+      { session: f.session },
+    );
+    expect(f.dependencies.users.updateOne).toHaveBeenCalledWith(
+      { _id: user.id, deactivated: false, emailVerified: true },
+      { $inc: { __v: 1 } },
+      { session: f.session, timestamps: false },
+    );
     expect(result.feedback).toEqual(
       f.items.map((item, index) => ({
         questionId: item._id.toString(),
@@ -484,16 +497,21 @@ describe('Assessment contracts before generation extraction', () => {
       })),
     );
     expect(
-      f.dependencies.notifications.createNotification,
+      f.dependencies.notifications.storeNotifications,
     ).toHaveBeenCalledWith(
-      expect.objectContaining({
-        allowSelf: true,
-        actorId: user.id,
-        recipientId: user.id,
-        type: 'QUIZ_RESULT',
-        metadata: { score: 67, attemptId: id(50).toString() },
-      }),
+      [
+        expect.objectContaining({
+          allowSelf: true,
+          actorId: user.id,
+          recipientId: user.id,
+          type: 'QUIZ_RESULT',
+          metadata: { score: 67, attemptId: result.attempt.id },
+        }),
+      ],
+      f.session,
     );
+    expect(f.dependencies.notifications.notifyChanged).toHaveBeenCalledWith(user.id);
+    expect(f.dependencies.analytics.skillEstimateImprovement).not.toHaveBeenCalled();
     expect(f.dependencies.recommendations.forUser).toHaveBeenCalledWith(user);
     expect(result.recommendations).toEqual({ courses: ['recommendation'] });
   });
@@ -517,32 +535,108 @@ describe('Assessment contracts before generation extraction', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(f.dependencies.attempts.create).not.toHaveBeenCalled();
     expect(
-      f.dependencies.notifications.createNotification,
+      f.dependencies.notifications.storeNotifications,
     ).not.toHaveBeenCalled();
     expect(f.dependencies.recommendations.forUser).not.toHaveBeenCalled();
   });
 
-  it('propagates notification failure after the attempt and skips recommendations', async () => {
-    const f = fixture(),
-      failure = new Error('notification failed');
-    f.dependencies.notifications.createNotification.mockRejectedValue(failure);
+  it('keeps a legacy quiz without topic metadata available for practice', async () => {
+    const f = fixture();
+    Object.assign(f.quiz, { tagIds: null });
     await expect(
       f.service.submit(id(40).toString(), f.user, { answers: f.answers }),
-    ).rejects.toBe(failure);
-    expect(f.dependencies.attempts.create).toHaveBeenCalledTimes(1);
-    expect(f.dependencies.recommendations.forUser).not.toHaveBeenCalled();
+    ).resolves.toMatchObject({ attempt: { score: 67 } });
+    expect(
+      f.dependencies.analytics.skillEstimateImprovement,
+    ).not.toHaveBeenCalled();
   });
 
-  it('propagates recommendation failure after the stored attempt and notification', async () => {
+  it('returns the scored attempt after aborting optional activity and retrying with the same ID', async () => {
     const f = fixture(),
-      failure = new Error('recommendation failed');
-    f.dependencies.recommendations.forUser.mockRejectedValue(failure);
+      failure = new Error('notification failed');
+    f.dependencies.notifications.storeNotifications.mockRejectedValue(failure);
+    const result = await f.service.submit(id(40).toString(), f.user, { answers: f.answers });
+    expect(result.attempt).toMatchObject({ score: 67 });
+    expect(f.dependencies.connection.transaction).toHaveBeenCalledTimes(2);
+    expect(f.dependencies.attempts.create).toHaveBeenCalledTimes(2);
+    const firstAttemptId = f.dependencies.attempts.create.mock.calls[0][0][0]._id;
+    const retryAttemptId = f.dependencies.attempts.create.mock.calls[1][0][0]._id;
+    expect(String(retryAttemptId)).toBe(result.attempt.id);
+    expect(retryAttemptId.equals(firstAttemptId)).toBe(true);
+    expect(f.dependencies.notifications.storeNotifications).toHaveBeenCalledTimes(1);
+    expect(f.dependencies.notifications.notifyChanged).not.toHaveBeenCalled();
+    expect(f.dependencies.recommendations.forUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a transient Mongo write failure through for driver retries', async () => {
+    const f = fixture();
+    const failure = new mongo.MongoServerError({ message: 'write conflict', code: 112 });
+    failure.addErrorLabel('TransientTransactionError');
+    f.dependencies.notifications.storeNotifications.mockRejectedValue(failure);
     await expect(
       f.service.submit(id(40).toString(), f.user, { answers: f.answers }),
     ).rejects.toBe(failure);
+    expect(f.dependencies.connection.transaction).toHaveBeenCalledTimes(1);
+    expect(f.dependencies.notifications.notifyChanged).not.toHaveBeenCalled();
+  });
+
+  it('stores the proven transition with an owner-scoped, stable attempt key', async () => {
+    const f = fixture();
+    for (const index of [33, 34]) {
+      f.items.push({ ...f.items[0], _id: id(index) });
+      f.answers.push({ questionId: String(id(index)), answerIndex: 0 });
+    }
+    f.dependencies.analytics.skillEstimateImprovement.mockResolvedValue({
+      topicId: String(id(20)),
+      topicName: 'JavaScript',
+      previousLevel: 'beginner',
+      nextLevel: 'intermediate',
+    });
+    const { attempt } = await f.service.submit(String(id(40)), f.user, { answers: f.answers });
+    expect(f.dependencies.analytics.skillEstimateImprovement).toHaveBeenCalledWith(
+      f.user.id, String(id(40)), new Types.ObjectId(attempt.id), f.session,
+    );
+    expect(f.dependencies.notifications.storeNotifications).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ type: 'QUIZ_RESULT' }),
+        expect.objectContaining({
+          recipientId: f.user.id,
+          type: 'SKILL_ESTIMATE_IMPROVED',
+          title: 'Estimated Intermediate in JavaScript · Low confidence',
+          dedupeKey: `skill-estimate:${id(20)}:provisional-mvp-v1:beginner:intermediate:${attempt.id}`,
+          metadata: {
+            topicId: String(id(20)),
+            level: 'intermediate',
+            confidence: 'low',
+            policyVersion: 'provisional-mvp-v1',
+          },
+        }),
+      ],
+      f.session,
+    );
+  });
+
+  it('returns the saved quiz score and feedback when recommendations fail', async () => {
+    const f = fixture();
+    f.dependencies.recommendations.forUser.mockRejectedValue(
+      new Error('recommendation failed'),
+    );
+    await expect(
+      f.service.submit(id(40).toString(), { ...f.user, role: 'student' }, {
+        answers: f.answers,
+      }),
+    ).resolves.toMatchObject({
+      attempt: { score: 67 },
+      feedback: [
+        { questionId: id(30).toString(), correct: true },
+        { questionId: id(31).toString(), correct: false },
+        { questionId: id(32).toString(), correct: true },
+      ],
+      recommendations: [],
+    });
     expect(f.dependencies.attempts.create).toHaveBeenCalledTimes(1);
     expect(
-      f.dependencies.notifications.createNotification,
+      f.dependencies.notifications.storeNotifications,
     ).toHaveBeenCalledTimes(1);
   });
 });
