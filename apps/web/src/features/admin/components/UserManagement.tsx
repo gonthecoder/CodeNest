@@ -524,8 +524,10 @@ function DeleteDialog({
               ' Their courses are deleted too, including every learner’s enrolment and progress in them.'}{' '}
             Payment records are kept.
           </p>
-          <label>
-            Type <strong>{account.email}</strong> to confirm
+          <label className="delete-confirm-field">
+            <span>
+              Type <strong>{account.email}</strong> to confirm
+            </span>
             <input
               value={typed}
               onChange={(event) => setTyped(event.target.value)}

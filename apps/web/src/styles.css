@@ -6317,6 +6317,30 @@ h4 {
   text-transform: uppercase;
 }
 
+.delete-confirm-field {
+  display: grid;
+  gap: 0.42rem;
+}
+.delete-confirm-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.72rem 0.8rem;
+  color: var(--color-ink);
+  background: #fbfefd;
+  border: 1px solid #cddfdb;
+  border-radius: 0.72rem;
+  font-weight: 500;
+}
+.delete-confirm-field input:hover {
+  border-color: #91bdb7;
+}
+.delete-confirm-field input:focus {
+  outline: 0;
+  background: white;
+  border-color: var(--color-primary-bright);
+  box-shadow: 0 0 0 4px rgb(13 148 136 / 12%);
+}
+
 .modal-actions {
   margin-top: 1.2rem;
   justify-content: flex-end;
